@@ -448,6 +448,27 @@ export default function TrackOrderScreen() {
 
         {/* STATUS TIMELINE */}
 
+        {status === STATUS.CANCELLED ? (
+          <View style={styles.timeline}>
+            <View style={styles.timelineRow}>
+              <View style={styles.circle}>
+                <Text style={styles.circleText}>×</Text>
+              </View>
+              <View style={styles.timelineInfo}>
+                <Text style={styles.timelineTitle}>
+                  Order Cancelled
+                </Text>
+                <Text style={styles.timelineDescription}>
+                  This order will not proceed to preparation or delivery.
+                </Text>
+              </View>
+            </View>
+          </View>
+        ) : (
+          <>
+            {/* CANCELLED TIMELINE FIX: normal timeline for other statuses */}
+
+
         <Text style={styles.sectionTitle}>
           Order Status
         </Text>
@@ -685,6 +706,10 @@ export default function TrackOrderScreen() {
             </View>
           </View>
         </View>
+
+
+          </>
+        )}
 
         {/* ORDER SUMMARY */}
 
