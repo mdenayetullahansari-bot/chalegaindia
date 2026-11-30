@@ -1,36 +1,263 @@
-import { BRAND } from '@/lib/brand';
-import React from 'react';
-import {
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   useLocalSearchParams,
   useRouter,
 } from 'expo-router';
+import { supabase } from '@/lib/supabase';
+import {
+  AppText,
+  Button,
+  Card,
+  Screen,
+  StatusPill,
+  Timeline,
+  colors,
+  palette,
+  space,
+  tones,
+} from '@/ui';
+import type { Tone } from '@/ui';
 
+type VerificationState = 'loading' | 'verified' | 'unavailable';
+
+
+type VerifiedOrder = {
+  order_id: string;
+  customer_name: string | null;
+  status: string | null;
+  total: number | string | null;
+  payment_method: string | null;
+  payment_status: string | null;
+  delivery_deadline?: string | null;
+};
+
+const TIMELINE = [
+  {
+    title: 'Order Received',
+    description: 'We have received your order.',
+  },
+  {
+    title: 'Preparing Your Order',
+    description: 'Your products are being prepared.',
+  },
+  {
+    title: 'Ready for Delivery',
+    description: 'Your order is ready for the delivery process.',
+  },
+  {
+    title: 'Out for Delivery',
+    description: 'Your order is on its way to you.',
+  },
+  {
+    title: 'Delivered',
+    description: 'Your order has been delivered.',
+  },
+];
+
+
+function getStatusStep(status: string): number {
+  const value = status.trim().toLowerCase().replace(/_/g, ' ').replace(/\s+/g, ' ');
+
+  if (value.includes('cancel') || value.includes('fail')) return -1;
+  if (value.includes('out for delivery')) return 3;
+  if (value.includes('deliver') || value.includes('complete')) return 4;
+  if (value.includes('ready') || value.includes('picked up')) return 2;
+  if (value.includes('prepar')) return 1;
+
+  return 0;
+}
 export default function OrderConfirmedScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
 
-  const orderId =
-    typeof params.orderId === 'string'
-      ? params.orderId
-      : '';
+    const orderId =
+    typeof params.orderId === 'string' ? params.orderId : '';
 
-  const customerName =
-    typeof params.name === 'string'
-      ? params.name
-      : '';
+  const [verification, setVerification] =
+    useState<VerificationState>('loading');
+  const [order, setOrder] = useState<VerifiedOrder | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
-  const total =
-    typeof params.total === 'string'
-      ? params.total
-      : '';
+  const formattedDeliveryDeadline = (() => {
+    const deadline = order?.delivery_deadline;
+    if (!deadline) return '';
+
+    const date = new Date(deadline);
+    if (Number.isNaN(date.getTime())) return '';
+
+    return date.toLocaleString('en-IN', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+  })();
+
+
+  const verifyOrder = useCallback(async (isActive: () => boolean = () => true) => {
+    if (isActive()) {
+      setVerification('loading');
+      setOrder(null);
+    }
+
+    if (!orderId.trim()) {
+      if (isActive()) setVerification('unavailable');
+      return;
+    }
+
+    try {
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError) throw userError;
+      if (!user) throw new Error('Sign-in required');
+
+      const { data, error } = await supabase
+        .from('orders')
+        .select(
+  'order_id, customer_name, status, total, payment_method, payment_status, delivery_deadline',
+)
+        .eq('user_id', user.id)
+        .eq('order_id', orderId)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      let verifiedOrder: VerifiedOrder | null = data
+        ? (data as VerifiedOrder)
+        : null;
+
+      if (!verifiedOrder) {
+        const { data: homeOrder, error: homeError } = await supabase
+          .from('chalega_home_kitchen_orders')
+          .select(
+            'order_id, customer_name, status, total, payment_method, payment_status',
+          )
+          .eq('customer_id', user.id)
+          .eq('order_id', orderId)
+          .maybeSingle();
+
+        if (homeError) throw homeError;
+        if (homeOrder) verifiedOrder = homeOrder as VerifiedOrder;
+      }
+
+      if (!verifiedOrder) throw new Error('Order not found');
+
+      if (!isActive()) return;
+      setOrder(verifiedOrder);
+      setVerification('verified');
+    } catch (error) {
+      console.warn(
+        'Could not verify order confirmation:',
+        error instanceof Error ? error.message : error,
+      );
+      if (isActive()) {
+        setOrder(null);
+        setVerification('unavailable');
+      }
+    }
+  }, [orderId]);
+
+  useEffect(() => {
+    let active = true;
+    void verifyOrder(() => active);
+
+    return () => {
+      active = false;
+    };
+  }, [verifyOrder, retryCount]);
+
+  const orderStatus = String(order?.status || 'Order Received');
+  const normalizedStatus = orderStatus.trim().toLowerCase();
+  const statusKey = normalizedStatus.replace(/_/g, ' ').replace(/\s+/g, ' ');
+  const paymentMethod = String(order?.payment_method || '').trim().toLowerCase();
+  const paymentStatus = String(order?.payment_status || '').trim().toLowerCase();
+
+  const validOrderStatuses = [
+  'order received',
+  'preparing',
+  'ready',
+  'ready for delivery',
+  'ready for pickup',
+  'out for delivery',
+  'delivered',
+  'completed',
+  'pending',
+  'accepted',
+  'picked up',
+];
+
+
+  const isCancelled =
+    verification === 'verified' &&
+    (normalizedStatus.includes('cancel') ||
+      normalizedStatus.includes('fail'));
+
+  const paymentFailed =
+    paymentStatus === 'failed' ||
+    paymentStatus === 'refunded';
+
+  const validOrderStatus = validOrderStatuses.includes(statusKey);
+
+  const isCod =
+    paymentMethod === 'cod' ||
+    paymentMethod === 'cash on delivery';
+
+  const isRazorpay = paymentMethod === 'razorpay';
+
+  const validPaymentState = isCod
+    ? ['pending', 'paid', 'collected'].includes(paymentStatus)
+    : isRazorpay && paymentStatus === 'paid';
+
+  const isSuccessful =
+    verification === 'verified' &&
+    validOrderStatus &&
+    !isCancelled &&
+    !paymentFailed &&
+    validPaymentState;
+
+  const statusStep = getStatusStep(orderStatus);
+  const verifiedTotal =
+    order?.total !== null && order?.total !== undefined
+      ? Number(order.total)
+      : null;
+
+  const showTotal =
+    isSuccessful &&
+    verifiedTotal !== null &&
+    Number.isFinite(verifiedTotal);
+
+  const title =
+    verification === 'loading'
+      ? 'Checking Your Order'
+      : verification === 'unavailable'
+        ? 'Order Status Unavailable'
+        : isCancelled
+          ? 'Order Cancelled'
+          : paymentFailed
+            ? paymentStatus === 'refunded'
+              ? 'Payment Refunded'
+              : 'Payment Failed'
+            : !isSuccessful
+              ? 'Payment Pending'
+              : statusKey.includes('out for delivery')
+                ? 'Order On The Way'
+                : statusKey.includes('deliver')
+                  ? 'Order Delivered'
+                  : statusKey.includes('complete')
+                    ? 'Order Completed'
+                    : 'Order Confirmed!';
+
+  const subtitle =
+    verification === 'loading'
+      ? 'Please wait while we verify your order.'
+      : verification === 'unavailable'
+        ? 'We could not verify this order right now. It may still exist. Please retry or check My Orders.'
+        : isCancelled
+          ? 'This order has been cancelled. Please check your order history for details.'
+          : `Current order status: ${orderStatus}.`;
 
   const trackOrder = () => {
     if (!orderId) {
@@ -40,504 +267,222 @@ export default function OrderConfirmedScreen() {
 
     router.push({
       pathname: '/track-order',
-      params: {
-        orderId,
-      },
+      params: { orderId },
     });
   };
 
+  /* ---------------------------------------------------------------- */
+  /* UI — presentation only. Verification logic above is unchanged.  */
+  /* ---------------------------------------------------------------- */
+
+  const tone: Tone =
+    verification === 'loading'
+      ? 'neutral'
+      : verification === 'unavailable'
+        ? 'warning'
+        : isCancelled || paymentFailed
+          ? 'danger'
+          : !isSuccessful
+            ? 'warning'
+            : 'success';
+
+  const icon: React.ComponentProps<typeof Ionicons>['name'] =
+    verification === 'unavailable'
+      ? 'help'
+      : isCancelled
+        ? 'close'
+        : paymentFailed
+          ? 'alert'
+          : !isSuccessful
+            ? 'time'
+            : 'checkmark';
+
+  const paymentLabel = isCod ? 'Cash on delivery' : isRazorpay ? 'Paid online' : null;
+
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
-      >
-
-        {/* SUCCESS */}
-
-        <View style={styles.successCircle}>
-          <Text style={styles.successIcon}>
-            ✓
-          </Text>
+    <Screen edges={['top', 'bottom']}>
+      {/* Status */}
+      <View style={styles.statusBlock} accessibilityLiveRegion="polite">
+        <View style={[styles.statusCircle, { backgroundColor: tones[tone].bg }]}>
+          {verification === 'loading' ? (
+            <ActivityIndicator size="large" color={colors.primary} />
+          ) : (
+            <View style={[styles.statusInner, { backgroundColor: tones[tone].fg }]}>
+              <Ionicons name={icon} size={34} color={palette.white} />
+            </View>
+          )}
         </View>
 
-        <Text style={styles.celebration}>
-          🎉
-        </Text>
+        <AppText variant="title" align="center" accessibilityRole="header" style={styles.mt16}>
+          {title}
+        </AppText>
+        <AppText tone="muted" align="center" style={styles.mt4}>
+          {subtitle}
+        </AppText>
 
-        <Text style={styles.title}>
-          Order Confirmed!
-        </Text>
-
-        <Text style={styles.subtitle}>
-          Thank you for choosing Chalega.
-        </Text>
-
-        {customerName ? (
-          <Text style={styles.customerGreeting}>
-            Thank you, {customerName}!
-          </Text>
+        {isSuccessful && order?.customer_name ? (
+          <AppText variant="bodyStrong" tone="primary" align="center" style={styles.mt8}>
+            Thank you, {order.customer_name}!
+          </AppText>
         ) : null}
+      </View>
 
-        {/* ORDER NUMBER */}
+      {/* Order details */}
+      <Card>
+        <AppText variant="overline" tone="muted">
+          Order number
+        </AppText>
+        <AppText
+          variant="heading"
+          selectable
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={styles.mt4}
+        >
+          {orderId || 'Unavailable'}
+        </AppText>
 
-        <View style={styles.orderCard}>
-          <Text style={styles.orderLabel}>
-            ORDER NUMBER
-          </Text>
-
-          <Text
-            style={styles.orderNumber}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {orderId || 'Order Confirmed'}
-          </Text>
-
-          <Text style={styles.orderMessage}>
-            Your order has been successfully received.
-          </Text>
-
-          {total ? (
-            <View style={styles.totalBox}>
-              <Text style={styles.totalLabel}>
-                ORDER TOTAL
-              </Text>
-
-              <Text style={styles.totalAmount}>
-                ₹{Number(total).toLocaleString('en-IN')}
-              </Text>
-            </View>
+        <View style={styles.pills}>
+          <StatusPill
+            tone={tone}
+            label={
+              verification === 'loading'
+                ? 'Checking…'
+                : verification === 'unavailable'
+                  ? 'Not verified'
+                  : orderStatus
+            }
+          />
+          {verification === 'verified' && paymentLabel ? (
+            <StatusPill tone="neutral" icon={isCod ? 'cash-outline' : 'card-outline'} label={paymentLabel} />
           ) : null}
         </View>
 
-        {/* TRACK ORDER */}
+        {verification === 'verified' && formattedDeliveryDeadline ? (
+          <DetailRow icon="time-outline" label="Delivery by" value={formattedDeliveryDeadline} />
+        ) : null}
 
-        <TouchableOpacity
-          style={styles.trackButton}
+        {showTotal ? (
+          <DetailRow
+            icon="receipt-outline"
+            label="Verified total"
+            value={`₹${verifiedTotal!.toLocaleString('en-IN')}`}
+            strong
+          />
+        ) : null}
+      </Card>
+
+      {/* Actions */}
+      <View style={styles.actions}>
+        <Button
+          label="Track my order"
+          icon="navigate"
+          fullWidth
           onPress={trackOrder}
-        >
-          <Text style={styles.trackButtonText}>
-            TRACK MY ORDER  →
-          </Text>
-        </TouchableOpacity>
+          accessibilityHint="Opens live order status"
+        />
+        {verification === 'unavailable' ? (
+          <Button
+            label="Retry status check"
+            icon="refresh"
+            variant="secondary"
+            fullWidth
+            onPress={() => setRetryCount((count) => count + 1)}
+          />
+        ) : null}
+      </View>
 
-        <Text style={styles.trackHint}>
-          Check your order status anytime.
-        </Text>
+      {/* Progress */}
+      {isSuccessful ? (
+        <>
+          <AppText variant="heading" accessibilityRole="header" style={styles.section}>
+            Order progress
+          </AppText>
+          <Card>
+            <Timeline
+              steps={TIMELINE.map((stage, index) => ({
+                title: stage.title,
+                description: stage.description,
+                state:
+                  statusStep >= 0 && index < statusStep
+                    ? 'done'
+                    : statusStep >= 0 && index === statusStep
+                      ? 'current'
+                      : 'upcoming',
+              }))}
+            />
+          </Card>
+        </>
+      ) : null}
 
-        {/* WHAT'S NEXT */}
-
-        <Text style={styles.sectionTitle}>
-          What's next?
-        </Text>
-
-        <View style={styles.timeline}>
-
-          <View style={styles.timelineRow}>
-            <View style={styles.timelineIconActive}>
-              <Text style={styles.timelineIconText}>
-                ✓
-              </Text>
-            </View>
-
-            <View style={styles.timelineText}>
-              <Text style={styles.timelineTitle}>
-                Order Received
-              </Text>
-
-              <Text style={styles.timelineDescription}>
-                We've received your order.
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.line} />
-
-          <View style={styles.timelineRow}>
-            <View style={styles.timelineIcon}>
-              <Text style={styles.timelineIconText}>
-                📦
-              </Text>
-            </View>
-
-            <View style={styles.timelineText}>
-              <Text style={styles.timelineTitle}>
-                Preparing Your Order
-              </Text>
-
-              <Text style={styles.timelineDescription}>
-                Your products will be prepared for delivery.
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.line} />
-
-          <View style={styles.timelineRow}>
-            <View style={styles.timelineIcon}>
-              <Text style={styles.timelineIconText}>
-                🛵
-              </Text>
-            </View>
-
-            <View style={styles.timelineText}>
-              <Text style={styles.timelineTitle}>
-                Out for Delivery
-              </Text>
-
-              <Text style={styles.timelineDescription}>
-                Your order will be delivered to you.
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.line} />
-
-          <View style={styles.timelineRow}>
-            <View style={styles.timelineIcon}>
-              <Text style={styles.timelineIconText}>
-                ✓
-              </Text>
-            </View>
-
-            <View style={styles.timelineText}>
-              <Text style={styles.timelineTitle}>
-                Delivered
-              </Text>
-
-              <Text style={styles.timelineDescription}>
-                Your order will arrive at your address.
-              </Text>
-            </View>
-          </View>
-
-        </View>
-
-        {/* HEALTH MESSAGE */}
-
-        <View style={styles.healthCard}>
-          <Text style={styles.healthEmoji}>
-            ❤️
-          </Text>
-
-          <Text style={styles.healthTitle}>
-            Every healthy choice matters.
-          </Text>
-
-          <Text style={styles.healthText}>
-            Keep walking, keep moving and keep choosing
-            healthier habits.
-          </Text>
-        </View>
-
-        {/* BUTTONS */}
-
-        <TouchableOpacity
-          style={styles.secondaryButton}
+      <View style={styles.actions}>
+        <Button
+          label="Continue shopping"
+          variant="secondary"
+          fullWidth
           onPress={() => router.replace('/shop')}
-        >
-          <Text style={styles.secondaryButtonText}>
-            CONTINUE SHOPPING
-          </Text>
-        </TouchableOpacity>
+        />
+        <Button label="Go to Home" variant="ghost" fullWidth onPress={() => router.replace('/')} />
+      </View>
+    </Screen>
+  );
+}
 
-        <TouchableOpacity
-          style={styles.homeButton}
-          onPress={() => router.replace('/')}
-        >
-          <Text style={styles.homeButtonText}>
-            GO TO HOME
-          </Text>
-        </TouchableOpacity>
-
-        <Text style={styles.footer}>
-          CHALEGA KOLKATA
-        </Text>
-
-        <Text style={styles.footerSmall}>
-          MOVE PEOPLE • HEALTHY COMMUNITIES
-        </Text>
-
-      </ScrollView>
-    </SafeAreaView>
+function DetailRow({
+  icon,
+  label,
+  value,
+  strong = false,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  value: string;
+  strong?: boolean;
+}) {
+  return (
+    <View style={styles.detailRow}>
+      <Ionicons name={icon} size={18} color={colors.textMuted} />
+      <AppText tone="muted" style={styles.flex}>
+        {label}
+      </AppText>
+      <AppText variant={strong ? 'heading' : 'bodyStrong'} style={styles.tabular}>
+        {value}
+      </AppText>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: BRAND.cream,
-  },
-
-  content: {
-    paddingHorizontal: 22,
-    paddingTop: 35,
-    paddingBottom: 60,
-    alignItems: 'center',
-  },
-
-  successCircle: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: BRAND.teal,
+  flex: { flex: 1 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  mt4: { marginTop: space.xs },
+  mt8: { marginTop: space.sm },
+  mt16: { marginTop: space.lg },
+  statusBlock: { alignItems: 'center', paddingTop: space.xl, paddingBottom: space.xxl },
+  statusCircle: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  successIcon: {
-    color: BRAND.white,
-    fontSize: 58,
-    fontWeight: '900',
-  },
-
-  celebration: {
-    fontSize: 35,
-    marginTop: 18,
-  },
-
-  title: {
-    fontSize: 34,
-    fontWeight: '900',
-    color: BRAND.ink,
-    textAlign: 'center',
-    marginTop: 5,
-  },
-
-  subtitle: {
-    color: '#777777',
-    fontSize: 16,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginTop: 7,
-  },
-
-  customerGreeting: {
-    color: BRAND.teal,
-    fontSize: 15,
-    fontWeight: '800',
-    textAlign: 'center',
-    marginTop: 10,
-  },
-
-  orderCard: {
-    width: '100%',
-    backgroundColor: BRAND.white,
-    borderRadius: 22,
-    padding: 22,
-    marginTop: 25,
+  statusInner: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-
-  orderLabel: {
-    color: '#888888',
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 2,
-  },
-
-  orderNumber: {
-    color: BRAND.teal,
-    fontSize: 27,
-    fontWeight: '900',
-    marginTop: 7,
-    maxWidth: '100%',
-  },
-
-  orderMessage: {
-    color: '#666666',
-    fontSize: 13,
-    textAlign: 'center',
-    marginTop: 8,
-  },
-
-  totalBox: {
-    marginTop: 15,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
-    width: '100%',
-    alignItems: 'center',
-  },
-
-  totalLabel: {
-    color: '#888888',
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 1.5,
-  },
-
-  totalAmount: {
-    color: BRAND.ink,
-    fontSize: 25,
-    fontWeight: '900',
-    marginTop: 4,
-  },
-
-  trackButton: {
-    width: '100%',
-    backgroundColor: BRAND.teal,
-    borderRadius: 17,
-    paddingVertical: 18,
-    alignItems: 'center',
-    marginTop: 17,
-  },
-
-  trackButtonText: {
-    color: BRAND.white,
-    fontSize: 15,
-    fontWeight: '900',
-  },
-
-  trackHint: {
-    color: '#888888',
-    fontSize: 11,
-    marginTop: 7,
-  },
-
-  sectionTitle: {
-    width: '100%',
-    color: BRAND.ink,
-    fontSize: 23,
-    fontWeight: '900',
-    marginTop: 28,
-    marginBottom: 15,
-  },
-
-  timeline: {
-    width: '100%',
-    backgroundColor: BRAND.white,
-    borderRadius: 22,
-    padding: 20,
-  },
-
-  timelineRow: {
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
+  detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: space.sm,
+    marginTop: space.md,
+    paddingTop: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
-
-  timelineIconActive: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: BRAND.teal,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  timelineIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: BRAND.greenLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  timelineIconText: {
-    fontSize: 21,
-    fontWeight: '900',
-    color: BRAND.teal,
-  },
-
-  timelineText: {
-    flex: 1,
-    paddingLeft: 14,
-  },
-
-  timelineTitle: {
-    color: BRAND.ink,
-    fontSize: 15,
-    fontWeight: '900',
-  },
-
-  timelineDescription: {
-    color: '#777777',
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 3,
-  },
-
-  line: {
-    width: 2,
-    height: 24,
-    backgroundColor: '#DCE7F8',
-    marginLeft: 22,
-    marginVertical: 4,
-  },
-
-  healthCard: {
-    width: '100%',
-    backgroundColor: BRAND.teal,
-    borderRadius: 22,
-    padding: 22,
-    marginTop: 20,
-    alignItems: 'center',
-  },
-
-  healthEmoji: {
-    fontSize: 34,
-  },
-
-  healthTitle: {
-    color: BRAND.white,
-    fontSize: 19,
-    fontWeight: '900',
-    textAlign: 'center',
-    marginTop: 8,
-  },
-
-  healthText: {
-    color: '#E7F0FF',
-    fontSize: 13,
-    lineHeight: 19,
-    textAlign: 'center',
-    marginTop: 6,
-  },
-
-  secondaryButton: {
-    width: '100%',
-    backgroundColor: BRAND.ink,
-    borderRadius: 17,
-    paddingVertical: 17,
-    alignItems: 'center',
-    marginTop: 22,
-  },
-
-  secondaryButtonText: {
-    color: BRAND.white,
-    fontSize: 14,
-    fontWeight: '900',
-  },
-
-  homeButton: {
-    width: '100%',
-    borderWidth: 2,
-    borderColor: BRAND.teal,
-    borderRadius: 17,
-    paddingVertical: 15,
-    alignItems: 'center',
-    marginTop: 10,
-  },
-
-  homeButtonText: {
-    color: BRAND.teal,
-    fontSize: 14,
-    fontWeight: '900',
-  },
-
-  footer: {
-    color: BRAND.teal,
-    fontSize: 20,
-    fontWeight: '900',
-    letterSpacing: 3,
-    marginTop: 35,
-  },
-
-  footerSmall: {
-    color: '#999999',
-    fontSize: 12,
-    marginTop: 5,
-  },
+  actions: { gap: space.sm, marginTop: space.lg },
+  section: { marginTop: space.xxl, marginBottom: space.md },
 });

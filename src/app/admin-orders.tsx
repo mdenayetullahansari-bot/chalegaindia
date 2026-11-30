@@ -1,11 +1,201 @@
-import React,{useCallback,useEffect,useState}from'react';import{ActivityIndicator,RefreshControl,SafeAreaView,ScrollView,StyleSheet,Text,TouchableOpacity,View}from'react-native';import{useRouter}from'expo-router';import Ionicons from'@expo/vector-icons/Ionicons';import{BRAND}from'@/lib/brand';import{AdminOrder,getAdminOrders}from'@/services/adminOrderService';import{AdminDeliveryPartner,assignAdminDeliveryJob,getAdminDeliveryPartners}from'@/services/adminDeliveryPartnerService';
-const money=(n:number)=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:0});
-export default function AdminOrders(){const router=useRouter();const[o,setO]=useState<AdminOrder[]>([]);const[p,setP]=useState<AdminDeliveryPartner[]>([]);const[loading,setLoading]=useState(true);const[refreshing,setRefreshing]=useState(false);const[assigning,setAssigning]=useState('');const[expanded,setExpanded]=useState('');const load=useCallback(async(r=false)=>{try{r?setRefreshing(true):setLoading(true);const[orders,partners]=await Promise.all([getAdminOrders(),getAdminDeliveryPartners()]);setO(orders);setP(partners)}catch(e:any){alert(e?.message||'Could not load orders.')}finally{setLoading(false);setRefreshing(false)}},[]);useEffect(()=>{load()},[load]);
-const assign=async(jobId:string,partnerId:string)=>{try{setAssigning(jobId+partnerId);await assignAdminDeliveryJob(jobId,partnerId);setExpanded('');await load(true)}catch(e:any){alert(e?.message||'Could not assign delivery partner.')}finally{setAssigning('')}};
-if(loading)return <SafeAreaView style={s.loading}><ActivityIndicator size="large" color={BRAND.teal}/><Text style={s.muted}>Loading admin orders...</Text></SafeAreaView>;
-const online=p.filter(x=>x.status==='approved'&&x.availability==='online');
-return <SafeAreaView style={s.c}><ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>load(true)} tintColor={BRAND.teal}/>} contentContainerStyle={s.content}><Top onBack={()=>router.replace('/admin')}/><Text style={s.eye}>ORDER CONTROL</Text><Text style={s.title}>All Orders</Text><Text style={s.sub}>Customer, payment and delivery status in one admin view.</Text><View style={s.stat}><Text style={s.statValue}>{o.length}</Text><Text style={s.statLabel}>ORDERS</Text></View>{o.length===0?<View style={s.empty}><Ionicons name="receipt-outline" size={34} color={BRAND.teal}/><Text style={s.emptyTitle}>No orders yet</Text></View>:o.map(x=>{const canAssign=!!x.delivery_job_id&&['pending','offered'].includes(x.delivery_job_status||'');const isOpen=expanded===x.id;return <View style={s.card} key={x.id}><View style={s.head}><View style={{flex:1}}><Text style={s.label}>ORDER</Text><Text style={s.order}>{x.order_id}</Text><Text style={s.date}>{new Date(x.created_at).toLocaleString('en-IN')}</Text></View><Badge text={x.order_status}/></View><View style={s.divider}/><Row label="CUSTOMER" value={x.customer_name||'—'}/><Row label="PHONE" value={x.customer_phone||'—'}/><Row label="AREA / PIN" value={(x.area||'—')+' / '+(x.pin||'—')}/><Row label="TOTAL" value={money(x.total)}/><Row label="PAYMENT" value={(x.payment_status||'—')+' • '+(x.payment_method||'—')}/><Row label="DELIVERY" value={x.delivery_job_status||'Not created'}/>{x.partner_name?<Row label="PARTNER" value={x.partner_name+' • '+(x.partner_vehicle||'')}/>:null}{x.partner_earnings>0?<Row label="PARTNER EARNINGS" value={money(x.partner_earnings)}/>:null}{canAssign?<><TouchableOpacity style={s.assignButton} onPress={()=>setExpanded(isOpen?'':x.id)}><Text style={s.assignText}>{isOpen?'CLOSE':'ASSIGN DELIVERY PARTNER'}</Text></TouchableOpacity>{isOpen?<View style={s.partnerBox}><Text style={s.partnerTitle}>ONLINE PARTNERS</Text>{online.length===0?<Text style={s.noPartner}>No approved partner is online right now.</Text>:online.map(partner=><TouchableOpacity key={partner.id} style={s.partnerRow} onPress={()=>assign(x.delivery_job_id!,partner.id)} disabled={!!assigning}><View style={s.partnerInfo}><Text style={s.partnerName}>{partner.full_name}</Text><Text style={s.partnerMeta}>{partner.vehicle_type}{partner.vehicle_number?' • '+partner.vehicle_number:''}{partner.city_area?' • '+partner.city_area:''}</Text></View><Text style={s.assignOne}>{assigning===x.delivery_job_id!+partner.id?'ASSIGNING...':'ASSIGN'}</Text></TouchableOpacity>)}</View>:null}</>:null}</View>})}</ScrollView></SafeAreaView>}
-function Top({onBack}:{onBack:()=>void}){return <View style={s.top}><TouchableOpacity style={s.icon} onPress={onBack}><Ionicons name="chevron-back" size={23} color={BRAND.midnight}/></TouchableOpacity><Text style={s.topTitle}>CHALEGA ADMIN</Text><View style={s.icon}><Ionicons name="shield-checkmark" size={16} color={BRAND.teal}/></View></View>}
-function Badge({text}:{text:string}){return <View style={s.badge}><Text style={s.badgeText}>{text}</Text></View>}
-function Row({label,value}:{label:string,value:string}){return <View style={s.row}><Text style={s.rowLabel}>{label}</Text><Text style={s.rowValue}>{value}</Text></View>}
-const s=StyleSheet.create({c:{flex:1,backgroundColor:BRAND.cream},loading:{flex:1,backgroundColor:BRAND.cream,alignItems:'center',justifyContent:'center'},muted:{marginTop:12,color:BRAND.muted,fontSize:12},content:{padding:20,paddingBottom:60},top:{height:50,flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:25},icon:{width:42,height:42,borderRadius:14,backgroundColor:BRAND.white,alignItems:'center',justifyContent:'center'},topTitle:{fontSize:11,fontWeight:'900',letterSpacing:1.8,color:BRAND.midnight},eye:{fontSize:10,fontWeight:'900',letterSpacing:1.8,color:BRAND.teal},title:{fontSize:29,fontWeight:'900',color:BRAND.midnight,marginTop:6},sub:{fontSize:12,lineHeight:18,color:BRAND.muted,marginTop:6,marginBottom:25},stat:{backgroundColor:BRAND.white,borderRadius:18,padding:16,marginBottom:18},statValue:{fontSize:23,fontWeight:'900',color:BRAND.midnight},statLabel:{fontSize:8,fontWeight:'900',letterSpacing:1,color:BRAND.muted,marginTop:4},card:{backgroundColor:BRAND.white,borderRadius:21,padding:16,marginBottom:12},head:{flexDirection:'row',alignItems:'flex-start'},label:{fontSize:8,fontWeight:'900',letterSpacing:1,color:BRAND.muted},order:{fontSize:20,fontWeight:'900',color:BRAND.teal,marginTop:4},date:{fontSize:9,color:BRAND.muted,marginTop:4},badge:{backgroundColor:'#E8FBF7',borderRadius:12,paddingHorizontal:10,paddingVertical:7},badgeText:{fontSize:8,fontWeight:'900',color:BRAND.teal},divider:{height:1,backgroundColor:'#EDF0F3',marginVertical:10},row:{flexDirection:'row',justifyContent:'space-between',paddingVertical:6,gap:15},rowLabel:{fontSize:8,fontWeight:'900',letterSpacing:.7,color:'#8A949E'},rowValue:{fontSize:10,fontWeight:'800',color:BRAND.midnight,flex:1,textAlign:'right'},assignButton:{marginTop:12,minHeight:42,borderRadius:13,backgroundColor:BRAND.teal,alignItems:'center',justifyContent:'center'},assignText:{color:BRAND.white,fontSize:9,fontWeight:'900',letterSpacing:.7},partnerBox:{marginTop:10,borderRadius:15,backgroundColor:BRAND.cream,padding:10},partnerTitle:{fontSize:8,fontWeight:'900',letterSpacing:1,color:BRAND.muted,marginBottom:5},noPartner:{fontSize:10,color:BRAND.muted,paddingVertical:10},partnerRow:{backgroundColor:BRAND.white,borderRadius:12,padding:11,marginTop:6,flexDirection:'row',alignItems:'center'},partnerInfo:{flex:1},partnerName:{fontSize:11,fontWeight:'900',color:BRAND.midnight},partnerMeta:{fontSize:8,color:BRAND.muted,marginTop:3},assignOne:{fontSize:9,fontWeight:'900',color:BRAND.teal},empty:{backgroundColor:BRAND.white,borderRadius:20,padding:30,alignItems:'center'},emptyTitle:{fontSize:15,fontWeight:'900',color:BRAND.midnight,marginTop:10}});
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+
+import { AdminOrder, getAdminOrders } from '@/services/adminOrderService';
+import { AdminDeliveryPartner, assignAdminDeliveryJob, getAdminDeliveryPartners } from '@/services/adminDeliveryPartnerService';
+import { notify } from '@/components/admin/adminDialogs';
+import { AdminIntro, AdminStatus, Field, SoftEmpty, adminStyles, humanize, money } from '@/components/admin/AdminParts';
+import { AppText, Button, Card, ErrorState, LoadingState, Screen, ScreenHeader, Stat, TextField, colors, radius, space } from '@/ui';
+
+export default function AdminOrders() {
+  const [o, setO] = useState<AdminOrder[]>([]);
+  const [p, setP] = useState<AdminDeliveryPartner[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [assigning, setAssigning] = useState('');
+  const [expanded, setExpanded] = useState('');
+  const [query, setQuery] = useState('');
+
+  const load = useCallback(async (r = false) => {
+    try {
+      r ? setRefreshing(true) : setLoading(true);
+      setError('');
+      const [orders, partners] = await Promise.all([getAdminOrders(), getAdminDeliveryPartners()]);
+      setO(orders);
+      setP(partners);
+    } catch (e: any) {
+      setError(e?.message || 'Could not load orders.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const assign = async (jobId: string, partnerId: string) => {
+    try {
+      setAssigning(jobId + partnerId);
+      await assignAdminDeliveryJob(jobId, partnerId);
+      setExpanded('');
+      await load(true);
+    } catch (e: any) {
+      notify(e?.message || 'Could not assign delivery partner.');
+    } finally {
+      setAssigning('');
+    }
+  };
+
+  const online = p.filter((x) => x.status === 'approved' && x.availability === 'online');
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return o;
+    return o.filter((x) => [x.order_id, x.customer_name, x.customer_phone, x.area, x.pin].some((v) => (v ?? '').toLowerCase().includes(q)));
+  }, [o, query]);
+  const needsPartner = o.filter((x) => !!x.delivery_job_id && ['pending', 'offered'].includes(x.delivery_job_status || '')).length;
+
+  const header = <ScreenHeader title="Orders & delivery" subtitle="Admin" fallbackHref="/admin" />;
+
+  if (loading) {
+    return (
+      <Screen edges={['top', 'bottom']} header={header} scroll={false}>
+        <LoadingState label="Loading orders…" />
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen edges={['top', 'bottom']} header={header} refreshing={refreshing} onRefresh={() => load(true)}>
+      <AdminIntro eyebrow="Order control" title="All orders" subtitle="Customer, payment and delivery status in one view." />
+
+      {error ? (
+        <Card>
+          <ErrorState title="Couldn’t load orders" message={error} onRetry={() => load()} />
+        </Card>
+      ) : (
+        <>
+          <View style={adminStyles.statRow}>
+            <Stat label="Orders" icon="receipt" tone="primary" value={String(o.length)} />
+            <Stat label="Need partner" icon="alert-circle" tone="warning" value={String(needsPartner)} />
+            <Stat label="Partners online" icon="bicycle" tone="success" value={String(online.length)} />
+          </View>
+
+          <View style={styles.mt16}>
+            <TextField label="Search" icon="search" value={query} onChangeText={setQuery} placeholder="Order ID, customer, phone, area or PIN" autoCorrect={false} autoCapitalize="none" />
+          </View>
+
+          {visible.length === 0 ? (
+            <SoftEmpty text={o.length === 0 ? 'No orders yet.' : 'No orders match your search.'} />
+          ) : (
+            <View style={adminStyles.list}>
+              {visible.map((x) => {
+                const canAssign = !!x.delivery_job_id && ['pending', 'offered'].includes(x.delivery_job_status || '');
+                const isOpen = expanded === x.id;
+                return (
+                  <Card key={x.id} style={canAssign ? styles.attention : undefined}>
+                    <View style={adminStyles.head}>
+                      <View style={adminStyles.flex}>
+                        <AppText variant="bodyStrong" selectable>
+                          {x.order_id}
+                        </AppText>
+                        <AppText variant="caption" tone="muted">
+                          {new Date(x.created_at).toLocaleString('en-IN')}
+                        </AppText>
+                      </View>
+                      <AdminStatus status={x.order_status} />
+                    </View>
+                    <View style={adminStyles.divider} />
+                    <Field label="Customer" value={x.customer_name || '—'} />
+                    <Field label="Phone" value={x.customer_phone || '—'} />
+                    <Field label="Area / PIN" value={(x.area || '—') + ' / ' + (x.pin || '—')} />
+                    <Field label="Total" value={money(x.total)} />
+                    <Field label="Payment" value={humanize(x.payment_status) + ' · ' + (x.payment_method || '—')} />
+                    <Field label="Delivery" value={x.delivery_job_status ? humanize(x.delivery_job_status) : 'Not created'} />
+                    {x.partner_name ? <Field label="Partner" value={x.partner_name + (x.partner_vehicle ? ' · ' + x.partner_vehicle : '')} /> : null}
+                    {x.partner_earnings > 0 ? <Field label="Partner earns" value={money(x.partner_earnings)} /> : null}
+
+                    {canAssign ? (
+                      <>
+                        <Button
+                          label={isOpen ? 'Close' : 'Assign delivery partner'}
+                          icon={isOpen ? 'close' : 'person-add'}
+                          variant={isOpen ? 'secondary' : 'primary'}
+                          size="sm"
+                          fullWidth
+                          onPress={() => setExpanded(isOpen ? '' : x.id)}
+                          style={styles.mt12}
+                        />
+                        {isOpen ? (
+                          <View style={[adminStyles.box, styles.mt8]}>
+                            <AppText variant="overline" tone="muted">
+                              Online partners
+                            </AppText>
+                            {online.length === 0 ? (
+                              <AppText variant="caption" tone="muted" style={styles.mt8}>
+                                No approved partner is online right now.
+                              </AppText>
+                            ) : (
+                              online.map((partner) => {
+                                const working = assigning === x.delivery_job_id! + partner.id;
+                                return (
+                                  <Pressable
+                                    key={partner.id}
+                                    disabled={!!assigning}
+                                    onPress={() => assign(x.delivery_job_id!, partner.id)}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Assign ${partner.full_name}`}
+                                    style={({ pressed }) => [styles.partner, pressed && styles.pressed, !!assigning && !working && styles.dim]}
+                                  >
+                                    <Ionicons name="bicycle" size={18} color={colors.success} />
+                                    <View style={adminStyles.flex}>
+                                      <AppText variant="bodyStrong">{partner.full_name}</AppText>
+                                      <AppText variant="caption" tone="muted">
+                                        {partner.vehicle_type}
+                                        {partner.vehicle_number ? ' · ' + partner.vehicle_number : ''}
+                                        {partner.city_area ? ' · ' + partner.city_area : ''}
+                                      </AppText>
+                                    </View>
+                                    <AppText variant="caption" tone="primary" style={styles.bold}>
+                                      {working ? 'Assigning…' : 'Assign'}
+                                    </AppText>
+                                  </Pressable>
+                                );
+                              })
+                            )}
+                          </View>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </Card>
+                );
+              })}
+            </View>
+          )}
+        </>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  bold: { fontWeight: '700' },
+  mt8: { marginTop: space.sm },
+  mt12: { marginTop: space.md },
+  mt16: { marginTop: space.lg },
+  attention: { borderColor: colors.warning, borderWidth: 1.5 },
+  partner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    marginTop: space.sm,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  pressed: { opacity: 0.7 },
+  dim: { opacity: 0.5 },
+});

@@ -1,26 +1,227 @@
-import React,{useCallback,useEffect,useState}from'react';
-import{ActivityIndicator,RefreshControl,SafeAreaView,ScrollView,StyleSheet,Text,TouchableOpacity,View}from'react-native';
-import{useRouter}from'expo-router';
-import{BRAND}from'@/lib/brand';
-import{AdminCommunityGrower,AdminCommunityListing,AdminCommunityEarning,getAdminCommunityGrowers,getAdminCommunityListings,getAdminCommunityEarnings,setAdminCommunityGrowerStatus,setAdminCommunityListingStatus,markAdminCommunityEarningPaid}from'@/services/adminCommunityService';
+import React, { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-export default function AdminCommunity(){
- const router=useRouter();const[g,setG]=useState<AdminCommunityGrower[]>([]);const[l,setL]=useState<AdminCommunityListing[]>([]);const[e,setE]=useState<AdminCommunityEarning[]>([]);const[loading,setLoading]=useState(true);const[action,setAction]=useState('');
- const load=useCallback(async()=>{setLoading(true);try{const[a,b,c]=await Promise.all([getAdminCommunityGrowers(),getAdminCommunityListings(),getAdminCommunityEarnings()]);setG(a);setL(b);setE(c);}catch(x:any){alert(x?.message||'Could not load community marketplace.')}finally{setLoading(false)}},[]);
- useEffect(()=>{load()},[load]);
- const grower=async(x:AdminCommunityGrower,status:'active'|'rejected')=>{if(typeof window!=='undefined'&&!window.confirm(status==='active'?'Approve this community grower?':'Reject this grower?'))return;setAction(x.id);try{await setAdminCommunityGrowerStatus(x.id,status);await load()}catch(x:any){alert(x?.message||'Could not update grower.')}finally{setAction('')}};
- const listing=async(x:AdminCommunityListing,status:'approved'|'rejected')=>{const message=status==='rejected'?'Reject this listing?':x.status==='sold_out'?'Republish this listing for customers?':'Approve this listing for customers?';if(typeof window!=='undefined'&&!window.confirm(message))return;setAction(x.id);try{await setAdminCommunityListingStatus(x.id,status);await load()}catch(x:any){alert(x?.message||'Could not update listing.')}finally{setAction('')}};
- const pay=async(x:AdminCommunityEarning)=>{if(typeof window!=='undefined'&&!window.confirm(`Mark ₹${Number(x.gross_sale).toLocaleString('en-IN')} grower earning as PAID?`))return;setAction(x.id);try{await markAdminCommunityEarningPaid(x.id);await load()}catch(x:any){alert(x?.message||'Could not mark grower earning paid.')}finally{setAction('')}};
- if(loading)return <SafeAreaView style={s.loading}><ActivityIndicator size="large" color={BRAND.teal}/><Text style={s.muted}>Loading community marketplace...</Text></SafeAreaView>;
- const eligibleE=e.filter(x=>x.status==='eligible');const paidE=e.filter(x=>x.status==='paid');
- return <SafeAreaView style={s.c}><ScrollView refreshControl={<RefreshControl refreshing={false} onRefresh={load}/>} contentContainerStyle={s.content}>
- <TouchableOpacity onPress={()=>router.back()}><Text style={s.back}>‹ BACK</Text></TouchableOpacity>
- <Text style={s.eye}>GARDENVERSE OPERATIONS</Text><Text style={s.title}>Grower & Listing Control</Text><Text style={s.sub}>Approve residents and the products they grow before customers can buy them.</Text>
- <View style={s.stats}><View style={s.stat}><Text style={s.num}>{g.length}</Text><Text style={s.lab}>GROWERS</Text></View><View style={s.stat}><Text style={s.num}>{g.filter(x=>x.status==='pending').length}</Text><Text style={s.lab}>GROWER REVIEW</Text></View><View style={s.stat}><Text style={s.num}>{l.filter(x=>x.status==='pending').length}</Text><Text style={s.lab}>LISTING REVIEW</Text></View></View>
- <Text style={s.section}>GROWER EARNINGS & SETTLEMENTS</Text><View style={s.earnStats}><View style={s.earnBox}><Text style={s.num}>{eligibleE.length}</Text><Text style={s.lab}>ELIGIBLE</Text></View><View style={s.earnBox}><Text style={s.num}>₹{eligibleE.reduce((a,x)=>a+Number(x.gross_sale||0),0).toLocaleString('en-IN')}</Text><Text style={s.lab}>READY TO PAY</Text></View><View style={s.earnBox}><Text style={s.num}>₹{paidE.reduce((a,x)=>a+Number(x.gross_sale||0),0).toLocaleString('en-IN')}</Text><Text style={s.lab}>PAID</Text></View></View>
- {e.length===0?<Text style={s.empty}>No grower earnings yet.</Text>:e.map(x=><View style={s.card} key={x.id}><Text style={s.name}>₹{Number(x.gross_sale).toLocaleString('en-IN')} · {x.grower_display_name||'Community grower'}</Text><Text style={s.meta}>Order {x.order_id} · {x.listing_title||'Community listing'} · Qty {x.quantity}</Text><Text style={s.status}>{x.status.toUpperCase()}</Text>{x.status==='eligible'&&<TouchableOpacity style={s.approve} disabled={!!action} onPress={()=>pay(x)}><Text style={s.white}>MARK GROWER PAID</Text></TouchableOpacity>}</View>)}
- <Text style={s.section}>RESIDENT GROWERS</Text>{g.length===0?<Text style={s.empty}>No community growers yet.</Text>:g.map(x=><View style={s.card} key={x.id}><Text style={s.name}>👩‍🌾 {x.display_name}</Text><Text style={s.meta}>{x.locality||'Kolkata'} · {x.space_type} · {x.listing_count} listings</Text><Text style={s.status}>{x.status.toUpperCase()}</Text>{x.status==='pending'&&<View style={s.actions}><TouchableOpacity style={s.approve} disabled={!!action} onPress={()=>grower(x,'active')}><Text style={s.white}>APPROVE</Text></TouchableOpacity><TouchableOpacity style={s.reject} disabled={!!action} onPress={()=>grower(x,'rejected')}><Text style={s.red}>REJECT</Text></TouchableOpacity></View>}</View>)}
- <Text style={s.section}>PRODUCT LISTINGS</Text>{l.length===0?<Text style={s.empty}>No community listings yet.</Text>:l.map(x=><View style={s.card} key={x.id}><Text style={s.name}>{x.emoji} {x.title}</Text><Text style={s.meta}>👩‍🌾 {x.grower_display_name}{x.locality?' · '+x.locality:''}</Text><Text style={s.meta}>₹{Number(x.price).toLocaleString('en-IN')} / {x.unit} · {x.quantity_available} available</Text><Text style={s.status}>{x.status.toUpperCase()}</Text>{(x.status==='pending'||(x.status==='sold_out'&&x.quantity_available>0))&&<View style={s.actions}>{x.status==='pending'?<><TouchableOpacity style={s.approve} disabled={!!action} onPress={()=>listing(x,'approved')}><Text style={s.white}>APPROVE LISTING</Text></TouchableOpacity><TouchableOpacity style={s.reject} disabled={!!action} onPress={()=>listing(x,'rejected')}><Text style={s.red}>REJECT</Text></TouchableOpacity></>:<TouchableOpacity style={s.approve} disabled={!!action} onPress={()=>listing(x,'approved')}><Text style={s.white}>REPUBLISH LISTING</Text></TouchableOpacity>}</View>}</View>)}
- </ScrollView></SafeAreaView>
+import {
+  AdminCommunityGrower,
+  AdminCommunityListing,
+  AdminCommunityEarning,
+  getAdminCommunityGrowers,
+  getAdminCommunityListings,
+  getAdminCommunityEarnings,
+  setAdminCommunityGrowerStatus,
+  setAdminCommunityListingStatus,
+  markAdminCommunityEarningPaid,
+} from '@/services/adminCommunityService';
+import { confirmAction, notify } from '@/components/admin/adminDialogs';
+import { AdminIntro, AdminStatus, SoftEmpty, adminStyles, humanize, money } from '@/components/admin/AdminParts';
+import { AppText, Button, Card, ErrorState, LoadingState, Screen, ScreenHeader, SectionHeader, Stat, space } from '@/ui';
+
+export default function AdminCommunity() {
+  const [g, setG] = useState<AdminCommunityGrower[]>([]);
+  const [l, setL] = useState<AdminCommunityListing[]>([]);
+  const [e, setE] = useState<AdminCommunityEarning[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [action, setAction] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [a, b, c] = await Promise.all([getAdminCommunityGrowers(), getAdminCommunityListings(), getAdminCommunityEarnings()]);
+      setG(a);
+      setL(b);
+      setE(c);
+    } catch (x: any) {
+      setError(x?.message || 'Could not load community marketplace.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const grower = async (x: AdminCommunityGrower, status: 'active' | 'rejected') => {
+    if (!(await confirmAction(status === 'active' ? 'Approve this community grower?' : 'Reject this grower?'))) return;
+    setAction(x.id);
+    try {
+      await setAdminCommunityGrowerStatus(x.id, status);
+      await load();
+    } catch (err: any) {
+      notify(err?.message || 'Could not update grower.');
+    } finally {
+      setAction('');
+    }
+  };
+
+  const listing = async (x: AdminCommunityListing, status: 'approved' | 'rejected') => {
+    const message =
+      status === 'rejected'
+        ? 'Reject this listing?'
+        : x.status === 'sold_out'
+          ? 'Republish this listing for customers?'
+          : 'Approve this listing for customers?';
+    if (!(await confirmAction(message))) return;
+    setAction(x.id);
+    try {
+      await setAdminCommunityListingStatus(x.id, status);
+      await load();
+    } catch (err: any) {
+      notify(err?.message || 'Could not update listing.');
+    } finally {
+      setAction('');
+    }
+  };
+
+  const pay = async (x: AdminCommunityEarning) => {
+    if (!(await confirmAction(`Mark ₹${Number(x.gross_sale).toLocaleString('en-IN')} grower earning as PAID?`, 'Mark paid'))) return;
+    setAction(x.id);
+    try {
+      await markAdminCommunityEarningPaid(x.id);
+      await load();
+    } catch (err: any) {
+      notify(err?.message || 'Could not mark grower earning paid.');
+    } finally {
+      setAction('');
+    }
+  };
+
+  const header = <ScreenHeader title="Community growers" subtitle="Admin" fallbackHref="/admin" />;
+
+  if (loading && g.length === 0 && l.length === 0) {
+    return (
+      <Screen edges={['top', 'bottom']} header={header} scroll={false}>
+        <LoadingState label="Loading community marketplace…" />
+      </Screen>
+    );
+  }
+
+  const eligibleE = e.filter((x) => x.status === 'eligible');
+  const paidE = e.filter((x) => x.status === 'paid');
+
+  return (
+    <Screen edges={['top', 'bottom']} header={header} refreshing={false} onRefresh={load}>
+      <AdminIntro eyebrow="GardenVerse operations" title="Growers & listings" subtitle="Approve residents and what they grow before customers can buy it." />
+
+      {error ? (
+        <Card>
+          <ErrorState title="Couldn’t load the community marketplace" message={error} onRetry={load} />
+        </Card>
+      ) : (
+        <>
+          <View style={adminStyles.statRow}>
+            <Stat label="Growers" icon="people" tone="success" value={String(g.length)} />
+            <Stat label="Grower review" icon="time" tone="warning" value={String(g.filter((x) => x.status === 'pending').length)} />
+            <Stat label="Listing review" icon="pricetags" tone="warning" value={String(l.filter((x) => x.status === 'pending').length)} />
+          </View>
+
+          {/* Listings */}
+          <SectionHeader title="Product listings" />
+          {l.length === 0 ? (
+            <SoftEmpty text="No community listings yet." />
+          ) : (
+            <View style={adminStyles.list}>
+              {l.map((x) => (
+                <Card key={x.id}>
+                  <View style={adminStyles.head}>
+                    <AppText style={styles.emoji}>{x.emoji}</AppText>
+                    <View style={adminStyles.flex}>
+                      <AppText variant="bodyStrong">{x.title}</AppText>
+                      <AppText variant="caption" tone="muted">
+                        {x.grower_display_name}
+                        {x.locality ? ' · ' + x.locality : ''}
+                      </AppText>
+                      <AppText variant="caption" tone="muted">
+                        {money(Number(x.price))} / {x.unit} · {x.quantity_available} available
+                      </AppText>
+                    </View>
+                    <AdminStatus status={x.status} />
+                  </View>
+                  {x.status === 'pending' || (x.status === 'sold_out' && x.quantity_available > 0) ? (
+                    <View style={adminStyles.actions}>
+                      {x.status === 'pending' ? (
+                        <>
+                          <Button label="Approve listing" size="sm" icon="checkmark" disabled={!!action} loading={action === x.id} onPress={() => listing(x, 'approved')} />
+                          <Button label="Reject" size="sm" variant="danger" disabled={!!action} onPress={() => listing(x, 'rejected')} />
+                        </>
+                      ) : (
+                        <Button label="Republish listing" size="sm" icon="refresh" disabled={!!action} loading={action === x.id} onPress={() => listing(x, 'approved')} />
+                      )}
+                    </View>
+                  ) : null}
+                </Card>
+              ))}
+            </View>
+          )}
+
+          {/* Growers */}
+          <SectionHeader title="Resident growers" />
+          {g.length === 0 ? (
+            <SoftEmpty text="No community growers yet." />
+          ) : (
+            <View style={adminStyles.list}>
+              {g.map((x) => (
+                <Card key={x.id}>
+                  <View style={adminStyles.head}>
+                    <View style={adminStyles.flex}>
+                      <AppText variant="bodyStrong">{x.display_name}</AppText>
+                      <AppText variant="caption" tone="muted">
+                        {x.locality || 'Kolkata'} · {humanize(x.space_type)} · {x.listing_count} listings
+                      </AppText>
+                    </View>
+                    <AdminStatus status={x.status} />
+                  </View>
+                  {x.status === 'pending' ? (
+                    <View style={adminStyles.actions}>
+                      <Button label="Approve" size="sm" icon="checkmark" disabled={!!action} loading={action === x.id} onPress={() => grower(x, 'active')} />
+                      <Button label="Reject" size="sm" variant="danger" disabled={!!action} onPress={() => grower(x, 'rejected')} />
+                    </View>
+                  ) : null}
+                </Card>
+              ))}
+            </View>
+          )}
+
+          {/* Earnings */}
+          <SectionHeader title="Grower earnings" />
+          <View style={adminStyles.statRow}>
+            <Stat label="Eligible" icon="time" tone="warning" value={String(eligibleE.length)} />
+            <Stat label="Ready to pay" icon="cash" tone="points" value={money(eligibleE.reduce((a, x) => a + Number(x.gross_sale || 0), 0))} />
+            <Stat label="Paid" icon="checkmark-done" tone="success" value={money(paidE.reduce((a, x) => a + Number(x.gross_sale || 0), 0))} />
+          </View>
+          <View style={[adminStyles.list, styles.mt12]}>
+            {e.length === 0 ? (
+              <SoftEmpty text="No grower earnings yet." />
+            ) : (
+              e.map((x) => (
+                <Card key={x.id}>
+                  <View style={adminStyles.head}>
+                    <View style={adminStyles.flex}>
+                      <AppText variant="bodyStrong">
+                        {money(Number(x.gross_sale))} · {x.grower_display_name || 'Community grower'}
+                      </AppText>
+                      <AppText variant="caption" tone="muted" selectable>
+                        Order {x.order_id} · {x.listing_title || 'Community listing'} · Qty {x.quantity}
+                      </AppText>
+                    </View>
+                    <AdminStatus status={x.status} />
+                  </View>
+                  {x.status === 'eligible' ? (
+                    <Button label="Mark grower paid" size="sm" icon="cash-outline" fullWidth disabled={!!action} loading={action === x.id} onPress={() => pay(x)} style={styles.mt12} />
+                  ) : null}
+                </Card>
+              ))
+            )}
+          </View>
+        </>
+      )}
+    </Screen>
+  );
 }
-const s=StyleSheet.create({c:{flex:1,backgroundColor:BRAND.cream},loading:{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:BRAND.cream},muted:{marginTop:10,color:BRAND.muted},content:{padding:20,paddingBottom:60},back:{color:BRAND.teal,fontWeight:'900',marginBottom:25},eye:{fontSize:10,fontWeight:'900',letterSpacing:1.5,color:BRAND.teal},title:{fontSize:28,fontWeight:'900',color:BRAND.midnight,marginTop:5},sub:{fontSize:12,lineHeight:18,color:BRAND.muted,marginTop:6,marginBottom:20},stats:{flexDirection:'row',gap:8,marginBottom:25},stat:{flex:1,backgroundColor:'#FFF',borderRadius:16,padding:13},earnStats:{flexDirection:'row',gap:8,marginBottom:10},earnBox:{flex:1,backgroundColor:'#EAF7EE',borderRadius:16,padding:13},num:{fontSize:20,fontWeight:'900',color:BRAND.midnight},lab:{fontSize:7,fontWeight:'900',color:BRAND.muted,marginTop:3},section:{fontSize:12,fontWeight:'900',letterSpacing:1,color:BRAND.midnight,marginTop:8,marginBottom:10},card:{backgroundColor:'#FFF',borderRadius:18,padding:15,marginBottom:10},name:{fontSize:15,fontWeight:'900',color:BRAND.midnight},meta:{fontSize:10,color:'#477057',fontWeight:'800',marginTop:4},status:{alignSelf:'flex-start',marginTop:8,paddingHorizontal:8,paddingVertical:4,borderRadius:8,backgroundColor:'#EEF2F5',fontSize:8,fontWeight:'900'},actions:{flexDirection:'row',gap:8,marginTop:12},approve:{padding:11,borderRadius:11,backgroundColor:BRAND.midnight,alignItems:'center',marginTop:12},white:{color:'#FFF',fontSize:9,fontWeight:'900'},reject:{flex:1,padding:11,borderRadius:11,backgroundColor:'#FDECEC',alignItems:'center'},red:{color:'#A43D3D',fontSize:9,fontWeight:'900'},empty:{color:BRAND.muted,padding:10}});
+
+const styles = StyleSheet.create({
+  mt12: { marginTop: space.md },
+  emoji: { fontSize: 24, lineHeight: 30 },
+});

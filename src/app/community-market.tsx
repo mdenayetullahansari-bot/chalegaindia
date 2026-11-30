@@ -1,16 +1,27 @@
-import { BRAND } from '@/lib/brand';
 import { supabase } from '@/lib/supabase';
 import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+
 import {
-  Alert,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  ListRow,
+  LoadingState,
+  Screen,
+  ScreenHeader,
+  SectionHeader,
+  StatusPill,
+  TextField,
+  colors,
+  palette,
+  radius,
+  space,
+} from '@/ui';
 
 type Listing = {
   id: string;
@@ -30,20 +41,26 @@ export default function CommunityMarketScreen() {
   const router = useRouter();
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState<string>('All');
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     const { data, error } = await supabase
       .from('chalega_grower_listings')
-      .select('id, title, emoji, category, unit, price, quantity_available, grower_display_name, locality, notes, fulfillment')
+      .select(
+        'id, title, emoji, category, unit, price, quantity_available, grower_display_name, locality, notes, fulfillment',
+      )
       .eq('status', 'approved')
       .gt('quantity_available', 0)
       .order('created_at', { ascending: false });
 
     if (error) {
       console.log('Community market error:', error);
-      Alert.alert('Community Market', 'We could not load community listings right now.');
       setListings([]);
+      setLoadError(true);
     } else {
       setListings((data ?? []) as Listing[]);
     }
@@ -54,116 +71,274 @@ export default function CommunityMarketScreen() {
     load();
   }, [load]);
 
+  const categories = useMemo(
+    () => ['All', ...Array.from(new Set(listings.map((l) => l.category).filter(Boolean)))],
+    [listings],
+  );
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return listings.filter(
+      (l) =>
+        (category === 'All' || l.category === category) &&
+        (!q ||
+          l.title.toLowerCase().includes(q) ||
+          l.grower_display_name.toLowerCase().includes(q) ||
+          (l.locality ?? '').toLowerCase().includes(q)),
+    );
+  }, [listings, search, category]);
+
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.hero}>
-          <TouchableOpacity style={styles.back} onPress={() => router.back()}>
-            <Text style={styles.backText}>‹</Text>
-          </TouchableOpacity>
-          <Text style={styles.eyebrow}>CHALEGA GARDENVERSE</Text>
-          <Text style={styles.title}>COMMUNITY MARKET</Text>
-          <Text style={styles.subtitle}>What Kolkata residents grow, Kolkata residents can discover.</Text>
-          <View style={styles.heroStat}>
-            <Text style={styles.heroStatNumber}>{listings.length}</Text>
-            <Text style={styles.heroStatLabel}>APPROVED COMMUNITY LISTINGS</Text>
+    <Screen
+      edges={['top', 'bottom']}
+      header={<ScreenHeader title="Community Market" subtitle="Grown by Kolkata residents" fallbackHref="/shop" />}
+      refreshing={false}
+      onRefresh={load}
+    >
+      <Card variant="hero" style={styles.hero}>
+        <View style={styles.row}>
+          <View style={styles.heroIcon}>
+            <Ionicons name="leaf" size={22} color={palette.midnight} />
+          </View>
+          <View style={styles.flex}>
+            <AppText variant="subheading" tone="onDark">
+              Buy local. Help a neighbour grow.
+            </AppText>
+            <AppText variant="caption" tone="onDarkMuted" style={styles.mt4}>
+              Every listing comes from a resident grower and is reviewed before it appears here.
+              Chalega handles pickup and delivery.
+            </AppText>
           </View>
         </View>
+      </Card>
 
-        <View style={styles.infoCard}>
-          <Text style={styles.infoTitle}>🌱 BUY LOCAL. HELP A NEIGHBOUR GROW.</Text>
-          <Text style={styles.infoText}>Every listing comes from a resident grower. CHALEGA is building the marketplace and last-mile network around Kolkata's home growers.</Text>
-        </View>
-
-        <TouchableOpacity style={styles.growButton} onPress={() => router.push('/grower')}>
-          <View style={styles.growBody}>
-            <Text style={styles.growEyebrow}>HAVE A BALCONY, TERRACE OR GARDEN?</Text>
-            <Text style={styles.growTitle}>Become a Community Grower →</Text>
-            <Text style={styles.growText}>Grow something. List it. Let CHALEGA help you reach customers.</Text>
+      {loading ? (
+        <Card style={styles.mt16}>
+          <LoadingState label="Finding community growers…" />
+        </Card>
+      ) : loadError ? (
+        <Card style={styles.mt16}>
+          <ErrorState
+            title="We couldn’t load the market"
+            message="Check your connection and try again."
+            onRetry={load}
+          />
+        </Card>
+      ) : listings.length === 0 ? (
+        <Card style={styles.mt16}>
+          <EmptyState
+            icon="flower-outline"
+            title="The community market is about to bloom"
+            message="Resident growers are joining GardenVerse. Approved listings will appear here."
+            actionLabel="Become a grower"
+            onAction={() => router.push('/grower')}
+          />
+        </Card>
+      ) : (
+        <>
+          <View style={styles.mt16}>
+            <TextField
+              label="Search"
+              icon="search"
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Produce, grower or area"
+              autoCorrect={false}
+            />
           </View>
-        </TouchableOpacity>
 
-        <TouchableOpacity style={{marginHorizontal:18,marginTop:12,padding:15,borderRadius:19,backgroundColor:'#FFF8E8',borderWidth:1,borderColor:'#F1D48D'}} onPress={() => router.push('/home-kitchens')}><Text style={{color:'#6B4A00',fontSize:10,fontWeight:'900'}}>👩‍🍳 HOME KITCHENS · VERIFIED COMMUNITY FOOD →</Text><Text style={{marginTop:4,color:'#775E2A',fontSize:11}}>Discover home-cooked food from residents in your neighbourhood.</Text></TouchableOpacity>
+          {categories.length > 2 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.chipScroller}
+              contentContainerStyle={styles.chips}
+            >
+              {categories.map((c) => {
+                const selected = c === category;
+                return (
+                  <Pressable
+                    key={c}
+                    onPress={() => setCategory(c)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected }}
+                    style={({ pressed }) => [
+                      styles.chip,
+                      selected && styles.chipSelected,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <AppText
+                      variant="caption"
+                      style={[styles.bold, { color: selected ? palette.white : colors.text }]}
+                    >
+                      {c}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          ) : null}
 
-<Text style={styles.sectionTitle}>Fresh from the community</Text>
-
-        {loading ? (
-          <View style={styles.empty}><Text style={styles.emptyTitle}>Finding community growers...</Text></View>
-        ) : listings.length === 0 ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyEmoji}>🌌</Text>
-            <Text style={styles.emptyTitle}>The community market is about to bloom.</Text>
-            <Text style={styles.emptyText}>Resident growers are joining GardenVerse. Approved listings will appear here.</Text>
-            <TouchableOpacity style={styles.primary} onPress={() => router.push('/grower')}>
-              <Text style={styles.primaryText}>BECOME A GROWER</Text>
-            </TouchableOpacity>
+          <View style={styles.listHeader}>
+            <AppText variant="heading" accessibilityRole="header">
+              Fresh from the community
+            </AppText>
+            <AppText variant="caption" tone="muted">
+              {visible.length} listing{visible.length === 1 ? '' : 's'}
+            </AppText>
           </View>
-        ) : listings.map(listing => (
-          <View key={listing.id} style={styles.listingCard}>
-            <View style={styles.icon}><Text style={styles.emoji}>{listing.emoji}</Text></View>
-            <View style={styles.body}>
-              <Text style={styles.category}>{listing.category}</Text>
-              <Text style={styles.name}>{listing.title}</Text>
-              <Text style={styles.price}>₹{Number(listing.price).toLocaleString('en-IN')} / {listing.unit}</Text>
-              <Text style={styles.grower}>👩‍🌾 {listing.grower_display_name}{listing.locality ? ` · ${listing.locality}` : ''}</Text>
-              {listing.notes ? <Text style={styles.notes}>{listing.notes}</Text> : null}
-              <Text style={styles.stock}>{listing.quantity_available} available · CHALEGA pickup</Text>
-              <TouchableOpacity style={styles.orderButton} onPress={() => router.push({ pathname: '/community-checkout', params: { listingId: listing.id } })}>
-                <Text style={styles.orderButtonText}>ORDER THROUGH CHALEGA →</Text>
-              </TouchableOpacity>
+
+          {visible.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon="search"
+                title="Nothing matches"
+                message="Try another word or category."
+                actionLabel="Show everything"
+                onAction={() => {
+                  setSearch('');
+                  setCategory('All');
+                }}
+              />
+            </Card>
+          ) : (
+            <View style={styles.list}>
+              {visible.map((listing) => (
+                <Card key={listing.id}>
+                  <View style={styles.listingTop}>
+                    <View style={styles.art}>
+                      <AppText style={styles.emoji}>{listing.emoji}</AppText>
+                    </View>
+                    <View style={styles.flex}>
+                      <AppText variant="overline" tone="muted">
+                        {listing.category}
+                      </AppText>
+                      <AppText variant="subheading">{listing.title}</AppText>
+                      <AppText variant="bodyStrong" tone="primary" style={styles.tabular}>
+                        ₹{Number(listing.price).toLocaleString('en-IN')}
+                        <AppText variant="caption" tone="muted">
+                          {' '}
+                          / {listing.unit}
+                        </AppText>
+                      </AppText>
+                    </View>
+                  </View>
+
+                  <View style={styles.grower}>
+                    <Ionicons name="person-circle-outline" size={18} color={colors.success} />
+                    <AppText variant="caption" tone="success" style={styles.bold}>
+                      {listing.grower_display_name}
+                      {listing.locality ? ` · ${listing.locality}` : ''}
+                    </AppText>
+                  </View>
+
+                  {listing.notes ? (
+                    <AppText variant="caption" tone="muted" style={styles.mt8}>
+                      {listing.notes}
+                    </AppText>
+                  ) : null}
+
+                  <View style={styles.footerRow}>
+                    <StatusPill
+                      label={`${listing.quantity_available} available`}
+                      tone={listing.quantity_available <= 3 ? 'warning' : 'success'}
+                    />
+                    <Button
+                      label="Order"
+                      size="sm"
+                      icon="arrow-forward"
+                      iconPosition="right"
+                      onPress={() =>
+                        router.push({ pathname: '/community-checkout', params: { listingId: listing.id } })
+                      }
+                    />
+                  </View>
+                </Card>
+              ))}
             </View>
-          </View>
-        ))}
+          )}
+        </>
+      )}
 
-        <View style={styles.footer}>
-          <Text style={styles.footerTitle}>FROM A BALCONY TO THE UNIVERSE.</Text>
-          <Text style={styles.footerText}>The long-term goal: thousands of Kolkata homes growing, selling, sharing and earning through one community network.</Text>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+      <SectionHeader title="More from your neighbourhood" />
+      <Card padded={false}>
+        <ListRow
+          icon="storefront"
+          tone="success"
+          title="Become a community grower"
+          subtitle="Have a balcony, terrace or garden? List what you grow."
+          onPress={() => router.push('/grower')}
+        />
+        <ListRow
+          divider
+          icon="restaurant"
+          tone="points"
+          title="Home Kitchens"
+          subtitle="Verified home-cooked food from residents"
+          onPress={() => router.push('/home-kitchens')}
+        />
+      </Card>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: BRAND.cream },
-  content: { paddingBottom: 60 },
-  hero: { backgroundColor: BRAND.midnight, padding: 20, paddingTop: 12, borderBottomLeftRadius: 30, borderBottomRightRadius: 30 },
-  back: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#FFFFFF22', alignItems: 'center', justifyContent: 'center' },
-  backText: { color: '#FFFFFF', fontSize: 32, lineHeight: 34 },
-  eyebrow: { marginTop: 15, color: BRAND.green, fontSize: 10, fontWeight: '900', letterSpacing: 1.3 },
-  title: { marginTop: 5, color: '#FFFFFF', fontSize: 30, fontWeight: '900' },
-  subtitle: { marginTop: 5, color: '#DCEBFA', fontSize: 14, lineHeight: 20, fontWeight: '700' },
-  heroStat: { marginTop: 17, padding: 13, borderRadius: 16, backgroundColor: '#FFFFFF12' },
-  heroStatNumber: { color: '#FFFFFF', fontSize: 23, fontWeight: '900' },
-  heroStatLabel: { marginTop: 2, color: '#BBD0E2', fontSize: 8, fontWeight: '900', letterSpacing: 0.9 },
-  infoCard: { margin: 18, padding: 15, borderRadius: 19, backgroundColor: '#EAF7EE', borderWidth: 1, borderColor: '#C9E5D1' },
-  infoTitle: { color: '#175A2D', fontSize: 11, fontWeight: '900', letterSpacing: 0.5 },
-  infoText: { marginTop: 6, color: '#4C6B57', fontSize: 12, lineHeight: 18 },
-  growButton: { marginHorizontal: 18, padding: 15, borderRadius: 19, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: BRAND.line },
-  growBody: { flex: 1 },
-  growEyebrow: { color: '#24633A', fontSize: 8, fontWeight: '900', letterSpacing: 0.8 },
-  growTitle: { marginTop: 3, color: BRAND.ink, fontSize: 17, fontWeight: '900' },
-  growText: { marginTop: 3, color: BRAND.muted, fontSize: 11, lineHeight: 16 },
-  sectionTitle: { marginHorizontal: 18, marginTop: 22, marginBottom: 10, color: BRAND.ink, fontSize: 20, fontWeight: '900' },
-  listingCard: { marginHorizontal: 18, marginBottom: 12, padding: 13, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: BRAND.line, flexDirection: 'row' },
-  icon: { width: 72, height: 72, borderRadius: 18, backgroundColor: '#F0F7F1', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  emoji: { fontSize: 36 },
-  body: { flex: 1 },
-  category: { color: '#6B7C8C', fontSize: 8, fontWeight: '900', letterSpacing: 0.8 },
-  name: { marginTop: 3, color: BRAND.ink, fontSize: 16, fontWeight: '900' },
-  price: { marginTop: 4, color: BRAND.midnight, fontSize: 15, fontWeight: '900' },
-  grower: { marginTop: 5, color: '#477057', fontSize: 11, fontWeight: '700' },
-  notes: { marginTop: 5, color: BRAND.muted, fontSize: 11, lineHeight: 16 },
-  stock: { marginTop: 7, color: '#1C6337', fontSize: 10, fontWeight: '800' },
-  orderButton: { marginTop: 10, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, backgroundColor: BRAND.midnight },
-  orderButtonText: { color: '#FFFFFF', fontSize: 9, fontWeight: '900', letterSpacing: 0.4 },
-  empty: { marginHorizontal: 18, padding: 27, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: BRAND.line, alignItems: 'center' },
-  emptyEmoji: { fontSize: 43 },
-  emptyTitle: { marginTop: 9, color: BRAND.ink, fontSize: 18, fontWeight: '900', textAlign: 'center' },
-  emptyText: { marginTop: 6, color: BRAND.muted, fontSize: 12, lineHeight: 18, textAlign: 'center' },
-  primary: { marginTop: 16, minHeight: 45, paddingHorizontal: 16, borderRadius: 14, backgroundColor: BRAND.midnight, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
-  footer: { margin: 18, padding: 17, borderRadius: 20, backgroundColor: BRAND.midnight },
-  footerTitle: { color: BRAND.green, fontSize: 11, fontWeight: '900', letterSpacing: 1 },
-  footerText: { marginTop: 6, color: '#DCEBFA', fontSize: 11, lineHeight: 18 },
+  flex: { flex: 1 },
+  bold: { fontWeight: '700' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  pressed: { opacity: 0.75 },
+  mt4: { marginTop: space.xs },
+  mt8: { marginTop: space.sm },
+  mt16: { marginTop: space.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  hero: { padding: space.lg, borderRadius: radius.xl },
+  heroIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: palette.limeBright,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipScroller: { marginHorizontal: -space.gutter, marginTop: -space.xs },
+  chips: { paddingHorizontal: space.gutter, gap: space.sm },
+  chip: {
+    minHeight: 38,
+    justifyContent: 'center',
+    paddingHorizontal: space.md + 2,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  chipSelected: { backgroundColor: colors.hero, borderColor: colors.hero },
+  listHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginTop: space.xl,
+    marginBottom: space.md,
+  },
+  list: { gap: space.md },
+  listingTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  art: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.md,
+    backgroundColor: colors.successSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emoji: { fontSize: 32, lineHeight: 38 },
+  grower: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.md },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: space.md,
+    paddingTop: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
 });

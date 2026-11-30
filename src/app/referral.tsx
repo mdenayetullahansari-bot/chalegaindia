@@ -1,14 +1,5 @@
-﻿import React, { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  SafeAreaView,
-  Share,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Alert, Share, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -18,19 +9,29 @@ import {
   getMyReferralSummary,
   type ReferralSummary,
 } from '@/services/referralService';
+import {
+  AppText,
+  Button,
+  Card,
+  ErrorState,
+  LoadingState,
+  Screen,
+  ScreenHeader,
+  SectionHeader,
+  Stat,
+  colors,
+  palette,
+  radius,
+  space,
+} from '@/ui';
 
-const NAVY = '#061B2E';
-const TEAL = '#00D1A7';
-const MUTED = '#64748B';
-const LINE = '#E2E8F0';
-const WHITE = '#FFFFFF';
-const SOFT_TEAL = '#E8FBF6';
-
+// --- Referral logic below is unchanged apart from a load-error flag. ---
 export default function ReferralScreen() {
   const router = useRouter();
 
   const [referralCode, setReferralCode] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [summary, setSummary] = useState<ReferralSummary>({
     totalReferrals: 0,
     pendingReferrals: 0,
@@ -42,6 +43,7 @@ export default function ReferralScreen() {
   const loadReferralCode = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError(false);
 
       const [code, referralSummary] = await Promise.all([
         getMyReferralCode(),
@@ -52,6 +54,7 @@ export default function ReferralScreen() {
       setSummary(referralSummary);
     } catch (error) {
       console.log('Could not load referral code:', error);
+      setLoadError(true);
 
       Alert.alert(
         'Referral unavailable',
@@ -90,344 +93,135 @@ export default function ReferralScreen() {
     }
   };
 
+  /* ---------------------------------------------------------------- */
+  /* UI — presentation only.                                          */
+  /* ---------------------------------------------------------------- */
+
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-          activeOpacity={0.8}
-        >
-          <Ionicons
-            name="arrow-back"
-            size={22}
-            color={NAVY}
+    <Screen
+      edges={['top', 'bottom']}
+      header={<ScreenHeader title="Refer & grow" fallbackHref="/more" />}
+    >
+      <Card variant="hero" style={styles.hero}>
+        <View style={styles.heroIcon}>
+          <Ionicons name="people" size={26} color={palette.midnight} />
+        </View>
+        <AppText variant="title" tone="onDark" style={styles.mt12}>
+          Bring your people to Chalega
+        </AppText>
+        <AppText tone="onDarkMuted" style={styles.mt4}>
+          Invite friends and family to walk, compete and build healthier habits together.
+        </AppText>
+      </Card>
+
+      {loading ? (
+        <Card style={styles.mt16}>
+          <LoadingState label="Loading your referral code…" />
+        </Card>
+      ) : loadError ? (
+        <Card style={styles.mt16}>
+          <ErrorState
+            title="We couldn’t load your referral code"
+            message="Check your connection and try again."
+            onRetry={loadReferralCode}
           />
-        </TouchableOpacity>
+        </Card>
+      ) : (
+        <>
+          <SectionHeader title="Your referral code" />
+          <Card style={styles.codeCard}>
+            <AppText
+              variant="display"
+              selectable
+              align="center"
+              style={styles.code}
+              accessibilityLabel={`Your referral code is ${referralCode.split('').join(' ')}`}
+            >
+              {referralCode || '—'}
+            </AppText>
+            <AppText variant="caption" tone="muted" align="center">
+              Long-press to copy, or share it directly.
+            </AppText>
+            <Button
+              label="Share my code"
+              icon="share-social"
+              fullWidth
+              disabled={!referralCode}
+              onPress={shareReferral}
+              style={styles.mt16}
+            />
+          </Card>
 
-        <View style={styles.headerText}>
-          <Text style={styles.eyebrow}>CHALEGA KOLKATA</Text>
-          <Text style={styles.title}>Refer & Grow</Text>
-        </View>
+          <View style={styles.stats}>
+            <Stat label="Invited" icon="person-add" tone="primary" value={String(summary.totalReferrals)} />
+            <Stat label="Rewarded" icon="checkmark-circle" tone="success" value={String(summary.rewardedReferrals)} />
+            <Stat label="Points earned" icon="star" tone="points" value={String(summary.coinsEarned)} />
+          </View>
+          {summary.pendingReferrals > 0 ? (
+            <AppText variant="caption" tone="muted" style={styles.mt8}>
+              {summary.pendingReferrals} {summary.pendingReferrals === 1 ? 'friend has' : 'friends have'} joined
+              and {summary.pendingReferrals === 1 ? 'is' : 'are'} working towards their first 1,000 steps.
+            </AppText>
+          ) : null}
+        </>
+      )}
+
+      <SectionHeader title="How referrals work" />
+      <Card padded={false}>
+        <HowStep n={1} title="Share your code" text="Send your code or link to someone you know." />
+        <HowStep n={2} title="They join Chalega" text="They sign up using your referral link or code." divider />
+        <HowStep n={3} title="They walk 1,000 steps" text="Once they reach their first 1,000 steps, the referral qualifies." divider />
+        <HowStep n={4} title="You both earn" text="You each receive 25 Chalega Points." divider />
+      </Card>
+    </Screen>
+  );
+}
+
+function HowStep({ n, title, text, divider = false }: { n: number; title: string; text: string; divider?: boolean }) {
+  return (
+    <View style={[styles.step, divider && styles.divider]}>
+      <View style={styles.stepNum}>
+        <AppText variant="caption" tone="primary" style={styles.bold}>
+          {n}
+        </AppText>
       </View>
-
-      <View style={styles.content}>
-        <View style={styles.heroCard}>
-          <View style={styles.heroIcon}>
-            <Ionicons
-              name="people"
-              size={30}
-              color={TEAL}
-            />
-          </View>
-
-          <Text style={styles.heroTitle}>
-            Bring your people to Chalega
-          </Text>
-
-          <Text style={styles.heroText}>
-            Invite friends and family to walk, compete,
-            connect and build healthier habits together.
-          </Text>
-        </View>
-
-        <Text style={styles.sectionLabel}>
-          YOUR REFERRAL CODE
-        </Text>
-
-        <View style={styles.codeCard}>
-          {loading ? (
-            <ActivityIndicator
-              size="small"
-              color={TEAL}
-            />
-          ) : (
-            <>
-              <Text style={styles.code}>
-                {referralCode || '—'}
-              </Text>
-
-              <Text style={styles.codeHint}>
-                Share this code with someone joining Chalega.
-              </Text>
-            </>
-          )}
-        </View>
-
-        <View style={styles.statsCard}>
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>
-              {summary.totalReferrals}
-            </Text>
-            <Text style={styles.statLabel}>INVITED</Text>
-          </View>
-
-          <View style={styles.statDivider} />
-
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>
-              {summary.rewardedReferrals}
-            </Text>
-            <Text style={styles.statLabel}>REWARDED</Text>
-          </View>
-
-          <View style={styles.statDivider} />
-
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>
-              {summary.coinsEarned}
-            </Text>
-            <Text style={styles.statLabel}>COINS EARNED</Text>
-          </View>
-        </View>
-
-        <TouchableOpacity
-          style={[
-            styles.shareButton,
-            !referralCode && styles.shareButtonDisabled,
-          ]}
-          onPress={shareReferral}
-          disabled={!referralCode}
-          activeOpacity={0.85}
-        >
-          <Ionicons
-            name="share-social"
-            size={21}
-            color={WHITE}
-          />
-
-          <Text style={styles.shareButtonText}>
-            SHARE MY CODE
-          </Text>
-        </TouchableOpacity>
-
-        <View style={styles.infoCard}>
-          <View style={styles.infoIcon}>
-            <Ionicons
-              name="information-circle"
-              size={22}
-              color={TEAL}
-            />
-          </View>
-
-          <View style={styles.infoText}>
-            <Text style={styles.infoTitle}>
-              How referrals work
-            </Text>
-
-            <Text style={styles.infoBody}>
-              Share your personal referral code with
-              someone you know. When they join through
-              your referral and complete the first 1,000 steps,
-              both of you receive 25 Chalega Coins.
-            </Text>
-          </View>
-        </View>
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong">{title}</AppText>
+        <AppText variant="caption" tone="muted">
+          {text}
+        </AppText>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: WHITE,
-  },
-
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: LINE,
-  },
-
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 13,
-  },
-
-  headerText: {
-    flex: 1,
-  },
-
-  eyebrow: {
-    color: TEAL,
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 2,
-  },
-
-  title: {
-    color: NAVY,
-    fontSize: 27,
-    fontWeight: '900',
-    marginTop: 2,
-  },
-
-  content: {
-    padding: 20,
-  },
-
-  heroCard: {
-    backgroundColor: NAVY,
-    borderRadius: 24,
-    padding: 22,
-    marginBottom: 28,
-  },
-
+  flex: { flex: 1 },
+  bold: { fontWeight: '700' },
+  mt4: { marginTop: space.xs },
+  mt8: { marginTop: space.sm },
+  mt12: { marginTop: space.md },
+  mt16: { marginTop: space.lg },
+  hero: { padding: space.xl, borderRadius: radius.xl },
   heroIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: '#123149',
+    width: 52,
+    height: 52,
+    borderRadius: radius.lg,
+    backgroundColor: palette.limeBright,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 18,
   },
-
-  heroTitle: {
-    color: WHITE,
-    fontSize: 24,
-    fontWeight: '900',
-    lineHeight: 30,
-  },
-
-  heroText: {
-    color: '#C8D6E2',
-    fontSize: 14,
-    lineHeight: 21,
-    fontWeight: '600',
-    marginTop: 9,
-  },
-
-  sectionLabel: {
-    color: MUTED,
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 1.5,
-    marginBottom: 9,
-  },
-
-  codeCard: {
-    minHeight: 125,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: LINE,
-    backgroundColor: '#F8FAFC',
+  codeCard: { borderStyle: 'dashed', borderWidth: 2, borderColor: colors.primary },
+  code: { letterSpacing: 4, fontVariant: ['tabular-nums'], marginBottom: space.xs },
+  stats: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
+  step: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, padding: space.lg },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  stepNum: {
+    width: 26,
+    height: 26,
+    borderRadius: radius.sm,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
-  },
-
-  code: {
-    color: NAVY,
-    fontSize: 30,
-    fontWeight: '900',
-    letterSpacing: 3,
-  },
-
-  codeHint: {
-    color: MUTED,
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 9,
-    textAlign: 'center',
-  },
-
-  statsCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: LINE,
-    paddingVertical: 16,
-    marginTop: 14,
-  },
-
-  stat: {
-    flex: 1,
-    alignItems: 'center',
-  },
-
-  statValue: {
-    color: NAVY,
-    fontSize: 20,
-    fontWeight: '900',
-  },
-
-  statLabel: {
-    color: MUTED,
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 1,
-    marginTop: 4,
-  },
-
-  statDivider: {
-    width: 1,
-    height: 32,
-    backgroundColor: LINE,
-  },
-
-  shareButton: {
-    height: 56,
-    borderRadius: 17,
-    backgroundColor: TEAL,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 14,
-  },
-
-  shareButtonDisabled: {
-    opacity: 0.5,
-  },
-
-  shareButtonText: {
-    color: NAVY,
-    fontSize: 14,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-    marginLeft: 9,
-  },
-
-  infoCard: {
-    flexDirection: 'row',
-    backgroundColor: SOFT_TEAL,
-    borderRadius: 18,
-    padding: 16,
-    marginTop: 24,
-  },
-
-  infoIcon: {
-    marginRight: 12,
-    paddingTop: 1,
-  },
-
-  infoText: {
-    flex: 1,
-  },
-
-  infoTitle: {
-    color: NAVY,
-    fontSize: 14,
-    fontWeight: '900',
-  },
-
-  infoBody: {
-    color: '#49616E',
-    fontSize: 12,
-    lineHeight: 18,
-    fontWeight: '600',
-    marginTop: 5,
   },
 });

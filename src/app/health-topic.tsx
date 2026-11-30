@@ -1,21 +1,49 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { supabase } from '@/lib/supabase';
 import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-
+  AppText,
+  Button,
+  Card,
+  IconBadge,
+  ListRow,
+  Screen,
+  ScreenHeader,
+  StatusPill,
+  colors,
+  radius,
+  space,
+} from '@/ui';
+import type { IconName, Tone } from '@/ui';
 
 type HealthTopic = {
   emoji: string;
   title: string;
   subtitle: string;
   tips: string[];
+};
+
+/** Visual treatment per topic; matches the Health tab grid. */
+const TOPIC_STYLE: Record<string, { icon: IconName; tone: Tone }> = {
+  Heart: { icon: 'heart', tone: 'danger' },
+  Water: { icon: 'water', tone: 'info' },
+  Diet: { icon: 'nutrition', tone: 'success' },
+  Walking: { icon: 'walk', tone: 'primary' },
+  Sleep: { icon: 'moon', tone: 'info' },
+  Mind: { icon: 'happy', tone: 'streak' },
+};
+
+const getTodayKey = () => {
+  const today = new Date();
+  return (
+    today.getFullYear() +
+    '-' +
+    String(today.getMonth() + 1).padStart(2, '0') +
+    '-' +
+    String(today.getDate()).padStart(2, '0')
+  );
 };
 
 const healthData: Record<string, HealthTopic> = {
@@ -108,542 +136,182 @@ export default function HealthTopicScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
 
-  const topicParam = Array.isArray(params.topic)
-    ? params.topic[0]
-    : params.topic;
-
-  const missionParam = Array.isArray(params.mission)
-    ? params.mission[0]
-    : params.mission;
+  const topicParam = Array.isArray(params.topic) ? params.topic[0] : params.topic;
+  const missionParam = Array.isArray(params.mission) ? params.mission[0] : params.mission;
 
   const topic = topicParam || 'Heart';
+  const data = healthData[topic] || healthData.Heart;
+  const look = TOPIC_STYLE[topic] ?? TOPIC_STYLE.Heart;
 
-  const data =
-    healthData[topic] || healthData.Heart;
+  const isHealthMission = missionParam === 'health' || topic === 'Heart';
 
-  const [completing, setCompleting] = useState(false);
-  const [completed, setCompleted] = useState(false);
-
-  const isHealthMission =
-    missionParam === 'health' ||
-    topic === 'Heart';
-
-  const getTodayKey = () => {
-    const today = new Date();
-
-    return (
-      today.getFullYear() +
-      '-' +
-      String(today.getMonth() + 1).padStart(2, '0') +
-      '-' +
-      String(today.getDate()).padStart(2, '0')
-    );
-  };
-
-  /*
-   * Load today's health mission status.
+  /**
+   * Whether today's check-in is already saved. Read from the server
+   * (daily_health_checkins) — the old local mission cache is no longer
+   * written anywhere, so it always reported "not done".
    */
-  useEffect(() => {
-    const loadCompletionStatus = async () => {
-      if (!isHealthMission) {
-        return;
-      }
+  const [checkedInToday, setCheckedInToday] = useState<boolean | null>(null);
 
-      try {
-        const todayKey = getTodayKey();
+  useFocusEffect(
+    useCallback(() => {
+      if (!isHealthMission) return;
+      let active = true;
 
-        const missionKey =
-          `chalega_daily_missions_${todayKey}`;
-
-        const savedMissions =
-          await AsyncStorage.getItem(missionKey);
-
-        if (!savedMissions) {
-          setCompleted(false);
-          return;
+      (async () => {
+        try {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (!user) {
+            if (active) setCheckedInToday(false);
+            return;
+          }
+          const { data: row, error } = await supabase
+            .from('daily_health_checkins')
+            .select('checkin_date')
+            .eq('user_id', user.id)
+            .eq('checkin_date', getTodayKey())
+            .maybeSingle();
+          if (error) throw error;
+          if (active) setCheckedInToday(!!row);
+        } catch (error) {
+          console.log('Could not load check-in status:', error);
+          if (active) setCheckedInToday(null);
         }
+      })();
 
-        const missions = JSON.parse(
-          savedMissions
-        );
-
-        const healthMission = missions.find(
-          (mission: any) =>
-            mission.id === 'health'
-        );
-
-        if (healthMission?.completed) {
-          setCompleted(true);
-        } else {
-          setCompleted(false);
-        }
-      } catch (error) {
-        console.log(
-          'Could not load health mission status:',
-          error
-        );
-      }
-    };
-
-    loadCompletionStatus();
-  }, [isHealthMission]);
-
-  /*
-   * Complete today's health mission.
-   *
-   * IMPORTANT:
-   *
-
-   *
-   * 1. Adding the points to the wallet.
-   * 2. Recording the transaction in Points Activity.
-   * 3. Preventing the same daily reward twice.
-   */
-  const completeHealthMission = () => {
-    router.push('/daily-health-checkin');
-  };
+      return () => {
+        active = false;
+      };
+    }, [isHealthMission]),
+  );
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
+    <Screen
+      edges={['top', 'bottom']}
+      header={<ScreenHeader title={data.title} subtitle="Health topic" fallbackHref="/explore" />}
     >
-      {/* BACK */}
-
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={() => router.back()}
-        activeOpacity={0.8}
-      >
-        <Text style={styles.backArrow}>
-          ‹
-        </Text>
-
-        <Text style={styles.backText}>
-          Back
-        </Text>
-      </TouchableOpacity>
-
-      {/* BRAND */}
-
-      <Text style={styles.brand}>
-        C H A L E G A  I N D I A
-      </Text>
-
-      {/* HERO */}
-
+      {/* Hero */}
       <View style={styles.hero}>
-        <Text style={styles.heroEmoji}>
-          {data.emoji}
-        </Text>
-
-        <Text style={styles.heroTitle}>
+        <IconBadge name={look.icon} tone={look.tone} size="lg" />
+        <AppText variant="title" accessibilityRole="header" style={styles.mt12}>
           {data.title}
-        </Text>
-
-        <Text style={styles.heroSubtitle}>
+        </AppText>
+        <AppText tone="muted" style={styles.mt4}>
           {data.subtitle}
-        </Text>
+        </AppText>
       </View>
 
-      {/* TIPS */}
-
-      <Text style={styles.sectionTitle}>
-        Simple Tips
-      </Text>
-
-      {data.tips.map((tip, index) => (
-        <View
-          key={index}
-          style={styles.tipCard}
-        >
-          <View style={styles.numberCircle}>
-            <Text style={styles.number}>
-              {String(index + 1).padStart(2, '0')}
-            </Text>
+      {/* Tips */}
+      <AppText variant="heading" accessibilityRole="header" style={styles.section}>
+        Simple tips
+      </AppText>
+      <Card padded={false}>
+        {data.tips.map((tip, index) => (
+          <View key={index} style={[styles.tipRow, index > 0 && styles.divider]}>
+            <View style={styles.tipNum}>
+              <AppText variant="caption" tone="primary" style={styles.bold}>
+                {index + 1}
+              </AppText>
+            </View>
+            <AppText style={styles.flex}>{tip}</AppText>
           </View>
+        ))}
+      </Card>
 
-          <Text style={styles.tipText}>
-            {tip}
-          </Text>
-        </View>
-      ))}
+      <AppText variant="caption" tone="subtle" style={styles.mt12}>
+        General wellness information, not medical advice. For health concerns, please speak with a
+        healthcare professional.
+      </AppText>
 
-      {/* MESSAGE */}
+      {/* Check-in prompt */}
+      {isHealthMission ? (
+        <Card style={styles.checkin}>
+          <View style={styles.row}>
+            <IconBadge
+              name={checkedInToday ? 'checkmark-circle' : 'heart'}
+              tone={checkedInToday ? 'success' : 'danger'}
+            />
+            <View style={styles.flex}>
+              <AppText variant="subheading">
+                {checkedInToday ? 'Today’s check-in is done' : 'Complete your health check-in'}
+              </AppText>
+              <AppText variant="caption" tone="muted">
+                {checkedInToday
+                  ? 'Your answers for today are saved.'
+                  : 'Take 30 seconds to check in and earn 10 Chalega Points.'}
+              </AppText>
+            </View>
+            {checkedInToday ? <StatusPill label="Done" tone="success" /> : null}
+          </View>
+          <Button
+            label={checkedInToday ? 'View check-in' : 'Start check-in'}
+            variant={checkedInToday ? 'secondary' : 'primary'}
+            icon={checkedInToday ? 'eye-outline' : 'arrow-forward'}
+            iconPosition={checkedInToday ? 'left' : 'right'}
+            fullWidth
+            onPress={() => router.push('/daily-health-checkin')}
+            style={styles.mt12}
+          />
+        </Card>
+      ) : null}
 
-      <View style={styles.messageCard}>
-        <Text style={styles.messageEmoji}>
-          ❤️
-        </Text>
+      {/* Next steps */}
+      <AppText variant="heading" accessibilityRole="header" style={styles.section}>
+        Keep going
+      </AppText>
+      <Card padded={false}>
+        <ListRow
+          icon="walk"
+          tone="primary"
+          title="Start walking"
+          subtitle="Every step counts towards your goal"
+          onPress={() => router.push('/walking')}
+        />
+        <ListRow
+          divider
+          icon="bag-handle"
+          tone="success"
+          title="Visit the Health Shop"
+          subtitle="Fresh food and everyday essentials"
+          onPress={() => router.push('/shop')}
+        />
+      </Card>
 
-        <Text style={styles.messageTitle}>
-          Har kadam zaroori hai.
-        </Text>
-
-        <Text style={styles.messageText}>
-          Healthy living is built from small choices
-          made every day.
-        </Text>
+      <View style={styles.sign}>
+        <Ionicons name="heart" size={14} color={colors.textSubtle} />
+        <AppText variant="caption" tone="subtle">
+          Har kadam zaroori hai. Every step matters.
+        </AppText>
       </View>
-
-      {/* HEALTH CHECK-IN */}
-
-      {isHealthMission && (
-        <View style={styles.missionCard}>
-          <Text style={styles.missionEmoji}>
-            ❤️
-          </Text>
-
-          <Text style={styles.missionTitle}>
-            Complete your health check-in
-          </Text>
-
-          <Text style={styles.missionText}>
-            You have taken a moment to learn about
-            healthy habits. Complete today's check-in
-            and earn 10 Chalega Points.
-          </Text>
-
-          <TouchableOpacity
-            style={[
-              styles.completeButton,
-              completed &&
-                styles.completeButtonDone,
-            ]}
-            activeOpacity={0.8}
-            onPress={completeHealthMission}
-            disabled={
-              completing ||
-              completed
-            }
-          >
-            <Text
-              style={[
-                styles.completeButtonText,
-                completed &&
-                  styles.completeButtonTextDone,
-              ]}
-            >
-              {completed
-                ? '✓ COMPLETED +10 POINTS'
-                : completing
-                ? 'SAVING...'
-                : 'COMPLETE HEALTH CHECK-IN +10'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* WALK BUTTON */}
-
-      <TouchableOpacity
-        style={styles.walkButton}
-        activeOpacity={0.8}
-        onPress={() =>
-          router.push('/walking')
-        }
-      >
-        <Text style={styles.walkButtonText}>
-          START WALKING
-        </Text>
-
-        <Text style={styles.arrow}>
-          →
-        </Text>
-      </TouchableOpacity>
-
-      {/* SHOP BUTTON */}
-
-      <TouchableOpacity
-        style={styles.shopButton}
-        activeOpacity={0.8}
-        onPress={() =>
-          router.push('/shop')
-        }
-      >
-        <Text style={styles.shopButtonText}>
-          VISIT HEALTH SHOP
-        </Text>
-
-        <Text style={styles.shopArrow}>
-          →
-        </Text>
-      </TouchableOpacity>
-
-      {/* FOOTER */}
-
-      <Text style={styles.footer}>
-        C H A L E G A  I N D I A 🇮🇳
-      </Text>
-
-      <Text style={styles.footerSmall}>
-        Chalo Health Banaye
-      </Text>
-    </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F5F7FB',
-  },
-
-  content: {
-    paddingHorizontal: 34,
-    paddingTop: 45,
-    paddingBottom: 100,
-  },
-
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    marginBottom: 28,
-  },
-
-  backArrow: {
-    color: '#1976F3',
-    fontSize: 38,
-    lineHeight: 38,
-    fontWeight: '500',
-  },
-
-  backText: {
-    color: '#1976F3',
-    fontSize: 20,
-    fontWeight: '900',
-    marginLeft: 5,
-  },
-
-  brand: {
-    color: '#1976F3',
-    fontSize: 15,
-    fontWeight: '900',
-    letterSpacing: 5,
-    marginBottom: 20,
-  },
-
-  hero: {
-    backgroundColor: '#1976F3',
-    borderRadius: 30,
-    paddingHorizontal: 25,
-    paddingVertical: 40,
-    alignItems: 'center',
-  },
-
-  heroEmoji: {
-    fontSize: 68,
-    marginBottom: 20,
-  },
-
-  heroTitle: {
-    color: '#FFFFFF',
-    fontSize: 36,
-    lineHeight: 43,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-
-  heroSubtitle: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    lineHeight: 25,
-    fontWeight: '700',
-    textAlign: 'center',
-    marginTop: 15,
-  },
-
-  sectionTitle: {
-    color: '#111111',
-    fontSize: 30,
-    fontWeight: '900',
-    marginTop: 38,
-    marginBottom: 18,
-  },
-
-  tipCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    padding: 20,
-    marginBottom: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  numberCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#EEF4FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 16,
-  },
-
-  number: {
-    color: '#1976F3',
-    fontSize: 14,
-    fontWeight: '900',
-  },
-
-  tipText: {
-    flex: 1,
-    color: '#444444',
-    fontSize: 16,
-    lineHeight: 23,
-    fontWeight: '600',
-  },
-
-  messageCard: {
-    backgroundColor: '#EAF2FF',
-    borderRadius: 25,
-    padding: 25,
-    marginTop: 20,
-    alignItems: 'center',
-  },
-
-  messageEmoji: {
-    fontSize: 40,
-  },
-
-  messageTitle: {
-    color: '#111111',
-    fontSize: 21,
-    fontWeight: '900',
-    textAlign: 'center',
-    marginTop: 10,
-  },
-
-  messageText: {
-    color: '#666666',
-    fontSize: 15,
-    lineHeight: 22,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginTop: 8,
-  },
-
-  missionCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 28,
-    padding: 25,
-    marginTop: 22,
-    alignItems: 'center',
-  },
-
-  missionEmoji: {
-    fontSize: 42,
-    marginBottom: 10,
-  },
-
-  missionTitle: {
-    color: '#111111',
-    fontSize: 23,
-    lineHeight: 29,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-
-  missionText: {
-    color: '#666666',
-    fontSize: 15,
-    lineHeight: 22,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginTop: 10,
-  },
-
-  completeButton: {
-    width: '100%',
-    minHeight: 60,
-    backgroundColor: '#111111',
-    borderRadius: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 20,
-    paddingHorizontal: 20,
-  },
-
-  completeButtonDone: {
-    backgroundColor: '#EAF8EF',
-  },
-
-  completeButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-    textAlign: 'center',
-  },
-
-  completeButtonTextDone: {
-    color: '#228B45',
-  },
-
-  walkButton: {
-    backgroundColor: '#111111',
-    borderRadius: 20,
-    minHeight: 68,
-    marginTop: 22,
-    flexDirection: 'row',
+  flex: { flex: 1 },
+  bold: { fontWeight: '700' },
+  mt4: { marginTop: space.xs },
+  mt12: { marginTop: space.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  hero: { paddingTop: space.sm },
+  section: { marginTop: space.xxl, marginBottom: space.md },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  tipRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, padding: space.lg },
+  tipNum: {
+    width: 26,
+    height: 26,
+    borderRadius: radius.sm,
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  walkButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '900',
-  },
-
-  arrow: {
-    color: '#FFFFFF',
-    fontSize: 29,
-    fontWeight: '900',
-    marginLeft: 15,
-  },
-
-  shopButton: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: '#1976F3',
-    borderRadius: 20,
-    minHeight: 64,
-    marginTop: 12,
+  checkin: { marginTop: space.xl },
+  sign: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-
-  shopButtonText: {
-    color: '#1976F3',
-    fontSize: 15,
-    fontWeight: '900',
-  },
-
-  shopArrow: {
-    color: '#1976F3',
-    fontSize: 27,
-    fontWeight: '900',
-    marginLeft: 13,
-  },
-
-  footer: {
-    color: '#1976F3',
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: 4,
-    textAlign: 'center',
-    marginTop: 45,
-  },
-
-  footerSmall: {
-    color: '#999999',
-    fontSize: 12,
-    fontWeight: '700',
-    textAlign: 'center',
-    marginTop: 7,
+    gap: 6,
+    marginTop: space.xxl,
   },
 });

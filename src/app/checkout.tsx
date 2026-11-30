@@ -5,14 +5,23 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  SafeAreaView,
-  ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  RadioOption,
+  Screen,
+  ScreenHeader,
+  TextField,
+  colors,
+  radius,
+  space,
+} from '@/ui';
 import {
   useLocalSearchParams,
   useRouter,
@@ -421,7 +430,13 @@ export default function CheckoutScreen() {
           },
         );
 
-        if (!recoveryError && recovery?.recovered === true) {
+        if (
+          !recoveryError &&
+          recovery?.success === true &&
+          recovery?.recovered === true &&
+          recovery?.captured === true &&
+          recovery?.payment_record_saved === true
+        ) {
           console.info(
             'Razorpay payment recovered from server-side order status.',
             recovery,
@@ -781,7 +796,7 @@ export default function CheckoutScreen() {
           .includes('cancel')      ) {
         Alert.alert(
           'Payment Cancelled',
-          'Your order was not placed. You can choose another payment method and try again.',
+          'Payment was cancelled or could not be completed. Your order may still exist, and payment is not confirmed. Please check My Orders or contact Chalega support before trying again.',
         );
       } else {
         Alert.alert(
@@ -794,1218 +809,369 @@ export default function CheckoutScreen() {
     }
   };
 
-  return (
-    <SafeAreaView
-      style={styles.container}
-    >
-      <KeyboardAvoidingView
-        style={styles.keyboard}
-        behavior={
-          Platform.OS === 'ios'
-            ? 'padding'
-            : undefined
+  // Inline validation state (presentation only; placeOrder still validates).
+  const [attempted, setAttempted] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+
+  /* ---------------------------------------------------------------- */
+  /* UI — presentation only. Order, payment and verification logic   */
+  /* above is unchanged.                                              */
+  /* ---------------------------------------------------------------- */
+
+  const fieldErrors = {
+    name: !name.trim() ? 'Enter your name.' : null,
+    phone: phone.trim().length !== 10 ? 'Enter a 10-digit mobile number.' : null,
+    address: !address.trim() ? 'Enter your delivery address.' : null,
+    area: !area.trim() ? 'Enter your area or locality.' : null,
+    pin: pin.trim().length !== 6 ? 'Enter your 6-digit PIN code.' : null,
+  };
+
+  const showError = (field: keyof typeof fieldErrors) =>
+    attempted || touched[field] ? fieldErrors[field] : null;
+
+  const markTouched = (field: keyof typeof fieldErrors) =>
+    setTouched((t) => ({ ...t, [field]: true }));
+
+  const onPlaceOrder = () => {
+    setAttempted(true);
+    placeOrder();
+  };
+
+  const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+
+  if (selectedProducts.length === 0) {
+    return (
+      <Screen
+        edges={['top', 'bottom']}
+        header={
+          <ScreenHeader title="Checkout" onBack={() => router.replace('/shop')} />
         }
       >
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={
-            styles.content
-          }
-        >
-          <View
-            style={styles.header}
-          >
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={() =>
-                router.replace('/shop')
-              }
-            >
-              <Text
-                style={styles.backText}
-              >
-                ‹
-              </Text>
-            </TouchableOpacity>
+        <Card>
+          <EmptyState
+            icon="cart-outline"
+            title="Nothing to check out"
+            message="Your cart is empty. Add something fresh from the Shop first."
+            actionLabel="Go to Shop"
+            onAction={() => router.replace('/shop')}
+          />
+        </Card>
+      </Screen>
+    );
+  }
 
-            <View
-              style={styles.headerCenter}
-            >
-              <Text
-                style={styles.headerTitle}
-              >
-                Checkout
-              </Text>
-
-              <Text
-                style={
-                  styles.headerSubtitle
-                }
-              >
-                Shop to Feed
-              </Text>
+  return (
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <Screen
+        edges={['top', 'bottom']}
+        header={
+          <ScreenHeader
+            title="Checkout"
+            subtitle={`${itemCount} item${itemCount === 1 ? '' : 's'}`}
+            onBack={() => router.replace('/shop')}
+          />
+        }
+        footer={
+          <View style={styles.footerBar}>
+            <View style={styles.flex}>
+              <AppText variant="caption" tone="muted">
+                {paymentMethod === 'online' ? 'Pay now' : 'Pay on delivery'}
+              </AppText>
+              <AppText variant="heading" style={styles.tabular}>
+                {rupees(orderTotal)}
+              </AppText>
             </View>
-
-            <View
-              style={styles.headerSpacer}
+            <Button
+              label={
+                saving
+                  ? paymentMethod === 'online'
+                    ? 'Processing…'
+                    : 'Saving…'
+                  : paymentMethod === 'online'
+                    ? 'Pay & place order'
+                    : 'Place order'
+              }
+              icon={paymentMethod === 'online' ? 'lock-closed' : 'checkmark'}
+              loading={saving}
+              disabled={saving}
+              onPress={onPlaceOrder}
             />
           </View>
-
-          <View
-            style={styles.promiseHero}
-          >
-            <View
-              style={styles.promiseIcon}
-            >
-              <Text
-                style={
-                  styles.promiseIconText
-                }
-              >
-                🚚
-              </Text>
+        }
+      >
+        {saving && paymentMethod === 'online' ? (
+          <Card style={styles.processing}>
+            <View style={styles.rowGap}>
+              <Ionicons name="time-outline" size={20} color={colors.info} />
+              <AppText variant="caption" style={styles.flex}>
+                We’re confirming your payment with Razorpay. Please keep the app open and don’t place
+                another order.
+              </AppText>
             </View>
+          </Card>
+        ) : null}
 
-            <View
-              style={styles.promiseBody}
-            >
-              <Text
-                style={styles.promiseTitle}
-              >
-                CHALEGA 24-HOUR DELIVERY
-              </Text>
-
-              <Text
-                style={styles.promiseText}
-              >                Your fresh order will be
-                delivered within 24 hours
-                of order placement.
-              </Text>
-            </View>
-          </View>
-
-          <Text
-            style={styles.sectionTitle}
-          >
-            Your Details
-          </Text>
-
-          <View
-            style={styles.formCard}
-          >
-            <Text
-              style={styles.inputLabel}
-            >
-              Full Name
-            </Text>
-
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder="Enter your full name"
-              placeholderTextColor="#88939D"
-              style={styles.input}
-              autoCapitalize="words"
-            />
-
-            <Text
-              style={styles.inputLabel}
-            >
-              Mobile Number
-            </Text>
-
-            <TextInput
-              value={phone}
-              onChangeText={(text) =>
-                setPhone(
-                  text.replace(/\D/g, ''),
-                )
-              }
-              placeholder="10-digit mobile number"
-              placeholderTextColor="#88939D"
-              keyboardType="number-pad"
-              maxLength={10}
-              style={styles.input}
-            />
-
-            <Text
-              style={styles.inputLabel}
-            >
-              Delivery Address
-            </Text>
-
-            <TextInput
-              value={address}
-              onChangeText={setAddress}
-              placeholder="House / flat / street"
-              placeholderTextColor="#88939D"
-              style={[
-                styles.input,
-                styles.textarea,
-              ]}
-              multiline
-            />
-
-            <Text
-              style={styles.inputLabel}
-            >
-              Area / Locality
-            </Text>
-
-            <TextInput
-              value={area}
-              onChangeText={setArea}
-              placeholder="Area or locality"
-              placeholderTextColor="#88939D"
-              style={styles.input}
-              autoCapitalize="words"
-            />
-
-            <Text
-              style={styles.inputLabel}
-            >
-              PIN Code
-            </Text>
-
-            <TextInput
-              value={pin}
-              onChangeText={(text) =>
-                setPin(
-                  text.replace(/\D/g, ''),
-                )
-              }
-              placeholder="6-digit PIN code"
-              placeholderTextColor="#88939D"
-              keyboardType="number-pad"              maxLength={6}
-              style={styles.input}
-            />
-
-            <TouchableOpacity
-              style={styles.locationButton}
-              onPress={pinCurrentLocation}
-              disabled={locating}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.locationButtonText}>
-                {locating
-                  ? 'GETTING LOCATION...'
-                  : deliveryLocation
-                  ? '✓ DELIVERY LOCATION PINNED'
-                  : 'USE MY CURRENT LOCATION'}
-              </Text>
-            </TouchableOpacity>
-
-            <Text style={styles.locationHint}>
-              GPS helps Chalega match your order with nearby delivery partners.
-            </Text>
-          </View>
-
-          <Text
-            style={styles.sectionTitle}
-          >
-            Your Products
-          </Text>
-
-          <View
-            style={styles.productsCard}
-          >
-            {selectedProducts.length ===
-            0 ? (
-              <Text
-                style={
-                  styles.emptyProducts
-                }
-              >
-                No products found in
-                this order.
-              </Text>
-            ) : (
-              selectedProducts.map(
-                (product) => (
-                  <View
-                    key={product.id}
-                    style={
-                      styles.productRow
-                    }
-                  >
-                    <View
-                      style={
-                        styles.productEmoji
-                      }
-                    >
-                      <Text>
-                        {
-                          product.emoji
-                        }
-                      </Text>
-                    </View>
-
-                    <View
-                      style={
-                        styles.productInfo
-                      }
-                    >
-                      <Text
-                        style={
-                          styles.productName
-                        }
-                      >
-                        {product.name}
-                      </Text>
-
-                      <Text
-                        style={
-                          styles.productUnit
-                        }
-                      >
-                        {product.quantity}{' '}
-                        × ₹
-                        {product.price.toLocaleString(
-                          'en-IN',
-                        )}{' '}
-                        / {product.unit}
-                      </Text>
-                    </View>
-
-                    <Text
-                      style={
-                        styles.productTotal
-                      }
-                    >
-                      ₹
-                      {(
-                        product.price *
-                        (product.quantity ||                          0)
-                      ).toLocaleString(
-                        'en-IN',
-                      )}
-                    </Text>
-                  </View>
-                ),
-              )
-            )}
-          </View>
-
-          <Text
-            style={styles.sectionTitle}
-          >
-            Delivery
-          </Text>
-
-          <TouchableOpacity
-            style={[
-              styles.deliveryOption,
-              styles.deliveryOptionSelected,
-            ]}
-            activeOpacity={0.85}
-            onPress={() =>
-              setDelivery(
-                'Chalega 24-Hour',
-              )
-            }
-          >
-            <View
-              style={
-                styles.deliveryOptionIcon
-              }
-            >
-              <Text>
-                🚚
-              </Text>
-            </View>
-
-            <View
-              style={
-                styles.deliveryOptionBody
-              }
-            >
-              <Text
-                style={
-                  styles.deliveryOptionTitle
-                }
-              >
-                Chalega 24-Hour Delivery
-              </Text>
-
-              <Text
-                style={
-                  styles.deliveryOptionText
-                }
-              >
-                Guaranteed delivery
-                within 24 hours of
-                order placement.
-              </Text>
-            </View>
-
-            <View
-              style={
-                styles.selectedRadio
-              }
-            >
-              <View
-                style={
-                  styles.selectedRadioDot
-                }
+        {/* Delivery details */}
+        <SectionTitle title="Delivery details" first />
+        <Card>
+          <TextField
+            label="Full name"
+            value={name}
+            onChangeText={setName}
+            onBlur={() => markTouched('name')}
+            placeholder="Your full name"
+            autoCapitalize="words"
+            autoComplete="name"
+            textContentType="name"
+            error={showError('name')}
+            editable={!saving}
+          />
+          <TextField
+            label="Mobile number"
+            value={phone}
+            onChangeText={(text) => setPhone(text.replace(/\D/g, ''))}
+            onBlur={() => markTouched('phone')}
+            placeholder="10-digit mobile number"
+            keyboardType="number-pad"
+            maxLength={10}
+            autoComplete="tel"
+            textContentType="telephoneNumber"
+            error={showError('phone')}
+            hint="The delivery partner may call this number."
+            editable={!saving}
+          />
+          <TextField
+            label="Delivery address"
+            value={address}
+            onChangeText={setAddress}
+            onBlur={() => markTouched('address')}
+            placeholder="House / flat / street"
+            multiline
+            autoComplete="street-address"
+            error={showError('address')}
+            editable={!saving}
+          />
+          <View style={styles.twoCol}>
+            <View style={styles.flex}>
+              <TextField
+                label="Area / locality"
+                value={area}
+                onChangeText={setArea}
+                onBlur={() => markTouched('area')}
+                placeholder="Area"
+                autoCapitalize="words"
+                error={showError('area')}
+                editable={!saving}
               />
             </View>
-          </TouchableOpacity>
-
-          <Text
-            style={styles.sectionTitle}
-          >
-            Order Summary
-          </Text>
-
-          <View
-            style={styles.summaryCard}
-          >
-            <View
-              style={styles.summaryRow}
-            >
-              <Text
-                style={
-                  styles.summaryLabel
-                }
-              >
-                Items
-              </Text>
-
-              <Text
-                style={
-                  styles.summaryValue
-                }              >
-                ₹
-                {subtotal.toLocaleString(
-                  'en-IN',
-                )}
-              </Text>
-            </View>
-
-            <View
-              style={styles.summaryRow}
-            >
-              <Text
-                style={
-                  styles.summaryLabel
-                }
-              >
-                Delivery
-              </Text>
-
-              <Text
-                style={[
-                  styles.summaryValue,
-                  deliveryFee === 0 &&
-                    styles.freeValue,
-                ]}
-              >
-                {deliveryFee === 0
-                  ? 'FREE'
-                  : `₹${deliveryFee}`}
-              </Text>
-            </View>
-
-            <Text
-              style={
-                styles.freeDeliveryNote
-              }
-            >
-              {subtotal >=
-              FREE_DELIVERY_THRESHOLD
-                ? '✓ You unlocked free delivery.'
-                : `Add ₹${
-                    FREE_DELIVERY_THRESHOLD -
-                    subtotal
-                  } more for free delivery.`}
-            </Text>
-
-            <View
-              style={
-                styles.summaryDivider
-              }
-            />
-
-            <View
-              style={styles.summaryRow}
-            >
-              <Text
-                style={
-                  styles.totalLabel
-                }
-              >
-                Total
-              </Text>
-
-              <Text
-                style={
-                  styles.totalValue
-                }
-              >
-                ₹
-                {orderTotal.toLocaleString(
-                  'en-IN',
-                )}
-              </Text>
+            <View style={styles.pinCol}>
+              <TextField
+                label="PIN code"
+                value={pin}
+                onChangeText={(text) => setPin(text.replace(/\D/g, ''))}
+                onBlur={() => markTouched('pin')}
+                placeholder="6 digits"
+                keyboardType="number-pad"
+                maxLength={6}
+                autoComplete="postal-code"
+                error={showError('pin')}
+                editable={!saving}
+              />
             </View>
           </View>
 
-          <View
-            style={styles.paymentCard}
-          >
-            <Text
-              style={styles.paymentTitle}
-            >
-              Payment
-            </Text>
+          <Button
+            label={
+              locating
+                ? 'Getting location…'
+                : deliveryLocation
+                  ? 'Location pinned · update'
+                  : 'Use my current location'
+            }
+            icon={deliveryLocation ? 'checkmark-circle' : 'locate'}
+            variant="secondary"
+            fullWidth
+            loading={locating}
+            disabled={locating || saving}
+            onPress={pinCurrentLocation}
+          />
+          <AppText variant="caption" tone="subtle" style={styles.mt8}>
+            Optional. GPS helps match your order with nearby delivery partners.
+          </AppText>
+        </Card>
 
-            <TouchableOpacity
-              style={[
-                styles.paymentOption,
-                paymentMethod ===
-                  'online' &&
-                  styles.paymentOptionSelected,
-              ]}
-              activeOpacity={0.85}
-              onPress={() =>
-                setPaymentMethod(
-                  'online',
-                )
-              }
-            >
-              <View                style={
-                  styles.onlineIcon
-                }
-              >
-                <Text
-                  style={
-                    styles.onlineIconText
-                  }
-                >
-                  ₹
-                </Text>
+        {/* Items */}
+        <SectionTitle title="Your order" />
+        <Card padded={false}>
+          {selectedProducts.map((product, index) => (
+            <View key={product.id} style={[styles.itemRow, index > 0 && styles.divider]}>
+              <View style={styles.thumb}>
+                <AppText style={styles.emoji}>{product.emoji}</AppText>
               </View>
-
-              <View
-                style={
-                  styles.paymentBody
-                }
-              >
-                <Text
-                  style={
-                    styles.paymentOptionTitle
-                  }
-                >
-                  Pay Online
-                </Text>
-
-                <Text
-                  style={
-                    styles.paymentOptionText
-                  }
-                >
-                  UPI, cards, net banking
-                  and supported payment
-                  methods.
-                </Text>
+              <View style={styles.flex}>
+                <AppText variant="bodyStrong" numberOfLines={1}>
+                  {product.name}
+                </AppText>
+                <AppText variant="caption" tone="muted">
+                  {product.quantity} × {rupees(product.price)} / {product.unit}
+                </AppText>
               </View>
+              <AppText variant="bodyStrong" style={styles.tabular}>
+                {rupees(product.price * (product.quantity || 0))}
+              </AppText>
+            </View>
+          ))}
+        </Card>
 
-              <View
-                style={[
-                  styles.radioOuter,
-                  paymentMethod ===
-                    'online' &&
-                    styles.radioOuterSelected,
-                ]}
-              >
-                {paymentMethod ===
-                  'online' && (
-                  <View
-                    style={
-                      styles.radioInner
-                    }
-                  />
-                )}
-              </View>
-            </TouchableOpacity>
+        {/* Delivery */}
+        <SectionTitle title="Delivery" />
+        <RadioOption
+          title="Chalega 24-hour delivery"
+          description="Delivered within 24 hours of placing your order."
+          icon="bicycle"
+          selected={delivery === 'Chalega 24-Hour'}
+          onPress={() => setDelivery('Chalega 24-Hour')}
+          disabled={saving}
+        />
 
-            <TouchableOpacity
-              style={[
-                styles.paymentOption,
-                styles.paymentOptionLast,
-                paymentMethod === 'cod' &&
-                  styles.paymentOptionSelected,
-              ]}
-              activeOpacity={0.85}
-              onPress={() =>
-                setPaymentMethod('cod')
-              }
-            >
-              <View
-                style={styles.codIcon}
-              >
-                <Text>₹</Text>
-              </View>
-
-              <View
-                style={
-                  styles.paymentBody
-                }
-              >
-                <Text
-                  style={
-                    styles.paymentOptionTitle
-                  }
-                >
-                  Cash on Delivery
-                </Text>
-
-                <Text
-                  style={
-                    styles.paymentOptionText
-                  }
-                >
-                  Pay when your order
-                  arrives.
-                </Text>
-              </View>
-
-              <View
-                style={[
-                  styles.radioOuter,                  paymentMethod ===
-                    'cod' &&
-                    styles.radioOuterSelected,
-                ]}
-              >
-                {paymentMethod === 'cod' && (
-                  <View
-                    style={
-                      styles.radioInner
-                    }
-                  />
-                )}
-              </View>
-            </TouchableOpacity>
-
-            {paymentMethod ===
-              'online' && (
-              <View
-                style={
-                  styles.onlineNote
-                }
-              >
-                <Text
-                  style={
-                    styles.onlineNoteTitle
-                  }
-                >
-                  🔒 Secure online payment
-                </Text>
-
-                <Text
-                  style={
-                    styles.onlineNoteText
-                  }
-                >
-                  Your payment is processed
-                  securely through Razorpay.
-                  Chalega verifies
-                  the payment before
-                  confirming your order.
-                </Text>
-              </View>
-            )}
-          </View>
-
-          <TouchableOpacity
-            style={[
-              styles.placeOrderButton,
-              saving &&
-                styles.placeOrderDisabled,
-            ]}
-            onPress={placeOrder}
+        {/* Payment */}
+        <SectionTitle title="Payment" />
+        <View style={styles.options}>
+          <RadioOption
+            title="Pay online"
+            description="UPI, cards, net banking and other Razorpay methods."
+            icon="card"
+            selected={paymentMethod === 'online'}
+            onPress={() => setPaymentMethod('online')}
             disabled={saving}
-            activeOpacity={0.85}
-          >
-            <View>
-              <Text
-                style={
-                  styles.placeOrderText
-                }
-              >
-                {saving
-                  ? paymentMethod ===
-                    'online'
-                    ? 'PROCESSING PAYMENT...'
-                    : 'SAVING ORDER...'
-                  : paymentMethod ===
-                    'online'
-                  ? 'PAY & PLACE ORDER'
-                  : 'PLACE ORDER'}
-              </Text>
+          />
+          <RadioOption
+            title="Cash on delivery"
+            description="Pay when your order arrives."
+            icon="cash"
+            selected={paymentMethod === 'cod'}
+            onPress={() => setPaymentMethod('cod')}
+            disabled={saving}
+          />
+        </View>
+        {paymentMethod === 'online' ? (
+          <View style={[styles.rowGap, styles.mt8]}>
+            <Ionicons name="shield-checkmark" size={16} color={colors.success} />
+            <AppText variant="caption" tone="muted" style={styles.flex}>
+              Processed securely by Razorpay. Chalega verifies the payment before confirming your
+              order.
+            </AppText>
+          </View>
+        ) : null}
 
-              {!saving && (
-                <Text
-                  style={
-                    styles.placeOrderSubtext
-                  }
-                >
-                  Delivered within 24 hours
-                </Text>
-              )}
-            </View>
+        {/* Summary */}
+        <SectionTitle title="Summary" />
+        <Card>
+          <SummaryRow label={`Items (${itemCount})`} value={rupees(subtotal)} />
+          <SummaryRow
+            label="Delivery"
+            value={deliveryFee === 0 ? 'Free' : rupees(deliveryFee)}
+            highlight={deliveryFee === 0}
+          />
+          <AppText variant="caption" tone={subtotal >= FREE_DELIVERY_THRESHOLD ? 'success' : 'subtle'}>
+            {subtotal >= FREE_DELIVERY_THRESHOLD
+              ? 'You unlocked free delivery.'
+              : `Add ${rupees(FREE_DELIVERY_THRESHOLD - subtotal)} more for free delivery.`}
+          </AppText>
+          <View style={styles.summaryDivider} />
+          <SummaryRow label="Total" value={rupees(orderTotal)} strong />
+          <AppText variant="caption" tone="subtle" style={styles.mt8}>
+            The final amount is confirmed by our server when your order is created.
+          </AppText>
+        </Card>
+      </Screen>
+    </KeyboardAvoidingView>
+  );
+}
 
-            {!saving && (
-              <Text
-                style={
-                  styles.placeOrderTotal
-                }
-              >
-                ₹
-                {orderTotal.toLocaleString(
-                  'en-IN',
-                )}
-              </Text>
-            )}
-          </TouchableOpacity>
+function SectionTitle({ title, first = false }: { title: string; first?: boolean }) {
+  return (
+    <AppText
+      variant="heading"
+      accessibilityRole="header"
+      style={first ? styles.sectionFirst : styles.section}
+    >
+      {title}
+    </AppText>
+  );
+}
 
-          <Text
-            style={styles.orderNote}
-          >            {itemsParam || itemCount}{' '}
-            item
-            {itemCount === 1 ? '' : 's'} •
-            Fresh order • Chalega 24-hour
-            delivery
-          </Text>
-
-          <Text
-            style={styles.footer}
-          >
-            CHALEGA KOLKATA
-            ♥
-          </Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+function SummaryRow({
+  label,
+  value,
+  strong = false,
+  highlight = false,
+}: {
+  label: string;
+  value: string;
+  strong?: boolean;
+  highlight?: boolean;
+}) {
+  return (
+    <View style={styles.summaryRow}>
+      <AppText variant={strong ? 'subheading' : 'body'} tone={strong ? 'default' : 'muted'}>
+        {label}
+      </AppText>
+      <AppText
+        variant={strong ? 'heading' : 'bodyStrong'}
+        tone={highlight ? 'success' : 'default'}
+        style={styles.tabular}
+      >
+        {value}
+      </AppText>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: BRAND.cream,
-  },
-
-  keyboard: {
-    flex: 1,
-  },
-
-  content: {
-    paddingBottom: 45,
-  },
-
-  header: {
-    height: 72,
-    paddingHorizontal: 18,
-    backgroundColor: BRAND.white,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-
-  backButton: {
-    width: 43,
-    height: 43,
-    borderRadius: 22,
-    backgroundColor: '#F0F4F2',
+  flex: { flex: 1 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  mt8: { marginTop: space.sm },
+  rowGap: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  sectionFirst: { marginBottom: space.md },
+  section: { marginTop: space.xxl, marginBottom: space.md },
+  processing: { backgroundColor: colors.infoSoft, borderColor: colors.infoSoft, marginBottom: space.lg },
+  twoCol: { flexDirection: 'row', gap: space.md },
+  pinCol: { width: 120 },
+  itemRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
+  thumb: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.successSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  backText: {
-    fontSize: 34,
-    lineHeight: 38,
-    color: BRAND.midnight,
-  },
-
-  headerCenter: {
-    alignItems: 'center',
-  },
-
-  headerTitle: {
-    fontSize: 21,
-    fontWeight: '900',
-    color: '#162530',
-  },
-
-  headerSubtitle: {
-    marginTop: 2,
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#7A8793',
-  },
-
-  headerSpacer: {
-    width: 43,
-  },
-
-  promiseHero: {
-    marginHorizontal: 18,
-    marginTop: 16,
-    padding: 15,
-    borderRadius: 20,
-    backgroundColor: BRAND.greenLight,
-    borderWidth: 1,
-    borderColor: '#C9E4D0',
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  promiseIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: BRAND.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  promiseIconText: {
-    fontSize: 23,
-  },
-
-  promiseBody: {
-    flex: 1,
-  },
-
-  promiseTitle: {
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.6,
-    color: '#14592C',
-  },
-
-  promiseText: {
-    marginTop: 3,
-    fontSize: 12,
-    lineHeight: 17,
-    color: '#536A5A',
-    fontWeight: '600',
-  },
-
-  sectionTitle: {
-    marginHorizontal: 18,
-    marginTop: 21,
-    marginBottom: 9,
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#172630',
-  },
-
-  formCard: {
-    marginHorizontal: 18,
-    padding: 16,
-    borderRadius: 20,
-    backgroundColor: BRAND.white,
-    borderWidth: 1,
-    borderColor: '#E3E8ED',
-  },
-
-  inputLabel: {
-    marginBottom: 6,
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#596875',
-  },
-
-  input: {
-    minHeight: 46,
-    marginBottom: 14,
-    paddingHorizontal: 13,
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: '#DCE2E8',
-    backgroundColor: '#FAFBFC',
-    fontSize: 14,
-    color: '#192832',
-  },
-
-  textarea: {
-    minHeight: 82,
-    paddingTop: 12,
-    textAlignVertical: 'top',
-  },
-
-  locationButton: {
-    minHeight: 44,
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: BRAND.teal,
-    backgroundColor: '#F2FBF8',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-
-  locationButtonText: {
-    color: BRAND.teal,
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 0.6,
-  },
-
-  locationHint: {
-    color: '#7A8791',
-    fontSize: 9,
-    lineHeight: 14,
-    marginTop: 6,
-  },
-
-  productsCard: {
-    marginHorizontal: 18,
-    borderRadius: 20,
-    backgroundColor: BRAND.white,
-    borderWidth: 1,
-    borderColor: '#E3E8ED',
-    overflow: 'hidden',
-  },
-  productRow: {
-    padding: 13,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: '#EEF1F4',
-  },
-
-  productEmoji: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    backgroundColor: '#F3F7F4',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-
-  productInfo: {
-    flex: 1,
-    paddingRight: 10,
-  },
-
-  productName: {
-    fontSize: 13,
-    fontWeight: '900',
-    color: '#1B2934',
-  },
-
-  productUnit: {
-    marginTop: 3,
-    fontSize: 10,
-    color: '#78858F',
-    fontWeight: '700',
-  },
-
-  productTotal: {
-    fontSize: 13,
-    fontWeight: '900',
-    color: BRAND.midnight,
-  },
-
-  emptyProducts: {
-    padding: 20,
-    fontSize: 13,
-    textAlign: 'center',
-    color: '#71808D',
-  },
-
-  deliveryOption: {
-    marginHorizontal: 18,
-    padding: 15,
-    borderRadius: 20,
-    backgroundColor: BRAND.white,
-    borderWidth: 2,
-    borderColor: '#E2E7EC',
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  deliveryOptionSelected: {
-    borderColor: '#2FA84F',
-    backgroundColor: '#F4FAF5',
-  },
-
-  deliveryOptionIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: BRAND.greenLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 11,
-  },
-
-  deliveryOptionBody: {
-    flex: 1,
-  },
-
-  deliveryOptionTitle: {
-    fontSize: 13,
-    fontWeight: '900',
-    color: '#183129',
-  },
-
-  deliveryOptionText: {
-    marginTop: 3,
-    fontSize: 11,
-    lineHeight: 16,
-    color: '#607168',
-  },
-
-  selectedRadio: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: '#2FA84F',
-    alignItems: 'center',
-    justifyContent: 'center',  },
-
-  selectedRadioDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#2FA84F',
-  },
-
-  summaryCard: {
-    marginHorizontal: 18,
-    padding: 16,
-    borderRadius: 20,
-    backgroundColor: BRAND.white,
-    borderWidth: 1,
-    borderColor: '#E3E8ED',
-  },
-
+  emoji: { fontSize: 22, lineHeight: 28 },
+  options: { gap: space.sm },
   summaryRow: {
-    minHeight: 30,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingVertical: space.xs,
   },
-
-  summaryLabel: {
-    fontSize: 13,
-    color: '#687681',
-    fontWeight: '700',
-  },
-
-  summaryValue: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#1B2934',
-  },
-
-  freeValue: {
-    color: '#25773D',
-  },
-
-  freeDeliveryNote: {
-    marginTop: 6,
-    fontSize: 11,
-    color: '#6A6F57',
-    fontWeight: '700',
-  },
-
   summaryDivider: {
-    height: 1,
-    marginVertical: 6,
-    backgroundColor: '#E8ECEF',
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border,
+    marginVertical: space.sm,
   },
-
-  totalLabel: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#1A2731',
-  },
-
-  totalValue: {
-    fontSize: 21,
-    fontWeight: '900',
-    color: BRAND.midnight,
-  },
-
-  paymentCard: {
-    marginHorizontal: 18,
-    marginTop: 2,
-    padding: 16,
-    borderRadius: 20,
-    backgroundColor: BRAND.white,
-    borderWidth: 1,
-    borderColor: '#E3E8ED',
-  },
-
-  paymentTitle: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: '#172630',
-    marginBottom: 11,
-  },
-
-  paymentOption: {
-    padding: 12,
-    borderRadius: 15,
-    backgroundColor: '#F8FAFB',
-    borderWidth: 1,
-    borderColor: '#E4E8EC',
+  footerBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 9,
-  },
-
-  paymentOptionLast: {
-    marginBottom: 0,
-  },
-
-  paymentOptionSelected: {
-    borderColor: '#2FA84F',    backgroundColor: '#F4FAF5',
-  },
-
-  onlineIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: BRAND.greenLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-
-  onlineIconText: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: BRAND.teal,
-  },
-
-  codIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: BRAND.greenLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-
-  paymentBody: {
-    flex: 1,
-  },
-
-  paymentOptionTitle: {
-    fontSize: 12,
-    fontWeight: '900',
-    color: '#263540',
-  },
-
-  paymentOptionText: {
-    marginTop: 2,
-    fontSize: 10,
-    lineHeight: 15,
-    color: '#77838D',
-  },
-
-  radioOuter: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: '#B8C2C9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  radioOuterSelected: {
-    borderColor: '#2FA84F',
-  },
-
-  radioInner: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#2FA84F',
-  },
-
-  onlineNote: {
-    marginTop: 11,
-    padding: 12,
-    borderRadius: 13,
-    backgroundColor: '#F1F6FF',
-    borderWidth: 1,
-    borderColor: '#D6E4FA',
-  },
-
-  onlineNoteTitle: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: '#245B9B',
-  },
-
-  onlineNoteText: {
-    marginTop: 4,
-    fontSize: 10,
-    lineHeight: 15,
-    color: '#5A708A',
-    fontWeight: '600',
-  },
-
-  placeOrderButton: {
-    marginHorizontal: 18,
-    marginTop: 17,
-    minHeight: 60,
-    paddingHorizontal: 18,
-    borderRadius: 18,
-    backgroundColor: BRAND.teal,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',  },
-
-  placeOrderDisabled: {
-    opacity: 0.65,
-  },
-
-  placeOrderText: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: BRAND.white,
-    letterSpacing: 0.4,
-  },
-
-  placeOrderSubtext: {
-    marginTop: 3,
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#DCEAFF',
-  },
-
-  placeOrderTotal: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: BRAND.white,
-  },
-
-  orderNote: {
-    marginHorizontal: 18,
-    marginTop: 12,
-    textAlign: 'center',
-    fontSize: 10,
-    color: '#7B8791',
-    fontWeight: '700',
-  },
-
-  footer: {
-    marginTop: 20,
-    textAlign: 'center',
-    fontSize: 10,
-    letterSpacing: 3,
-    color: '#8A96A0',
+    gap: space.md,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
+    backgroundColor: colors.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
 });

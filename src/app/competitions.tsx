@@ -572,7 +572,7 @@ export default function CompetitionsScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Go back"
-            onPress={() => router.replace(from === "more" ? "/more" : "/")}
+            onPress={() => router.replace(from === "more" ? "/more" : from === "walk" ? "/walking" : "/")}
             style={styles.backButton}
           >
             <Ionicons name="arrow-back" size={22} color="#0B2239" />

@@ -1,9 +1,27 @@
-import {BRAND}from'@/lib/brand';
 import {addHomeKitchenItem,getMyHomeKitchen,getMyHomeKitchenItems,getMyHomeKitchenOrders,updateMyHomeKitchenOrderStatus,submitMyHomeKitchenCompliance,setMyHomeKitchenAcceptingOrders,setMyHomeKitchenItemInventory,getMyHomeKitchenDashboard,HomeKitchen,HomeKitchenItem,saveHomeKitchen}from'@/services/homeKitchenService';
 import {useRouter}from'expo-router';
 import React,{useCallback,useEffect,useState}from'react';
-import{Alert,SafeAreaView,ScrollView,StyleSheet,Text,TextInput,TouchableOpacity,View}from'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  LoadingState,
+  QuantityStepper,
+  Screen,
+  ScreenHeader,
+  SectionHeader,
+  StatusPill,
+  TextField,
+  colors,
+  radius,
+  space,
+} from '@/ui';
+import type { Tone } from '@/ui';
 
+// --- Seller logic below (CUISINES → add) is unchanged. ---
 const CUISINES=['Bengali','North Indian','Mughlai','Punjabi','South Indian','Healthy','Vegetarian','Baking','Snacks'];
 export default function HomeKitchenSell(){
  const router=useRouter();const[k,setK]=useState<HomeKitchen|null>(null);const[items,setItems]=useState<HomeKitchenItem[]>([]);const[orders,setOrders]=useState<any[]>([]);const[loading,setLoading]=useState(true);const[saving,setSaving]=useState(false);const[dash,setDash]=useState<any>(null);
@@ -16,18 +34,344 @@ export default function HomeKitchenSell(){
  const toggleOrders=async()=>{setSaving(true);try{await setMyHomeKitchenAcceptingOrders(!k?.accepting_orders);await load()}catch(e:any){Alert.alert('Cannot change order status',e?.message||'FSSAI, hygiene and an approved item in stock are required.')}finally{setSaving(false)}};
  const setStock=async(item:HomeKitchenItem,next:number)=>{if(!Number.isInteger(next)||next<0||next>10000)return;setSaving(true);try{await setMyHomeKitchenItemInventory(item.id,next);await load()}catch(e:any){Alert.alert('Could not update stock',e?.message||'Please try again.')}finally{setSaving(false)}};
  const add=async()=>{const p=Number(price),q=Number(qty);if(!k||!title.trim()||!Number.isFinite(p)||p<=0||!Number.isInteger(q)||q<1){Alert.alert('Complete the menu item','Add a name, valid price and whole-number quantity.');return;}setSaving(true);try{await addHomeKitchenItem(k.id,{title,description:desc,emoji,price:p,quantity_available:q,unit});setTitle('');setDesc('');setPrice('');setQty('');Alert.alert('Menu submitted','This item is pending review. It will go live after approval.');await load()}catch(e:any){Alert.alert('Could not add item',e?.message||'Please try again.')}finally{setSaving(false)}};
- if(loading)return <SafeAreaView style={s.c}><View style={s.center}><Text style={s.muted}>Loading your kitchen...</Text></View></SafeAreaView>;
- return <SafeAreaView style={s.c}><ScrollView contentContainerStyle={s.content}><View style={s.hero}><TouchableOpacity style={s.back} onPress={()=>router.back()}><Text style={s.backText}>‹</Text></TouchableOpacity><Text style={s.eye}>CHALEGA COMMUNITY COMMERCE</Text><Text style={s.title}>YOUR HOME KITCHEN</Text><Text style={s.sub}>Build a small business from the skills you already have.</Text></View>
- <View style={s.notice}><Text style={s.noticeTitle}>🛡️ VERIFICATION FIRST</Text><Text style={s.noticeText}>CHALEGA will review your kitchen before customers can order. Do not accept food orders outside the required legal permissions.</Text></View>
- {!k?<View style={s.card}><Text style={s.step}>STEP 01</Text><Text style={s.heading}>Tell us about your kitchen</Text><TextInput value={kitchenName} onChangeText={setKitchenName} placeholder="Kitchen name e.g. Ayesha's Kitchen" placeholderTextColor="#8794A0" style={s.input}/><TextInput value={displayName} onChangeText={setDisplayName} placeholder="Your name" placeholderTextColor="#8794A0" style={s.input}/><TextInput value={locality} onChangeText={setLocality} placeholder="Locality e.g. Entally" placeholderTextColor="#8794A0" style={s.input}/><TextInput value={bio} onChangeText={setBio} placeholder="Tell customers your food story" placeholderTextColor="#8794A0" style={[s.input,s.area]} multiline/><Text style={s.label}>WHAT DO YOU COOK?</Text><View style={s.chips}>{CUISINES.map(x=><TouchableOpacity key={x} style={[s.chip,cuisines.includes(x)&&s.chipOn]} onPress={()=>setCuisines(v=>v.includes(x)?v.filter(y=>y!==x):[...v,x])}><Text style={[s.chipText,cuisines.includes(x)&&s.chipTextOn]}>{x}</Text></TouchableOpacity>)}</View><Text style={s.label}>FSSAI NUMBER (IF ALREADY REGISTERED)</Text><TextInput value={fssai} onChangeText={setFssai} placeholder="Enter registration/licence number" placeholderTextColor="#8794A0" style={s.input}/><TouchableOpacity style={[s.women,women&&s.womenOn]} onPress={()=>setWomen(v=>!v)}><Text style={s.womenText}>{women?'✓ ':' '}WOMEN-LED KITCHEN</Text></TouchableOpacity><TouchableOpacity style={s.primary} onPress={save} disabled={saving}><Text style={s.primaryText}>{saving?'SUBMITTING...':'SUBMIT HOME KITCHEN'}</Text></TouchableOpacity></View>:
- <><View style={s.profile}><Text style={s.profileIcon}>👩‍🍳</Text><View style={s.profileBody}><Text style={s.profileName}>{k.kitchen_name}</Text><Text style={s.profileMeta}>{k.locality||'Kolkata'} · {k.status.toUpperCase()} · FSSAI {k.fssai_status.toUpperCase()} · HYGIENE {k.hygiene_status.toUpperCase()}</Text></View></View>
- <View style={s.card}><Text style={s.step}>COMPLIANCE</Text><Text style={s.heading}>Food safety & kitchen verification</Text><Text style={s.compLine}>FSSAI: {k.fssai_status.toUpperCase()}{k.fssai_rejection_reason ? ' · '+k.fssai_rejection_reason : ''}</Text><TextInput value={fssai} onChangeText={setFssai} placeholder="FSSAI registration / licence number" placeholderTextColor="#8794A0" style={s.input}/><TextInput value={fssaiRef} onChangeText={setFssaiRef} placeholder="FSSAI certificate/document reference (optional)" placeholderTextColor="#8794A0" style={s.input}/><TextInput value={fssaiDate} onChangeText={setFssaiDate} placeholder="Legacy validity date YYYY-MM-DD (optional)" placeholderTextColor="#8794A0" style={s.input}/><TextInput value={hygieneNotes} onChangeText={setHygieneNotes} placeholder="Hygiene / kitchen notes" placeholderTextColor="#8794A0" style={s.input}/><Text style={s.compLine}>Hygiene: {k.hygiene_status.toUpperCase()}{k.hygiene_rejection_reason ? ' · '+k.hygiene_rejection_reason : ''}</Text><TouchableOpacity style={s.primary} onPress={submitCompliance} disabled={saving}><Text style={s.primaryText}>{saving?'SUBMITTING...':'SUBMIT COMPLIANCE FOR REVIEW'}</Text></TouchableOpacity></View>
- <View style={s.pricingNotice}><Text style={s.pricingTitle}>📊 YOUR BUSINESS</Text><Text style={s.pricingText}>Completed orders: {dash?.completed_orders??0} · Active orders: {dash?.active_orders??0}</Text><Text style={s.pricingText}>Food revenue: ₹{Number(dash?.food_revenue??0).toLocaleString('en-IN')} · Platform fees: ₹{Number(dash?.platform_fees??0).toLocaleString('en-IN')}</Text><Text style={s.pricingText}>Estimated completed earnings: ₹{Number(dash?.estimated_completed_earnings??0).toLocaleString('en-IN')}</Text><TouchableOpacity style={[s.orderAction,k.accepting_orders?s.stopButton:s.primary]} onPress={toggleOrders} disabled={saving}><Text style={s.primaryText}>{k.accepting_orders?'PAUSE NEW ORDERS':'OPEN FOR ORDERS'}</Text></TouchableOpacity></View><View style={s.pricingNotice}><Text style={s.pricingTitle}>💚 SIMPLE, TRANSPARENT PRICING</Text><Text style={s.pricingText}>You set the food price and keep that food-price amount. Chalega adds a marketplace fee to the customer's bill: 0% for your first 30 completed orders, 5% for orders 31–100, then 8%.</Text><Text style={s.pricingText}>No joining fee · No monthly fee · Delivery is shown separately to the customer.</Text></View>
- <View style={s.card}><Text style={s.step}>STEP 02</Text><Text style={s.heading}>Add today's menu</Text><TextInput value={title} onChangeText={setTitle} placeholder="Dish name e.g. Chicken Kosha" placeholderTextColor="#8794A0" style={s.input}/><TextInput value={desc} onChangeText={setDesc} placeholder="Short description" placeholderTextColor="#8794A0" style={s.input}/><View style={s.row}><TextInput value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="Price ₹" placeholderTextColor="#8794A0" style={[s.input,s.half]}/><TextInput value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="Portions" placeholderTextColor="#8794A0" style={[s.input,s.half]}/></View><TextInput value={unit} onChangeText={setUnit} placeholder="Unit e.g. plate / box / kg" placeholderTextColor="#8794A0" style={s.input}/><TextInput value={emoji} onChangeText={setEmoji} placeholder="Emoji" placeholderTextColor="#8794A0" style={s.input}/><TouchableOpacity style={s.primary} onPress={add} disabled={saving}><Text style={s.primaryText}>{saving?'SUBMITTING...':'ADD MENU ITEM'}</Text></TouchableOpacity></View>
- <Text style={s.section}>YOUR ORDERS</Text>{orders.length===0?<View style={s.empty}><Text style={s.muted}>No customer orders yet.</Text></View>:orders.map(o=><View style={s.item} key={o.order_id}><View style={s.itemBody}><Text style={s.itemTitle}>#{o.order_id}</Text><Text style={s.itemMeta}>{o.quantity} × · Kitchen earns ₹{Number(o.kitchen_earnings??o.food_total??0).toLocaleString('en-IN')} · Customer pays ₹{Number(o.total).toLocaleString('en-IN')}</Text><Text style={s.itemMeta}>{o.customer_name} · Chalega fee ₹{Number(o.platform_fee??0).toLocaleString('en-IN')} · Delivery ₹{Number(o.delivery_fee??0).toLocaleString('en-IN')}</Text><Text style={s.itemMeta}>{o.delivery_area||'Kolkata'} · {o.status.toUpperCase()}</Text>{o.status==='pending'?<TouchableOpacity style={s.orderAction} onPress={async()=>{try{await updateMyHomeKitchenOrderStatus(o.order_id,'accepted');await load()}catch(e:any){Alert.alert('Could not accept',e?.message||'Try again')}}}><Text style={s.primaryText}>ACCEPT ORDER</Text></TouchableOpacity>:o.status==='accepted'?<TouchableOpacity style={s.orderAction} onPress={async()=>{try{await updateMyHomeKitchenOrderStatus(o.order_id,'preparing');await load()}catch(e:any){Alert.alert('Could not update',e?.message||'Try again')}}}><Text style={s.primaryText}>START PREPARING</Text></TouchableOpacity>:o.status==='preparing'?<TouchableOpacity style={s.orderAction} onPress={async()=>{try{await updateMyHomeKitchenOrderStatus(o.order_id,'ready');await load()}catch(e:any){Alert.alert('Could not update',e?.message||'Try again')}}}><Text style={s.primaryText}>MARK READY</Text></TouchableOpacity>:null}</View></View>)}
 
-<Text style={s.section}>YOUR MENU</Text>{items.length===0?<View style={s.empty}><Text style={s.muted}>No menu items yet.</Text></View>:items.map(i=><View style={s.item} key={i.id}><Text style={s.itemEmoji}>{i.emoji}</Text><View style={s.itemBody}><Text style={s.itemTitle}>{i.title}</Text><Text style={s.itemMeta}>₹{Number(i.price).toLocaleString('en-IN')} / {i.unit} · {i.quantity_available} portions</Text><Text style={s.itemStatus}>{i.status.toUpperCase()}</Text><View style={s.stockRow}><TouchableOpacity style={s.stockButton} onPress={()=>setStock(i,Math.max(0,i.quantity_available-1))} disabled={saving}><Text style={s.stockText}>−</Text></TouchableOpacity><Text style={s.stockCount}>{i.quantity_available}</Text><TouchableOpacity style={s.stockButton} onPress={()=>setStock(i,i.quantity_available+1)} disabled={saving}><Text style={s.stockText}>+</Text></TouchableOpacity></View></View></View>)}</>}
- <TouchableOpacity style={s.market} onPress={()=>router.push('/home-kitchens')}><Text style={s.marketTitle}>← BACK TO HOME KITCHENS</Text></TouchableOpacity>
- </ScrollView></SafeAreaView>
+  /* ---------------------------------------------------------------- */
+  /* UI — presentation only. Order status calls are the same as before. */
+  /* ---------------------------------------------------------------- */
+
+  const header = <ScreenHeader title="Your Home Kitchen" subtitle="Seller dashboard" fallbackHref="/home-kitchens" />;
+  const rupees = (v: unknown) => `₹${Number(v ?? 0).toLocaleString('en-IN')}`;
+  const tone = (s: string): Tone =>
+    s === 'approved' || s === 'verified' ? 'success' : s === 'rejected' ? 'danger' : s === 'pending' ? 'warning' : 'neutral';
+
+  const advance = async (orderId: string, next: 'accepted' | 'preparing' | 'ready', failTitle: string) => {
+    try {
+      await updateMyHomeKitchenOrderStatus(orderId, next);
+      await load();
+    } catch (e: any) {
+      Alert.alert(failTitle, e?.message || 'Try again');
+    }
+  };
+
+  if (loading) {
+    return (
+      <Screen edges={['top', 'bottom']} header={header} scroll={false}>
+        <LoadingState label="Loading your kitchen…" />
+      </Screen>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Screen edges={['top', 'bottom']} header={header}>
+        <Card variant="muted">
+          <View style={styles.row}>
+            <Ionicons name="shield-checkmark" size={22} color={colors.success} />
+            <AppText variant="caption" tone="muted" style={styles.flex}>
+              Chalega reviews every kitchen before customers can order. Don’t accept food orders
+              without the required legal permissions.
+            </AppText>
+          </View>
+        </Card>
+
+        {!k ? (
+          /* ---------------- Apply ---------------- */
+          <>
+            <SectionHeader title="Tell us about your kitchen" />
+            <Card>
+              <TextField label="Kitchen name" value={kitchenName} onChangeText={setKitchenName} placeholder="e.g. Ayesha’s Kitchen" />
+              <TextField label="Your name" value={displayName} onChangeText={setDisplayName} placeholder="Your full name" />
+              <TextField label="Locality" value={locality} onChangeText={setLocality} placeholder="e.g. Entally" />
+              <TextField label="Your food story (optional)" value={bio} onChangeText={setBio} placeholder="What do you love cooking?" multiline />
+              <AppText variant="caption" style={styles.label}>
+                What do you cook?
+              </AppText>
+              <View style={styles.chips}>
+                {CUISINES.map((x) => {
+                  const on = cuisines.includes(x);
+                  return (
+                    <Pressable
+                      key={x}
+                      onPress={() => setCuisines((v) => (v.includes(x) ? v.filter((y) => y !== x) : [...v, x]))}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: on }}
+                      aria-checked={on}
+                      style={[styles.chip, on && styles.chipOn]}
+                    >
+                      <AppText variant="caption" style={[styles.bold, { color: on ? colors.primary : colors.text }]}>
+                        {x}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <TextField label="FSSAI number (if already registered)" value={fssai} onChangeText={setFssai} placeholder="Registration / licence number" />
+              <Pressable
+                onPress={() => setWomen((v) => !v)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: women }}
+                aria-checked={women}
+                style={[styles.toggle, women && styles.chipOn]}
+              >
+                <Ionicons name={women ? 'checkbox' : 'square-outline'} size={20} color={women ? colors.primary : colors.textMuted} />
+                <AppText variant="bodyStrong">Women-led kitchen</AppText>
+              </Pressable>
+              <Button label={saving ? 'Submitting…' : 'Submit Home Kitchen'} loading={saving} disabled={saving} fullWidth onPress={save} />
+            </Card>
+          </>
+        ) : (
+          /* ---------------- Dashboard ---------------- */
+          <>
+            <Card style={styles.mt16}>
+              <AppText variant="title">{k.kitchen_name}</AppText>
+              <AppText variant="caption" tone="muted">
+                {k.locality || 'Kolkata'}
+              </AppText>
+              <View style={styles.pills}>
+                <StatusPill label={`Kitchen: ${k.status}`} tone={tone(k.status)} />
+                <StatusPill label={`FSSAI: ${k.fssai_status}`} tone={tone(k.fssai_status)} />
+                <StatusPill label={`Hygiene: ${k.hygiene_status}`} tone={tone(k.hygiene_status)} />
+              </View>
+              <View style={[styles.row, styles.mt16]}>
+                <View style={styles.flex}>
+                  <AppText variant="bodyStrong">{k.accepting_orders ? 'Open for orders' : 'Not taking orders'}</AppText>
+                  <AppText variant="caption" tone="muted">
+                    Needs FSSAI, hygiene approval and an approved item in stock.
+                  </AppText>
+                </View>
+                <Button
+                  label={k.accepting_orders ? 'Pause' : 'Open'}
+                  size="sm"
+                  variant={k.accepting_orders ? 'secondary' : 'primary'}
+                  disabled={saving}
+                  onPress={toggleOrders}
+                />
+              </View>
+            </Card>
+
+            {/* Business */}
+            <SectionHeader title="Your business" />
+            <View style={styles.grid}>
+              <Metric label="Completed orders" value={String(dash?.completed_orders ?? 0)} />
+              <Metric label="Active orders" value={String(dash?.active_orders ?? 0)} />
+              <Metric label="Food revenue" value={rupees(dash?.food_revenue)} />
+              <Metric label="Est. earnings" value={rupees(dash?.estimated_completed_earnings)} />
+            </View>
+            <AppText variant="caption" tone="subtle" style={styles.mt8}>
+              You keep your listed food price. Chalega adds a marketplace fee to the customer’s bill:
+              0% for your first 30 completed orders, 5% for orders 31–100, then 8%. No joining or
+              monthly fee.
+            </AppText>
+
+            {/* Orders */}
+            <SectionHeader title="Customer orders" />
+            {orders.length === 0 ? (
+              <Card>
+                <EmptyState icon="receipt-outline" title="No customer orders yet" message="New orders will appear here." />
+              </Card>
+            ) : (
+              <View style={styles.list}>
+                {orders.map((o) => (
+                  <Card key={o.order_id}>
+                    <View style={styles.head}>
+                      <View style={styles.flex}>
+                        <AppText variant="bodyStrong" selectable numberOfLines={1}>
+                          {o.order_id}
+                        </AppText>
+                        <AppText variant="caption" tone="muted">
+                          {o.customer_name} · {o.delivery_area || 'Kolkata'} · {o.quantity} ×
+                        </AppText>
+                      </View>
+                      <StatusPill label={String(o.status).replace(/_/g, ' ')} tone={o.status === 'pending' ? 'warning' : 'primary'} />
+                    </View>
+                    <View style={styles.money}>
+                      <AppText variant="caption" tone="muted">
+                        You earn <AppText variant="caption" style={styles.bold}>{rupees(o.kitchen_earnings ?? o.food_total)}</AppText>
+                        {'  ·  '}Customer pays {rupees(o.total)}
+                      </AppText>
+                      <AppText variant="caption" tone="subtle">
+                        Chalega fee {rupees(o.platform_fee)} · Delivery {rupees(o.delivery_fee)}
+                      </AppText>
+                    </View>
+                    {o.status === 'pending' ? (
+                      <Button label="Accept order" size="sm" icon="checkmark" onPress={() => advance(o.order_id, 'accepted', 'Could not accept')} style={styles.mt12} />
+                    ) : o.status === 'accepted' ? (
+                      <Button label="Start preparing" size="sm" icon="flame" onPress={() => advance(o.order_id, 'preparing', 'Could not update')} style={styles.mt12} />
+                    ) : o.status === 'preparing' ? (
+                      <Button label="Mark ready" size="sm" icon="bag-check" onPress={() => advance(o.order_id, 'ready', 'Could not update')} style={styles.mt12} />
+                    ) : null}
+                  </Card>
+                ))}
+              </View>
+            )}
+
+            {/* Menu */}
+            <SectionHeader title="Your menu" />
+            {items.length === 0 ? (
+              <Card>
+                <EmptyState icon="restaurant-outline" title="No menu items yet" message="Add your first dish below." />
+              </Card>
+            ) : (
+              <Card padded={false}>
+                {items.map((i, idx) => (
+                  <View key={i.id} style={[styles.menuRow, idx > 0 && styles.divider]}>
+                    <AppText style={styles.emoji}>{i.emoji}</AppText>
+                    <View style={styles.flex}>
+                      <AppText variant="bodyStrong" numberOfLines={1}>
+                        {i.title}
+                      </AppText>
+                      <AppText variant="caption" tone="muted">
+                        {rupees(i.price)} / {i.unit}
+                      </AppText>
+                      <View style={styles.mt4}>
+                        <StatusPill label={i.status.replace(/_/g, ' ')} tone={tone(i.status)} />
+                      </View>
+                    </View>
+                    <QuantityStepper
+                      size="sm"
+                      value={i.quantity_available}
+                      min={0}
+                      disabled={saving}
+                      onDecrement={() => setStock(i, Math.max(0, i.quantity_available - 1))}
+                      onIncrement={() => setStock(i, i.quantity_available + 1)}
+                      label={`${i.title} portions`}
+                    />
+                  </View>
+                ))}
+              </Card>
+            )}
+
+            <SectionHeader title="Add a dish" />
+            <Card>
+              <TextField label="Dish name" value={title} onChangeText={setTitle} placeholder="e.g. Chicken Kosha" />
+              <TextField label="Short description" value={desc} onChangeText={setDesc} placeholder="What makes it special?" />
+              <View style={styles.twoCol}>
+                <View style={styles.flex}>
+                  <TextField label="Price (₹)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="180" />
+                </View>
+                <View style={styles.flex}>
+                  <TextField label="Portions" value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="10" />
+                </View>
+              </View>
+              <View style={styles.twoCol}>
+                <View style={styles.flex}>
+                  <TextField label="Unit" value={unit} onChangeText={setUnit} placeholder="plate / box / kg" />
+                </View>
+                <View style={styles.emojiCol}>
+                  <TextField label="Emoji" value={emoji} onChangeText={setEmoji} placeholder="🍛" />
+                </View>
+              </View>
+              <AppText variant="caption" tone="subtle" style={styles.mb12}>
+                New dishes go live after Chalega review.
+              </AppText>
+              <Button label={saving ? 'Submitting…' : 'Add menu item'} icon="add" loading={saving} disabled={saving} fullWidth onPress={add} />
+            </Card>
+
+            {/* Compliance */}
+            <SectionHeader title="Food safety & verification" />
+            <Card>
+              {k.fssai_rejection_reason ? (
+                <AppText variant="caption" tone="danger" style={styles.mb12}>
+                  FSSAI: {k.fssai_rejection_reason}
+                </AppText>
+              ) : null}
+              {k.hygiene_rejection_reason ? (
+                <AppText variant="caption" tone="danger" style={styles.mb12}>
+                  Hygiene: {k.hygiene_rejection_reason}
+                </AppText>
+              ) : null}
+              <TextField label="FSSAI registration / licence number" value={fssai} onChangeText={setFssai} placeholder="Number" />
+              <TextField label="Certificate / document reference (optional)" value={fssaiRef} onChangeText={setFssaiRef} placeholder="Reference" />
+              <TextField label="Validity date (optional)" value={fssaiDate} onChangeText={setFssaiDate} placeholder="YYYY-MM-DD" />
+              <TextField label="Hygiene / kitchen notes" value={hygieneNotes} onChangeText={setHygieneNotes} placeholder="How you keep your kitchen safe" multiline />
+              <Button label={saving ? 'Submitting…' : 'Submit for review'} variant="secondary" loading={saving} disabled={saving} fullWidth onPress={submitCompliance} />
+            </Card>
+          </>
+        )}
+
+        <Button
+          label="Back to Home Kitchens"
+          variant="ghost"
+          icon="arrow-back"
+          fullWidth
+          onPress={() => router.push('/home-kitchens')}
+          style={styles.mt16}
+        />
+      </Screen>
+    </KeyboardAvoidingView>
+  );
 }
-const s=StyleSheet.create({c:{flex:1,backgroundColor:BRAND.cream},content:{paddingBottom:70},hero:{backgroundColor:BRAND.midnight,padding:20,paddingTop:12,borderBottomLeftRadius:30,borderBottomRightRadius:30},back:{width:42,height:42,borderRadius:21,backgroundColor:'#FFFFFF22',alignItems:'center',justifyContent:'center'},backText:{color:'#FFF',fontSize:32},eye:{marginTop:15,color:BRAND.green,fontSize:9,fontWeight:'900',letterSpacing:1},title:{marginTop:5,color:'#FFF',fontSize:30,fontWeight:'900'},sub:{marginTop:5,color:'#DCEBFA',fontSize:13,lineHeight:19,fontWeight:'700'},notice:{margin:18,padding:14,borderRadius:18,backgroundColor:'#FFF8E8',borderWidth:1,borderColor:'#F1D48D'},noticeTitle:{color:'#6B4A00',fontSize:10,fontWeight:'900'},noticeText:{marginTop:5,color:'#775E2A',fontSize:11,lineHeight:17},card:{marginHorizontal:18,marginBottom:12,padding:16,borderRadius:20,backgroundColor:'#FFF',borderWidth:1,borderColor:BRAND.line},step:{color:'#24633A',fontSize:9,fontWeight:'900',letterSpacing:1},heading:{marginTop:4,marginBottom:8,color:BRAND.ink,fontSize:21,fontWeight:'900'},input:{marginTop:9,borderWidth:1,borderColor:BRAND.line,borderRadius:12,paddingHorizontal:12,paddingVertical:10,color:BRAND.ink,fontSize:13},area:{minHeight:75,textAlignVertical:'top'},label:{marginTop:14,marginBottom:7,color:'#52606D',fontSize:9,fontWeight:'900',letterSpacing:.8},chips:{flexDirection:'row',flexWrap:'wrap',gap:7},chip:{paddingHorizontal:10,paddingVertical:8,borderRadius:11,backgroundColor:'#F3F5F7',borderWidth:1,borderColor:'#E4E8ED'},chipOn:{backgroundColor:BRAND.greenLight,borderColor:'#B9DCC3'},chipText:{color:'#596774',fontSize:10,fontWeight:'800'},chipTextOn:{color:'#1C6337'},women:{marginTop:12,padding:12,borderRadius:12,backgroundColor:'#F5F2FF',borderWidth:1,borderColor:'#DDD2FA'},womenOn:{backgroundColor:'#EAF7EE',borderColor:'#C9E5D1'},womenText:{color:'#3C315C',fontSize:10,fontWeight:'900'},primary:{marginTop:15,minHeight:48,borderRadius:14,backgroundColor:BRAND.midnight,alignItems:'center',justifyContent:'center'},primaryText:{color:'#FFF',fontSize:11,fontWeight:'900'},profile:{marginHorizontal:18,marginBottom:12,padding:15,borderRadius:18,backgroundColor:'#EAF7EE',flexDirection:'row',alignItems:'center'},profileIcon:{fontSize:35,marginRight:12},profileBody:{flex:1},profileName:{color:'#123C25',fontSize:18,fontWeight:'900'},profileMeta:{marginTop:4,color:'#477057',fontSize:9,fontWeight:'800'},pricingNotice:{marginHorizontal:18,marginBottom:12,padding:14,borderRadius:18,backgroundColor:'#EAF7EE',borderWidth:1,borderColor:'#C9E5D1'},pricingTitle:{color:'#175A2D',fontSize:10,fontWeight:'900'},pricingText:{marginTop:5,color:'#4C6B57',fontSize:10,lineHeight:16},row:{flexDirection:'row',gap:9},half:{flex:1},section:{marginHorizontal:18,marginTop:12,marginBottom:10,color:BRAND.ink,fontSize:20,fontWeight:'900'},item:{marginHorizontal:18,marginBottom:10,padding:13,borderRadius:17,backgroundColor:'#FFF',flexDirection:'row',borderWidth:1,borderColor:BRAND.line},itemEmoji:{fontSize:28,width:45},itemBody:{flex:1},itemTitle:{color:BRAND.ink,fontSize:15,fontWeight:'900'},itemMeta:{marginTop:3,color:BRAND.muted,fontSize:10},itemStatus:{marginTop:5,color:'#24633A',fontSize:8,fontWeight:'900'},empty:{marginHorizontal:18,padding:20,borderRadius:17,backgroundColor:'#FFF',alignItems:'center'},muted:{color:BRAND.muted,fontSize:12},center:{flex:1,alignItems:'center',justifyContent:'center'},orderAction:{marginTop:8,alignSelf:'flex-start',paddingHorizontal:12,paddingVertical:9,borderRadius:11,backgroundColor:BRAND.midnight},market:{margin:18,padding:15,alignItems:'center'},marketTitle:{color:BRAND.teal,fontSize:10,fontWeight:'900',letterSpacing:.5},compLine:{marginTop:5,color:'#477057',fontSize:10,fontWeight:'800',lineHeight:15},stopButton:{marginTop:15,minHeight:48,borderRadius:14,backgroundColor:'#7B1E27',alignItems:'center',justifyContent:'center'},stockRow:{marginTop:8,flexDirection:'row',alignItems:'center',gap:10},stockButton:{width:34,height:32,borderRadius:9,backgroundColor:'#EEF2F5',alignItems:'center',justifyContent:'center'},stockText:{color:BRAND.midnight,fontSize:18,fontWeight:'900'},stockCount:{minWidth:34,textAlign:'center',color:BRAND.ink,fontSize:12,fontWeight:'900'}});
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.metric}>
+      <AppText variant="caption" tone="muted">
+        {label}
+      </AppText>
+      <AppText variant="metricSm" numberOfLines={1} adjustsFontSizeToFit style={styles.tabular}>
+        {value}
+      </AppText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  bold: { fontWeight: '700' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  mt4: { marginTop: space.xs },
+  mt8: { marginTop: space.sm },
+  mt12: { marginTop: space.md },
+  mt16: { marginTop: space.lg },
+  mb12: { marginBottom: space.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
+  label: { fontWeight: '700', color: colors.text, marginBottom: space.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.lg },
+  chip: {
+    minHeight: 38,
+    justifyContent: 'center',
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  chipOn: { borderColor: colors.primary, borderWidth: 2, backgroundColor: colors.primarySoft },
+  toggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: 48,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: space.lg,
+  },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.md },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  metric: {
+    width: '48%',
+    flexGrow: 1,
+    padding: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    gap: 2,
+  },
+  list: { gap: space.md },
+  money: {
+    marginTop: space.md,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+    gap: 2,
+  },
+  menuRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  emoji: { fontSize: 26, lineHeight: 32 },
+  twoCol: { flexDirection: 'row', gap: space.md },
+  emojiCol: { width: 90 },
+});

@@ -1,92 +1,80 @@
-import { BRAND } from '@/lib/brand';
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
-import {
-  Alert,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import {
-  products,
-  Product,
-  ProductCategory,
-} from '@/data/products';
+import Ionicons from '@expo/vector-icons/Ionicons';
+
+import { products, Product, ProductCategory } from '@/data/products';
 import {
   addToCart as addCartItem,
   getCart,
   removeFromCart,
   removeProductFromCart,
 } from '@/lib/cart';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  IconBadge,
+  ListRow,
+  LoadingState,
+  PageTitle,
+  ProgressBar,
+  QuantityStepper,
+  Screen,
+  ScreenHeader,
+  StatusPill,
+  TextField,
+  colors,
+  elevation,
+  palette,
+  radius,
+  space,
+} from '@/ui';
 
-const CATEGORIES: {
-  name: 'All' | ProductCategory;
-  emoji: string;
-  subtitle: string;
-}[] = [
-  {
-    name: 'All',
-    emoji: '✨',
-    subtitle: 'Everything fresh',
-  },
-  {
-    name: 'Vegetables',
-    emoji: '🥬',
-    subtitle: 'Daily essentials',
-  },
-  {
-    name: 'Fruits',
-    emoji: '🍎',
-    subtitle: 'Fresh every day',
-  },
-  {
-    name: 'Breakfast & Dairy',
-    emoji: '🥛',
-    subtitle: 'Start your day',
-  },
-  {
-    name: 'Seasonal',
-    emoji: '🌱',
-    subtitle: 'What is in season',
-  },
-  {
-    name: "Today's Fresh Market",
-    emoji: '⭐',
-    subtitle: 'Picked for today',
-  },
-  {
-    name: 'Wellness & Fitness',
-    emoji: '🚶',
-    subtitle: 'Walk & live better',
-  },
-  {
-    name: 'Nursery & Plants',
-    emoji: '🪴',
-    subtitle: 'Plants & gardening',
-  },
-  {
-    name: 'Gardening',
-    emoji: '🌿',
-    subtitle: 'Grow your own',
-  },
+/* ------------------------------------------------------------------ */
+/* Catalogue config                                                   */
+/* ------------------------------------------------------------------ */
+
+const CATEGORIES: ('All' | ProductCategory)[] = [
+  'All',
+  "Today's Fresh Market",
+  'Vegetables',
+  'Fruits',
+  'Breakfast & Dairy',
+  'Seasonal',
+  'Wellness & Fitness',
+  'Nursery & Plants',
+  'Gardening',
 ];
+
+const CATEGORY_LABEL: Record<'All' | ProductCategory, string> = {
+  All: 'All',
+  "Today's Fresh Market": 'Today’s picks',
+  Vegetables: 'Vegetables',
+  Fruits: 'Fruits',
+  'Breakfast & Dairy': 'Breakfast & dairy',
+  Seasonal: 'Seasonal',
+  'Wellness & Fitness': 'Wellness',
+  'Nursery & Plants': 'Plants',
+  Gardening: 'Gardening',
+};
+
+/** Starter kit shown with plant categories; prices come from the catalogue. */
+const TOMATO_KIT_IDS = ['nursery-tomato', 'garden-grow-bag', 'garden-cocopeat', 'garden-vermicompost'];
+
+const FREE_DELIVERY_THRESHOLD = 499;
+
+const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+
+/* ------------------------------------------------------------------ */
+/* Screen                                                             */
+/* ------------------------------------------------------------------ */
 
 export default function ShopScreen() {
   const router = useRouter();
 
-  const [selectedCategory, setSelectedCategory] = useState<
-    'All' | ProductCategory
-  >('All');
-
+  const [selectedCategory, setSelectedCategory] = useState<'All' | ProductCategory>('All');
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<Record<string, number>>({});
   const [showCart, setShowCart] = useState(false);
@@ -111,142 +99,84 @@ export default function ShopScreen() {
   useFocusEffect(
     useCallback(() => {
       loadCart();
-    }, [loadCart])
+    }, [loadCart]),
   );
 
   const filteredProducts = useMemo(() => {
     const searchText = search.trim().toLowerCase();
 
-    return products.filter(product => {
-      const categoryMatch =
-        selectedCategory === 'All' ||
-        product.category === selectedCategory;
+    return products.filter((product) => {
+      const categoryMatch = selectedCategory === 'All' || product.category === selectedCategory;
 
       const searchMatch =
         !searchText ||
-        product.name
-          .toLowerCase()
-          .includes(searchText) ||
-        product.category
-          .toLowerCase()
-          .includes(searchText) ||
-        product.description
-          .toLowerCase()
-          .includes(searchText);
+        product.name.toLowerCase().includes(searchText) ||
+        product.category.toLowerCase().includes(searchText) ||
+        product.description.toLowerCase().includes(searchText);
 
-      return (
-        categoryMatch &&
-        searchMatch &&
-        product.available
-      );
+      return categoryMatch && searchMatch && product.available;
     });
   }, [selectedCategory, search]);
 
-  const cartProducts = products.filter(
-    product => (cart[product.id] || 0) > 0
+  const tomatoKit = useMemo(
+    () =>
+      TOMATO_KIT_IDS.map((id) => products.find((p) => p.id === id)).filter(
+        (p): p is Product => !!p && p.available,
+      ),
+    [],
   );
 
-  const cartItemCount = Object.values(cart).reduce(
-    (sum, quantity) => sum + quantity,
-    0
-  );
+  const cartProducts = products.filter((product) => (cart[product.id] || 0) > 0);
+
+  const cartItemCount = Object.values(cart).reduce((sum, quantity) => sum + quantity, 0);
 
   const cartSubtotal = cartProducts.reduce(
-    (total, product) =>
-      total +
-      product.price *
-        (cart[product.id] || 0),
-    0
+    (total, product) => total + product.price * (cart[product.id] || 0),
+    0,
   );
 
   const deliveryFee =
-    cartSubtotal >= 499
-      ? 0
-      : cartSubtotal >= 299
-      ? 29
-      : cartSubtotal > 0
-      ? 49
-      : 0;
+    cartSubtotal >= 499 ? 0 : cartSubtotal >= 299 ? 29 : cartSubtotal > 0 ? 49 : 0;
 
-  const cartTotal =
-    cartSubtotal + deliveryFee;
+  const cartTotal = cartSubtotal + deliveryFee;
 
-  const addToCart = async (
-    product: Product
-  ) => {
+  /* ---------------------------------------------------------------- */
+  /* Cart actions (unchanged)                                         */
+  /* ---------------------------------------------------------------- */
+
+  const addToCart = async (product: Product) => {
     try {
-      const nextCart = await addCartItem(
-        product.id,
-        1
-      );
-
+      const nextCart = await addCartItem(product.id, 1);
       setCart(nextCart);
     } catch (error) {
-      console.log(
-        'Failed to add product to cart:',
-        error
-      );
-
-      Alert.alert(
-        'Could not add to cart',
-        'Please try again.'
-      );
+      console.log('Failed to add product to cart:', error);
+      Alert.alert('Could not add to cart', 'Please try again.');
     }
   };
 
-  const removeOne = async (
-    productId: string
-  ) => {
+  const removeOne = async (productId: string) => {
     try {
-      const nextCart =
-        await removeFromCart(
-          productId,
-          1
-        );
-
+      const nextCart = await removeFromCart(productId, 1);
       setCart(nextCart);
     } catch (error) {
-      console.log(
-        'Failed to remove item from cart:',
-        error
-      );
-
-      Alert.alert(
-        'Could not update cart',
-        'Please try again.'
-      );
+      console.log('Failed to remove item from cart:', error);
+      Alert.alert('Could not update cart', 'Please try again.');
     }
   };
 
-  const removeProduct = async (
-    productId: string
-  ) => {
+  const removeProduct = async (productId: string) => {
     try {
-      const nextCart =
-        await removeProductFromCart(
-          productId
-        );
-
+      const nextCart = await removeProductFromCart(productId);
       setCart(nextCart);
     } catch (error) {
-      console.log(
-        'Failed to remove product from cart:',
-        error
-      );
-
-      Alert.alert(
-        'Could not update cart',
-        'Please try again.'
-      );
+      console.log('Failed to remove product from cart:', error);
+      Alert.alert('Could not update cart', 'Please try again.');
     }
   };
 
   const goToCheckout = () => {
     if (cartItemCount === 0) {
-      Alert.alert(
-        'Your cart is empty',
-        'Add something fresh before checkout.'
-      );
+      Alert.alert('Your cart is empty', 'Add something fresh before checkout.');
       return;
     }
 
@@ -254,2091 +184,632 @@ export default function ShopScreen() {
       pathname: '/checkout',
       params: {
         total: cartTotal.toString(),
-        subtotal:
-          cartSubtotal.toString(),
-        deliveryFee:
-          deliveryFee.toString(),
-        items:
-          cartItemCount.toString(),
+        subtotal: cartSubtotal.toString(),
+        deliveryFee: deliveryFee.toString(),
+        items: cartItemCount.toString(),
         cart: JSON.stringify(cart),
       },
     });
   };
 
-  const getFreeDeliveryMessage =
-    () => {
-      if (cartSubtotal >= 499) {
-        return '✓ You unlocked FREE delivery';
-      }
+  const openProduct = (id: string) => router.push({ pathname: '/product', params: { id } });
 
-      const amountLeft =
-        499 - cartSubtotal;
+  const freeDeliveryLeft = Math.max(FREE_DELIVERY_THRESHOLD - cartSubtotal, 0);
 
-      return `Add ₹${amountLeft.toLocaleString(
-        'en-IN'
-      )} more for FREE delivery`;
-    };
+  /* ---------------------------------------------------------------- */
+  /* Cart view                                                        */
+  /* ---------------------------------------------------------------- */
 
   if (showCart) {
     return (
-      <SafeAreaView
-        style={styles.container}
-      >
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() =>
-              setShowCart(false)
+      <Screen
+        edges={['top', 'bottom']}
+        header={
+          <ScreenHeader
+            title="Your cart"
+            subtitle={
+              cartItemCount > 0
+                ? `${cartItemCount} item${cartItemCount === 1 ? '' : 's'}`
+                : undefined
             }
-          >
-            <Text style={styles.backText}>
-              ‹
-            </Text>
-          </TouchableOpacity>
-
-          <View
-            style={styles.headerCenter}
-          >
-            <Text
-              style={styles.headerTitle}
-            >
-              Your Cart
-            </Text>
-
-            <Text
-              style={styles.headerSubtitle}
-            >
-              Fresh for your family
-            </Text>
-          </View>
-
-          <View
-            style={styles.headerSpacer}
+            onBack={() => setShowCart(false)}
           />
-        </View>
-
-        <ScrollView
-          contentContainerStyle={
-            styles.cartContent
-          }
-          showsVerticalScrollIndicator={
-            false
-          }
-        >
-          {cartLoading ? (
-            <View
-              style={styles.emptyCart}
-            >
-              <Text
-                style={styles.emptyCartTitle}
-              >
-                Loading your cart...
-              </Text>
-            </View>
-          ) : cartProducts.length ===
-            0 ? (
-            <View
-              style={styles.emptyCart}
-            >
-              <Text
-                style={
-                  styles.emptyCartEmoji
-                }
-              >
-                🛒
-              </Text>
-
-              <Text
-                style={styles.emptyCartTitle}
-              >
-                Your cart is empty
-              </Text>
-
-              <Text
-                style={styles.emptyCartText}
-              >
-                Add fresh fruits,
-                vegetables or breakfast
-                essentials.
-              </Text>
-
-              <TouchableOpacity
-                style={
-                  styles.primaryButton
-                }
-                onPress={() =>
-                  setShowCart(false)
-                }
-              >
-                <Text
-                  style={
-                    styles.primaryButtonText
-                  }
-                >
-                  START SHOPPING
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <>
-              <View
-                style={
-                  styles.deliveryPromise
-                }
-              >
-                <Text
-                  style={
-                    styles.deliveryPromiseEmoji
-                  }
-                >
-                  🚚
-                </Text>
-
-                <View
-                  style={
-                    styles.deliveryPromiseBody
-                  }
-                >
-                  <Text
-                    style={
-                      styles.deliveryPromiseTitle
-                    }
-                  >
-                    CHALEGA 24-HOUR DELIVERY
-                  </Text>
-
-                  <Text
-                    style={
-                      styles.deliveryPromiseText
-                    }
-                  >
-                    Your fresh order will
-                    arrive within 24 hours.
-                  </Text>
-                </View>
+        }
+        footer={
+          cartProducts.length > 0 ? (
+            <View style={styles.footerBar}>
+              <View style={styles.flex}>
+                <AppText variant="caption" tone="muted">
+                  Total
+                </AppText>
+                <AppText variant="heading" style={styles.tabular}>
+                  {rupees(cartTotal)}
+                </AppText>
               </View>
+              <Button label="Checkout" icon="arrow-forward" iconPosition="right" onPress={goToCheckout} />
+            </View>
+          ) : null
+        }
+      >
+        {cartLoading ? (
+          <LoadingState label="Loading your cart…" />
+        ) : cartProducts.length === 0 ? (
+          <Card>
+            <EmptyState
+              icon="cart-outline"
+              title="Your cart is empty"
+              message="Add fresh fruit, vegetables or breakfast essentials."
+              actionLabel="Start shopping"
+              onAction={() => setShowCart(false)}
+            />
+          </Card>
+        ) : (
+          <>
+            <Card padded={false}>
+              {cartProducts.map((product, index) => {
+                const quantity = cart[product.id] || 0;
 
-              <View
-                style={styles.cartItemsCard}
-              >
-                {cartProducts.map(
-                  product => {
-                    const quantity =
-                      cart[product.id] || 0;
-
-                    return (
-                      <View
-                        key={product.id}
-                        style={
-                          styles.cartItem
-                        }
+                return (
+                  <View
+                    key={product.id}
+                    style={[styles.cartRow, index > 0 && styles.divider]}
+                  >
+                    <View style={styles.thumbSm}>
+                      <AppText style={styles.emojiSm}>{product.emoji}</AppText>
+                    </View>
+                    <View style={styles.flex}>
+                      <AppText variant="bodyStrong" numberOfLines={1}>
+                        {product.name}
+                      </AppText>
+                      <AppText variant="caption" tone="muted">
+                        {rupees(product.price)} / {product.unit}
+                      </AppText>
+                      <Pressable
+                        onPress={() => removeProduct(product.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove ${product.name}`}
+                        hitSlop={8}
+                        style={styles.removeLink}
                       >
-                        <View
-                          style={
-                            styles.cartItemEmoji
-                          }
-                        >
-                          <Text
-                            style={
-                              styles.cartItemEmojiText
-                            }
-                          >
-                            {product.emoji}
-                          </Text>
-                        </View>
+                        <AppText variant="caption" tone="danger" style={styles.bold}>
+                          Remove
+                        </AppText>
+                      </Pressable>
+                    </View>
+                    <View style={styles.cartRight}>
+                      <AppText variant="bodyStrong" style={styles.tabular}>
+                        {rupees(product.price * quantity)}
+                      </AppText>
+                      <QuantityStepper
+                        size="sm"
+                        value={quantity}
+                        onDecrement={() => removeOne(product.id)}
+                        onIncrement={() => addToCart(product)}
+                        label={product.name}
+                      />
+                    </View>
+                  </View>
+                );
+              })}
+            </Card>
 
-                        <View
-                          style={
-                            styles.cartItemInfo
-                          }
-                        >
-                          <Text
-                            style={
-                              styles.cartItemName
-                            }
-                          >
-                            {product.name}
-                          </Text>
-
-                          <Text
-                            style={
-                              styles.cartItemUnit
-                            }
-                          >
-                            ₹
-                            {product.price.toLocaleString(
-                              'en-IN'
-                            )}{' '}
-                            / {product.unit}
-                          </Text>
-
-                          <TouchableOpacity
-                            onPress={() =>
-                              removeProduct(
-                                product.id
-                              )
-                            }
-                          >
-                            <Text
-                              style={
-                                styles.removeText
-                              }
-                            >
-                              Remove
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
-
-                        <View
-                          style={
-                            styles.cartItemRight
-                          }
-                        >
-                          <Text
-                            style={
-                              styles.cartItemTotal
-                            }
-                          >
-                            ₹
-                            {(
-                              product.price *
-                              quantity
-                            ).toLocaleString(
-                              'en-IN'
-                            )}
-                          </Text>
-
-                          <View
-                            style={
-                              styles.quantityRow
-                            }
-                          >
-                            <TouchableOpacity
-                              style={
-                                styles.quantityButton
-                              }
-                              onPress={() =>
-                                removeOne(
-                                  product.id
-                                )
-                              }
-                            >
-                              <Text
-                                style={
-                                  styles.quantityButtonText
-                                }
-                              >
-                                −
-                              </Text>
-                            </TouchableOpacity>
-
-                            <Text
-                              style={
-                                styles.quantityNumber
-                              }
-                            >
-                              {quantity}
-                            </Text>
-
-                            <TouchableOpacity
-                              style={
-                                styles.quantityButton
-                              }
-                              onPress={() =>
-                                addToCart(
-                                  product
-                                )
-                              }
-                            >
-                              <Text
-                                style={
-                                  styles.quantityButtonText
-                                }
-                              >
-                                +
-                              </Text>
-                            </TouchableOpacity>
-                          </View>
-                        </View>
-                      </View>
-                    );
-                  }
-                )}
-              </View>
-
-              <View
-                style={
-                  styles.freeDeliveryCard
-                }
-              >
-                <Text
-                  style={
-                    styles.freeDeliveryTitle
-                  }
-                >
-                  {getFreeDeliveryMessage()}
-                </Text>
-
-                <Text
-                  style={
-                    styles.freeDeliveryText
-                  }
-                >
-                  ₹499+ orders get free
-                  delivery.
-                </Text>
-              </View>
-
-              <View
-                style={styles.summaryCard}
-              >
-                <View
-                  style={styles.summaryRow}
-                >
-                  <Text
-                    style={
-                      styles.summaryLabel
-                    }
-                  >
-                    Items
-                  </Text>
-
-                  <Text
-                    style={
-                      styles.summaryValue
-                    }
-                  >
-                    ₹
-                    {cartSubtotal.toLocaleString(
-                      'en-IN'
-                    )}
-                  </Text>
-                </View>
-
-                <View
-                  style={styles.summaryRow}
-                >
-                  <Text
-                    style={
-                      styles.summaryLabel
-                    }
-                  >
-                    Delivery
-                  </Text>
-
-                  <Text
-                    style={[
-                      styles.summaryValue,
-                      deliveryFee === 0 &&
-                        styles.freeValue,
-                    ]}
-                  >
-                    {deliveryFee === 0
-                      ? 'FREE'
-                      : `₹${deliveryFee}`}
-                  </Text>
-                </View>
-
-                <View
-                  style={
-                    styles.summaryDivider
-                  }
+            <Card style={styles.mt12}>
+              <View style={styles.rowGap}>
+                <Ionicons
+                  name={freeDeliveryLeft === 0 ? 'checkmark-circle' : 'bicycle'}
+                  size={20}
+                  color={freeDeliveryLeft === 0 ? colors.success : colors.primary}
                 />
-
-                <View
-                  style={styles.summaryRow}
-                >
-                  <Text
-                    style={
-                      styles.totalLabel
-                    }
-                  >
-                    Total
-                  </Text>
-
-                  <Text
-                    style={
-                      styles.totalValue
-                    }
-                  >
-                    ₹
-                    {cartTotal.toLocaleString(
-                      'en-IN'
-                    )}
-                  </Text>
-                </View>
+                <AppText variant="bodyStrong" style={styles.flex}>
+                  {freeDeliveryLeft === 0
+                    ? 'Free delivery unlocked'
+                    : `Add ${rupees(freeDeliveryLeft)} more for free delivery`}
+                </AppText>
               </View>
+              <View style={styles.mt12}>
+                <ProgressBar
+                  value={cartSubtotal / FREE_DELIVERY_THRESHOLD}
+                  color={freeDeliveryLeft === 0 ? colors.success : colors.primary}
+                  accessibilityLabel="Progress to free delivery"
+                />
+              </View>
+            </Card>
 
-              <TouchableOpacity
-                style={
-                  styles.checkoutButton
-                }
-                onPress={
-                  goToCheckout
-                }
-                activeOpacity={0.85}
-              >
-                <Text
-                  style={
-                    styles.checkoutButtonText
-                  }
-                >
-                  CHECKOUT
-                </Text>
-
-                <Text
-                  style={
-                    styles.checkoutButtonTotal
-                  }
-                >
-                  ₹
-                  {cartTotal.toLocaleString(
-                    'en-IN'
-                  )}
-                </Text>
-              </TouchableOpacity>
-            </>
-          )}
-        </ScrollView>
-      </SafeAreaView>
+            <Card style={styles.mt12}>
+              <SummaryRow label="Items" value={rupees(cartSubtotal)} />
+              <SummaryRow
+                label="Delivery"
+                value={deliveryFee === 0 ? 'Free' : rupees(deliveryFee)}
+                highlight={deliveryFee === 0}
+              />
+              <View style={styles.summaryDivider} />
+              <SummaryRow label="Total" value={rupees(cartTotal)} strong />
+              <AppText variant="caption" tone="subtle" style={styles.mt8}>
+                Chalega 24-hour delivery. Orders of {rupees(FREE_DELIVERY_THRESHOLD)} or more ship free.
+              </AppText>
+            </Card>
+          </>
+        )}
+      </Screen>
     );
   }
 
+  /* ---------------------------------------------------------------- */
+  /* Catalogue view                                                   */
+  /* ---------------------------------------------------------------- */
+
   return (
-    <SafeAreaView
-      style={styles.container}
+    <Screen
+      footer={
+        cartItemCount > 0 ? (
+          <Pressable
+            onPress={() => setShowCart(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`View cart: ${cartItemCount} items, ${rupees(cartTotal)}`}
+            style={({ pressed }) => [styles.cartBar, pressed && styles.pressed]}
+          >
+            <View style={styles.cartBarCount}>
+              <AppText variant="bodyStrong" tone="onDark">
+                {cartItemCount}
+              </AppText>
+            </View>
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong" tone="onDark" style={styles.tabular}>
+                {rupees(cartTotal)}
+              </AppText>
+              <AppText variant="caption" tone="onDarkMuted">
+                {deliveryFee === 0 ? 'Free delivery' : `Includes ${rupees(deliveryFee)} delivery`}
+              </AppText>
+            </View>
+            <AppText variant="bodyStrong" tone="onDarkAccent">
+              View cart
+            </AppText>
+            <Ionicons name="chevron-forward" size={18} color={palette.tealBright} />
+          </Pressable>
+        ) : null
+      }
     >
+      <PageTitle
+        eyebrow="Chalega Kolkata"
+        title="Shop"
+        subtitle="Fresh for your family. Good for the community."
+        right={
+          <Pressable
+            onPress={() => setShowCart(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Cart, ${cartItemCount} items`}
+            style={({ pressed }) => [styles.cartButton, pressed && styles.pressed]}
+          >
+            <Ionicons name="cart-outline" size={22} color={colors.text} />
+            {cartItemCount > 0 ? (
+              <View style={styles.cartBadge}>
+                <AppText variant="caption" tone="onDark" style={styles.badgeText}>
+                  {cartItemCount}
+                </AppText>
+              </View>
+            ) : null}
+          </Pressable>
+        }
+      />
+
+      <TextField
+        label="Search"
+        icon="search"
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Fruit, vegetables, milk…"
+        returnKeyType="search"
+        autoCorrect={false}
+        clearButtonMode="while-editing"
+      />
+
       <ScrollView
-        showsVerticalScrollIndicator={
-          false
-        }
-        contentContainerStyle={
-          styles.content
-        }
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chips}
+        style={styles.chipScroller}
       >
-        <View style={styles.hero}>
-          <View
-            style={styles.heroTopRow}
-          >
-            <View
-              style={styles.heroBadge}
+        {CATEGORIES.map((category) => {
+          const selected = selectedCategory === category;
+          return (
+            <Pressable
+              key={category}
+              onPress={() => setSelectedCategory(category)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              style={({ pressed }) => [
+                styles.chip,
+                selected && styles.chipSelected,
+                pressed && styles.pressed,
+              ]}
             >
-              <Text
-                style={styles.heroBadgeText}
+              <AppText
+                variant="caption"
+                style={[styles.bold, { color: selected ? palette.white : colors.text }]}
               >
-                SHOP TO FEED
-              </Text>
+                {CATEGORY_LABEL[category]}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      {selectedCategory === 'All' && !search ? (
+        <>
+          <Card style={styles.deliveryCard}>
+            <View style={styles.rowGap}>
+              <IconBadge name="bicycle" tone="primary" />
+              <View style={styles.flex}>
+                <AppText variant="bodyStrong">Chalega 24-hour delivery</AppText>
+                <AppText variant="caption" tone="muted">
+                  Free on orders of {rupees(FREE_DELIVERY_THRESHOLD)} or more
+                </AppText>
+              </View>
             </View>
+          </Card>
 
-            <TouchableOpacity
-              style={styles.cartButton}
-              onPress={() =>
-                setShowCart(true)
-              }
-            >
-              <Text
-                style={
-                  styles.cartButtonEmoji
-                }
-              >
-                🛒
-              </Text>
+          <Card padded={false} style={styles.mt12}>
+            <ListRow
+              icon="basket"
+              tone="success"
+              title="Community Market"
+              subtitle="Produce grown by Kolkata residents"
+              onPress={() => router.push('/community-market')}
+            />
+            <ListRow
+              divider
+              icon="leaf"
+              tone="success"
+              title="My Garden"
+              subtitle="Grow your own with GardenVerse"
+              onPress={() => router.push('/garden')}
+            />
+          </Card>
+        </>
+      ) : null}
 
-              {cartItemCount > 0 && (
-                <View
-                  style={styles.cartBadge}
-                >
-                  <Text
-                    style={
-                      styles.cartBadgeText
-                    }
-                  >
-                    {cartItemCount}
-                  </Text>
-                </View>
-              )}
-            </TouchableOpacity>
+      {selectedCategory === "Today's Fresh Market" ? (
+        <Note icon="star" text="A changing selection based on what is fresh and available today." />
+      ) : null}
+
+      {selectedCategory === 'Seasonal' ? (
+        <Note icon="leaf" text="Seasonal availability changes with local market supply." />
+      ) : null}
+
+      {(selectedCategory === 'Nursery & Plants' || selectedCategory === 'Gardening') &&
+      tomatoKit.length > 0 ? (
+        <Card style={styles.mt12}>
+          <AppText variant="overline" tone="success">
+            GardenVerse · Starter mission
+          </AppText>
+          <AppText variant="subheading" style={styles.mt4}>
+            Grow your first tomato
+          </AppText>
+          <AppText variant="caption" tone="muted" style={styles.mt4}>
+            A tomato plant, grow bag, cocopeat and vermicompost. Add it to My Garden and track its
+            progress.
+          </AppText>
+          <View style={styles.kit}>
+            {tomatoKit.map((p) => (
+              <View key={p.id} style={styles.kitItem}>
+                <AppText>{p.emoji}</AppText>
+                <AppText variant="caption" numberOfLines={1} style={styles.flex}>
+                  {p.name}
+                </AppText>
+                <AppText variant="caption" tone="muted">
+                  {rupees(p.price)}
+                </AppText>
+              </View>
+            ))}
           </View>
-
-          <Text
-            style={styles.heroTitle}
-          >
-            CHALEGA KOLKATA
-          </Text>
-
-          <Text
-            style={styles.heroSubtitle}
-          >
-            Fresh for your family.
-            {'\n'}
-            Good for the community.
-          </Text>
-
-          <View
-            style={styles.heroPromise}
-          >
-            <Text
-              style={
-                styles.heroPromiseEmoji
-              }
-            >
-              🚚
-            </Text>
-
-            <View
-              style={
-                styles.heroPromiseBody
-              }
-            >
-              <Text
-                style={
-                  styles.heroPromiseTitle
-                }
-              >
-                24-HOUR FRESH DELIVERY
-              </Text>
-
-              <Text
-                style={
-                  styles.heroPromiseText
-                }
-              >
-                Order today. Get your fresh
-                essentials within 24 hours.
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        <View
-          style={styles.impactCard}
-        >
-          <View
-            style={styles.impactIcon}
-          >
-            <Text
-              style={
-                styles.impactIconText
-              }
-            >
-              ❤️
-            </Text>
-          </View>
-
-          <View
-            style={styles.impactBody}
-          >
-            <Text
-              style={styles.impactTitle}
-            >
-              SHOP WITH PURPOSE
-            </Text>
-
-            <Text
-              style={styles.impactText}
-            >
-              Your purchase supports
-              Chalega's community food
-              initiatives.
-            </Text>
-          </View>
-        </View>
-
-        <TouchableOpacity
-          style={[styles.gardenCard, { backgroundColor: '#EAF6EC', marginBottom: 12 }]}
-          onPress={() => router.push('/community-market')}
-          activeOpacity={0.9}
-        >
-          <View style={styles.gardenCardIcon}>
-            <Text style={styles.gardenCardEmoji}>🌱</Text>
-          </View>
-          <View style={styles.gardenCardBody}>
-            <Text style={styles.gardenCardEyebrow}>GROWN BY KOLKATA RESIDENTS</Text>
-            <Text style={styles.gardenCardTitle}>COMMUNITY MARKET</Text>
-            <Text style={styles.gardenCardText}>Discover local produce and support neighbourhood growers.</Text>
-          </View>
-          <Text style={styles.gardenCardArrow}>EXPLORE →</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.gardenCard}
-          onPress={() => router.push('/garden')}
-          activeOpacity={0.9}
-        >
-          <View style={styles.gardenCardIcon}>
-            <Text style={styles.gardenCardEmoji}>🌌</Text>
-          </View>
-          <View style={styles.gardenCardBody}>
-            <Text style={styles.gardenCardEyebrow}>CHALEGA GARDENVERSE</Text>
-            <Text style={styles.gardenCardTitle}>MY GARDEN</Text>
-            <Text style={styles.gardenCardText}>Turn your home into a tiny living ecosystem.</Text>
-          </View>
-          <Text style={styles.gardenCardArrow}>OPEN →</Text>
-        </TouchableOpacity>
-
-        <View
-          style={styles.searchCard}
-        >
-          <Text
-            style={styles.searchEmoji}
-          >
-            🔎
-          </Text>
-
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search fruits, vegetables, milk..."
-            placeholderTextColor="#7A8490"
-            style={styles.searchInput}
-            returnKeyType="search"
+          <Button
+            label="Start in My Garden"
+            variant="secondary"
+            icon="leaf"
+            fullWidth
+            onPress={() =>
+              router.push({ pathname: '/garden', params: { addProductId: 'nursery-tomato' } })
+            }
           />
-        </View>
+        </Card>
+      ) : null}
 
-        <Text
-          style={styles.sectionTitle}
-        >
-          Shop by category
-        </Text>
+      <View style={styles.listHeader}>
+        <AppText variant="heading" accessibilityRole="header">
+          {search
+            ? 'Results'
+            : selectedCategory === 'All'
+              ? 'Fresh picks'
+              : CATEGORY_LABEL[selectedCategory]}
+        </AppText>
+        <AppText variant="caption" tone="muted">
+          {filteredProducts.length} available
+        </AppText>
+      </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={
-            false
-          }
-          contentContainerStyle={
-            styles.categoryRow
-          }
-        >
-          {CATEGORIES.map(
-            category => {
-              const selected =
-                selectedCategory ===
-                category.name;
-
-              return (
-                <TouchableOpacity
-                  key={category.name}
-                  style={[
-                    styles.category,
-                    selected &&
-                      styles.categorySelected,
-                  ]}
-                  onPress={() =>
-                    setSelectedCategory(
-                      category.name
-                    )
-                  }
-                  activeOpacity={0.85}
-                >
-                  <Text
-                    style={
-                      styles.categoryEmoji
-                    }
-                  >
-                    {category.emoji}
-                  </Text>
-
-                  <Text
-                    style={[
-                      styles.categoryText,
-                      selected &&
-                        styles.categoryTextSelected,
-                    ]}
-                  >
-                    {category.name}
-                  </Text>
-
-                  <Text
-                    style={[
-                      styles.categorySubtitle,
-                      selected &&
-                        styles.categorySubtitleSelected,
-                    ]}
-                  >
-                    {category.subtitle}
-                  </Text>
-                </TouchableOpacity>
-              );
+      {filteredProducts.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon="search"
+            title="Nothing matches"
+            message={
+              search
+                ? `We couldn’t find “${search.trim()}”. Try another word or category.`
+                : 'Nothing is available in this category right now.'
             }
-          )}
-        </ScrollView>
-
-        {selectedCategory ===
-          "Today's Fresh Market" && (
-          <View
-            style={styles.todayBanner}
-          >
-            <Text
-              style={
-                styles.todayBannerTitle
-              }
-            >
-              ⭐ Today's Fresh Market
-            </Text>
-
-            <Text
-              style={
-                styles.todayBannerText
-              }
-            >
-              A changing selection based
-              on what is fresh and available
-              today.
-            </Text>
-          </View>
-        )}
-
-        {selectedCategory ===
-          'Seasonal' && (
-          <View
-            style={
-              styles.seasonalBanner
-            }
-          >
-            <Text
-              style={
-                styles.seasonalBannerTitle
-              }
-            >
-              🌱 Seasonal Picks
-            </Text>
-
-            <Text
-              style={
-                styles.seasonalBannerText
-              }
-            >
-              Seasonal availability can
-              change with the local market
-              supply.
-            </Text>
-          </View>
-        )}
-
-
-        {(selectedCategory === 'Nursery & Plants' || selectedCategory === 'Gardening') && (
-          <View style={styles.gardenMissionCard}>
-            <View style={styles.gardenMissionTop}>
-              <View style={styles.gardenMissionIcon}>
-                <Text style={styles.gardenMissionEmoji}>🍅</Text>
-              </View>
-              <View style={styles.gardenMissionBody}>
-                <Text style={styles.gardenMissionEyebrow}>GARDENVERSE · MISSION 01</Text>
-                <Text style={styles.gardenMissionTitle}>Grow your first tomato</Text>
-                <Text style={styles.gardenMissionText}>
-                  Start with a tomato plant, grow bag, cocopeat and vermicompost. Add it to My Garden and track the journey.
-                </Text>
-              </View>
-            </View>
-            <View style={styles.gardenMissionProducts}>
-              <Text style={styles.gardenMissionProduct}>🌱 Tomato Plant · ₹89</Text>
-              <Text style={styles.gardenMissionProduct}>🪴 Grow Bag · ₹129</Text>
-              <Text style={styles.gardenMissionProduct}>🥥 Cocopeat · ₹99</Text>
-              <Text style={styles.gardenMissionProduct}>🌿 Vermicompost · ₹179</Text>
-            </View>
-            <TouchableOpacity
-              style={styles.gardenMissionButton}
-              onPress={() => router.push({ pathname: '/garden', params: { addProductId: 'nursery-tomato' } })}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.gardenMissionButtonText}>START IN MY GARDEN →</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        <View
-          style={styles.productHeader}
-        >
-          <View>
-            <Text
-              style={styles.sectionTitle}
-            >
-              {selectedCategory === 'All'
-                ? 'Fresh picks'
-                : selectedCategory}
-            </Text>
-
-            <Text
-              style={styles.productCount}
-            >
-              {filteredProducts.length}{' '}
-              available
-            </Text>
-          </View>
-        </View>
-
-        {filteredProducts.map(
-          product => {
-            const quantity =
-              cart[product.id] || 0;
+            actionLabel="Show everything"
+            onAction={() => {
+              setSearch('');
+              setSelectedCategory('All');
+            }}
+          />
+        </Card>
+      ) : (
+        <Card padded={false}>
+          {filteredProducts.map((product, index) => {
+            const quantity = cart[product.id] || 0;
 
             return (
-              <View
-                key={product.id}
-                style={
-                  styles.productCard
-                }
-              >
-                <TouchableOpacity
-                  style={
-                    styles.productImage
-                  }
-                  onPress={() =>
-                    router.push({
-                      pathname:
-                        '/product',
-                      params: {
-                        id: product.id,
-                      },
-                    })
-                  }
-                  activeOpacity={0.85}
+              <View key={product.id} style={[styles.productRow, index > 0 && styles.divider]}>
+                <Pressable
+                  onPress={() => openProduct(product.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${product.name}, ${rupees(product.price)} per ${product.unit}. View details`}
+                  style={({ pressed }) => [styles.productMain, pressed && styles.pressed]}
                 >
-                  <Text
-                    style={
-                      styles.productEmoji
-                    }
-                  >
-                    {product.emoji}
-                  </Text>
-                </TouchableOpacity>
-
-                <View
-                  style={
-                    styles.productInfo
-                  }
-                >
-                  <View
-                    style={
-                      styles.productMetaRow
-                    }
-                  >
-                    <Text
-                      style={
-                        styles.productCategory
-                      }
-                    >
-                      {product.category.toUpperCase()}
-                    </Text>
-
-                    {product.seasonal && (
-                      <View
-                        style={
-                          styles.seasonBadge
-                        }
-                      >
-                        <Text
-                          style={
-                            styles.seasonBadgeText
-                          }
-                        >
-                          SEASONAL
-                        </Text>
-                      </View>
-                    )}
+                  <View style={styles.thumb}>
+                    <AppText style={styles.emoji}>{product.emoji}</AppText>
                   </View>
-
-                  <TouchableOpacity
-                    onPress={() =>
-                      router.push({
-                        pathname:
-                          '/product',
-                        params: {
-                          id: product.id,
-                        },
-                      })
-                    }
-                  >
-                    <Text
-                      style={
-                        styles.productName
-                      }
-                    >
+                  <View style={styles.flex}>
+                    <AppText variant="bodyStrong" numberOfLines={1}>
                       {product.name}
-                    </Text>
-                  </TouchableOpacity>
-
-                  <Text
-                    style={
-                      styles.productDescription
-                    }
-                  >
-                    {product.description}
-                  </Text>
-
-                  <Text
-                    style={
-                      styles.productUnit
-                    }
-                  >
-                    ₹
-                    {product.price.toLocaleString(
-                      'en-IN'
-                    )}{' '}
-                    / {product.unit}
-                  </Text>
-
-                  {product.category === 'Nursery & Plants' && (
-                    <TouchableOpacity
-                      style={styles.gardenAddButton}
-                      onPress={() => router.push({ pathname: '/garden', params: { addProductId: product.id } })}
-                    >
-                      <Text style={styles.gardenAddButtonText}>🌱 MY GARDEN</Text>
-                    </TouchableOpacity>
-                  )}
-
-                  <View
-                    style={
-                      styles.productBottom
-                    }
-                  >
-                    <Text
-                      style={
-                        styles.productPrice
-                      }
-                    >
-                      ₹
-                      {product.price.toLocaleString(
-                        'en-IN'
-                      )}
-                    </Text>
-
-                    {quantity === 0 ? (
-                      <TouchableOpacity
-                        style={
-                          styles.addButton
-                        }
-                        onPress={() =>
-                          addToCart(
-                            product
-                          )
-                        }
-                        activeOpacity={0.85}
-                      >
-                        <Text
-                          style={
-                            styles.addButtonText
-                          }
-                        >
-                          + ADD
-                        </Text>
-                      </TouchableOpacity>
-                    ) : (
-                      <View
-                        style={
-                          styles.miniQuantity
-                        }
-                      >
-                        <TouchableOpacity
-                          style={
-                            styles.miniButton
-                          }
-                          onPress={() =>
-                            removeOne(
-                              product.id
-                            )
-                          }
-                        >
-                          <Text
-                            style={
-                              styles.miniButtonText
-                            }
-                          >
-                            −
-                          </Text>
-                        </TouchableOpacity>
-
-                        <Text
-                          style={
-                            styles.miniNumber
-                          }
-                        >
-                          {quantity}
-                        </Text>
-
-                        <TouchableOpacity
-                          style={
-                            styles.miniButton
-                          }
-                          onPress={() =>
-                            addToCart(
-                              product
-                            )
-                          }
-                        >
-                          <Text
-                            style={
-                              styles.miniButtonText
-                            }
-                          >
-                            +
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    )}
+                    </AppText>
+                    <AppText variant="caption" tone="muted" numberOfLines={2}>
+                      {product.description}
+                    </AppText>
+                    <View style={[styles.rowGap, styles.mt4]}>
+                      <AppText variant="bodyStrong" style={styles.tabular}>
+                        {rupees(product.price)}
+                        <AppText variant="caption" tone="muted">
+                          {' '}
+                          / {product.unit}
+                        </AppText>
+                      </AppText>
+                      {product.seasonal ? <StatusPill label="Seasonal" tone="success" /> : null}
+                    </View>
                   </View>
+                </Pressable>
+
+                <View style={styles.productActions}>
+                  {quantity === 0 ? (
+                    <Button
+                      label="Add"
+                      icon="add"
+                      size="sm"
+                      onPress={() => addToCart(product)}
+                    />
+                  ) : (
+                    <QuantityStepper
+                      size="sm"
+                      value={quantity}
+                      onDecrement={() => removeOne(product.id)}
+                      onIncrement={() => addToCart(product)}
+                      label={product.name}
+                    />
+                  )}
+                  {product.category === 'Nursery & Plants' ? (
+                    <Pressable
+                      onPress={() =>
+                        router.push({ pathname: '/garden', params: { addProductId: product.id } })
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={`Add ${product.name} to My Garden`}
+                      hitSlop={8}
+                      style={styles.gardenLink}
+                    >
+                      <Ionicons name="leaf-outline" size={13} color={colors.success} />
+                      <AppText variant="caption" tone="success" style={styles.bold}>
+                        My Garden
+                      </AppText>
+                    </Pressable>
+                  ) : null}
                 </View>
               </View>
             );
-          }
-        )}
-
-        {filteredProducts.length ===
-          0 && (
-          <View
-            style={styles.noResults}
-          >
-            <Text
-              style={
-                styles.noResultsEmoji
-              }
-            >
-              🔎
-            </Text>
-
-            <Text
-              style={
-                styles.noResultsTitle
-              }
-            >
-              Nothing available right now
-            </Text>
-
-            <Text
-              style={
-                styles.noResultsText
-              }
-            >
-              Try another category or
-              search.
-            </Text>
-          </View>
-        )}
-
-        <View
-          style={styles.footerCard}
-        >
-          <Text
-            style={styles.footerTitle}
-          >
-            Fresh for your family.
-          </Text>
-
-          <Text
-            style={styles.footerText}
-          >
-            CHALEGA KOLKATA connects
-            everyday shopping with
-            healthy living and community
-            impact.
-          </Text>
-        </View>
-
-        <Text style={styles.footer}>
-          CHALEGA KOLKATA
-        </Text>
-      </ScrollView>
-
-      {cartItemCount > 0 && (
-        <TouchableOpacity
-          style={styles.floatingCart}
-          onPress={() =>
-            setShowCart(true)
-          }
-          activeOpacity={0.9}
-        >
-          <View>
-            <Text
-              style={
-                styles.floatingCartTitle
-              }
-            >
-              {cartItemCount} item
-              {cartItemCount === 1
-                ? ''
-                : 's'} · ₹
-              {cartTotal.toLocaleString(
-                'en-IN'
-              )}
-            </Text>
-
-            <Text
-              style={
-                styles.floatingCartSubtitle
-              }
-            >
-              {deliveryFee === 0
-                ? 'FREE 24-hour delivery'
-                : `Delivery ₹${deliveryFee} · 24-hour delivery`}
-            </Text>
-          </View>
-
-          <Text
-            style={
-              styles.floatingCartAction
-            }
-          >
-            CART →
-          </Text>
-        </TouchableOpacity>
+          })}
+        </Card>
       )}
-    </SafeAreaView>
+    </Screen>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Small local pieces                                                 */
+/* ------------------------------------------------------------------ */
+
+function SummaryRow({
+  label,
+  value,
+  strong = false,
+  highlight = false,
+}: {
+  label: string;
+  value: string;
+  strong?: boolean;
+  highlight?: boolean;
+}) {
+  return (
+    <View style={styles.summaryRow}>
+      <AppText variant={strong ? 'subheading' : 'body'} tone={strong ? 'default' : 'muted'}>
+        {label}
+      </AppText>
+      <AppText
+        variant={strong ? 'heading' : 'bodyStrong'}
+        tone={highlight ? 'success' : 'default'}
+        style={styles.tabular}
+      >
+        {value}
+      </AppText>
+    </View>
+  );
+}
+
+function Note({ icon, text }: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }) {
+  return (
+    <Card variant="muted" style={styles.mt12}>
+      <View style={styles.rowGap}>
+        <Ionicons name={icon} size={18} color={colors.textMuted} />
+        <AppText variant="caption" tone="muted" style={styles.flex}>
+          {text}
+        </AppText>
+      </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: BRAND.cream,
-  },
-
-  content: {
-    paddingBottom: 220,
-  },
-
-  hero: {
-    backgroundColor: BRAND.midnight,
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 22,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-  },
-
-  heroTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-
-  heroBadge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 20,
-    backgroundColor: BRAND.greenLight,
-  },
-
-  heroBadgeText: {
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 1.2,
-    color: BRAND.midnight,
-  },
+  flex: { flex: 1 },
+  bold: { fontWeight: '700' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  pressed: { opacity: 0.75 },
+  mt4: { marginTop: space.xs },
+  mt8: { marginTop: space.sm },
+  mt12: { marginTop: space.md },
+  rowGap: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
 
   cartButton: {
     width: 48,
     height: 48,
-    borderRadius: 24,
-    backgroundColor: '#FFFFFF',
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  cartButtonEmoji: {
-    fontSize: 23,
-  },
-
   cartBadge: {
     position: 'absolute',
     top: -2,
     right: -2,
-    minWidth: 19,
-    height: 19,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 5,
     borderRadius: 10,
-    paddingHorizontal: 4,
+    backgroundColor: colors.points,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#E5484D',
   },
+  badgeText: { fontSize: 11, lineHeight: 14, fontWeight: '800' },
 
-  cartBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '900',
-  },
-
-  heroTitle: {
-    marginTop: 14,
-    fontSize: 32,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: -0.6,
-  },
-
-  heroSubtitle: {
-    marginTop: 7,
-    fontSize: 17,
-    lineHeight: 24,
-    fontWeight: '700',
-    color: '#DCEBFA',
-  },
-
-  heroPromise: {
-    marginTop: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 13,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-  },
-
-  heroPromiseEmoji: {
-    fontSize: 24,
-    marginRight: 11,
-  },
-
-  heroPromiseBody: {
-    flex: 1,
-  },
-
-  heroPromiseTitle: {
-    fontSize: 12,
-    fontWeight: '900',
-    color: BRAND.midnight,
-    letterSpacing: 0.5,
-  },
-
-  heroPromiseText: {
-    marginTop: 2,
-    fontSize: 12,
-    lineHeight: 17,
-    color: '#52606D',
-    fontWeight: '600',
-  },
-
-  impactCard: {
-    marginHorizontal: 18,
-    marginTop: 16,
-    padding: 14,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E6EAF0',
-  },
-
-  impactIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#FCECEE',
-    alignItems: 'center',
+  chipScroller: { marginHorizontal: -space.gutter, marginTop: -space.xs },
+  chips: { paddingHorizontal: space.gutter, gap: space.sm },
+  chip: {
+    minHeight: 38,
     justifyContent: 'center',
-    marginRight: 12,
-  },
-
-  impactIconText: {
-    fontSize: 19,
-  },
-
-  impactBody: {
-    flex: 1,
-  },
-
-  impactTitle: {
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-    color: '#7B1E27',
-  },
-
-  impactText: {
-    marginTop: 3,
-    fontSize: 13,
-    lineHeight: 18,
-    color: '#53606C',
-  },
-
-  gardenCard: { marginHorizontal: 18, marginTop: 14, padding: 15, borderRadius: 20, backgroundColor: '#EAF7EE', borderWidth: 1, borderColor: '#C9E5D1', flexDirection: 'row', alignItems: 'center' },
-  gardenCardIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  gardenCardEmoji: { fontSize: 25 },
-  gardenCardBody: { flex: 1 },
-  gardenCardEyebrow: { fontSize: 9, fontWeight: '900', letterSpacing: 1, color: '#24633A' },
-  gardenCardTitle: { marginTop: 2, fontSize: 18, fontWeight: '900', color: '#123C25' },
-  gardenCardText: { marginTop: 2, fontSize: 11, lineHeight: 15, color: '#4C6B57' },
-  gardenCardArrow: { marginLeft: 8, fontSize: 10, fontWeight: '900', color: '#1A7040' },
-  gardenAddButton: { marginBottom: 7, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 11, backgroundColor: '#EAF7EE', borderWidth: 1, borderColor: '#C9E5D1' },
-  gardenAddButtonText: { fontSize: 9, fontWeight: '900', color: '#1C6337' },
-
-  searchCard: {
-    marginHorizontal: 18,
-    marginTop: 14,
-    height: 52,
-    borderRadius: 17,
-    backgroundColor: '#FFFFFF',
+    paddingHorizontal: space.md + 2,
+    borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: '#E1E6EC',
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  chipSelected: { backgroundColor: colors.hero, borderColor: colors.hero },
+
+  deliveryCard: { marginTop: space.lg },
+  kit: {
+    marginVertical: space.md,
+    padding: space.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+    gap: space.xs,
+  },
+  kitItem: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+
+  listHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-  },
-
-  searchEmoji: {
-    fontSize: 18,
-    marginRight: 9,
-  },
-
-  searchInput: {
-    flex: 1,
-    fontSize: 15,
-    color: '#13202B',
-  },
-
-  sectionTitle: {
-    marginHorizontal: 18,
-    marginTop: 20,
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#13283D',
-  },
-
-  categoryRow: {
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-
-  category: {
-    width: 142,
-    minHeight: 92,
-    marginRight: 10,
-    padding: 12,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E7EC',
-  },
-
-  categorySelected: {
-    backgroundColor: BRAND.greenLight,
-    borderColor: BRAND.green,
-  },
-
-  categoryEmoji: {
-    fontSize: 24,
-  },
-
-  categoryText: {
-    marginTop: 5,
-    fontSize: 13,
-    fontWeight: '900',
-    color: '#1B2935',
-  },
-
-  categoryTextSelected: {
-    color: '#14582B',
-  },
-
-  categorySubtitle: {
-    marginTop: 3,
-    fontSize: 10,
-    lineHeight: 14,
-    color: '#6B7C8C',
-    fontWeight: '600',
-  },
-
-  categorySubtitleSelected: {
-    color: '#39704D',
-  },
-
-  todayBanner: {
-    marginHorizontal: 18,
-    marginTop: 14,
-    padding: 15,
-    borderRadius: 18,
-    backgroundColor: '#FFF8E8',
-    borderWidth: 1,
-    borderColor: '#F2D48D',
-  },
-
-  todayBannerTitle: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: '#6C4A00',
-  },
-
-  todayBannerText: {
-    marginTop: 4,
-    fontSize: 12,
-    lineHeight: 17,
-    color: '#775E2A',
-  },
-
-  seasonalBanner: {
-    marginHorizontal: 18,
-    marginTop: 14,
-    padding: 15,
-    borderRadius: 18,
-    backgroundColor: '#EDF8F0',
-    borderWidth: 1,
-    borderColor: '#C8E6D0',
-  },
-
-  seasonalBannerTitle: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: '#175B2E',
-  },
-
-  seasonalBannerText: {
-    marginTop: 4,
-    fontSize: 12,
-    lineHeight: 17,
-    color: '#4F7058',
-  },
-
-
-  gardenMissionCard: {
-    marginHorizontal: 18,
-    marginTop: 14,
-    marginBottom: 4,
-    padding: 16,
-    borderRadius: 22,
-    backgroundColor: '#F1F8F2',
-    borderWidth: 1,
-    borderColor: '#C9E5D1',
-  },
-
-  gardenMissionTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-
-  gardenMissionIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 17,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-
-  gardenMissionEmoji: {
-    fontSize: 28,
-  },
-
-  gardenMissionBody: {
-    flex: 1,
-  },
-
-  gardenMissionEyebrow: {
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1,
-    color: '#24633A',
-  },
-
-  gardenMissionTitle: {
-    marginTop: 3,
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#123C25',
-  },
-
-  gardenMissionText: {
-    marginTop: 4,
-    fontSize: 11,
-    lineHeight: 16,
-    color: '#4C6B57',
-  },
-
-  gardenMissionProducts: {
-    marginTop: 12,
-    padding: 11,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-  },
-
-  gardenMissionProduct: {
-    fontSize: 10,
-    lineHeight: 18,
-    color: '#425C4A',
-    fontWeight: '700',
-  },
-
-  gardenMissionButton: {
-    marginTop: 12,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 13,
-    paddingVertical: 9,
-    borderRadius: 12,
-    backgroundColor: BRAND.midnight,
-  },
-
-  gardenMissionButtonText: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: 0.4,
-  },
-
-  productHeader: {
-    marginTop: 8,
-    marginBottom: 10,
-  },
-
-  productCount: {
-    marginHorizontal: 18,
-    marginTop: 3,
-    fontSize: 12,
-    color: '#718292',
-    fontWeight: '600',
-  },
-
-  productCard: {
-    marginHorizontal: 18,
-    marginBottom: 12,
-    padding: 13,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E9EE',
-    flexDirection: 'row',
-  },
-
-  productImage: {
-    width: 82,
-    height: 82,
-    borderRadius: 19,
-    backgroundColor: '#F2F7F3',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-
-  productEmoji: {
-    fontSize: 39,
-  },
-
-  productInfo: {
-    flex: 1,
-  },
-
-  productMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-  },
-
-  productCategory: {
-    fontSize: 9,
-    letterSpacing: 0.7,
-    fontWeight: '900',
-    color: '#6B7C8C',
-  },
-
-  seasonBadge: {
-    marginLeft: 7,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 7,
-    backgroundColor: BRAND.greenLight,
-  },
-
-  seasonBadgeText: {
-    fontSize: 8,
-    fontWeight: '900',
-    color: '#2E7D43',
-  },
-
-  productName: {
-    marginTop: 3,
-    fontSize: 16,
-    lineHeight: 20,
-    fontWeight: '900',
-    color: '#182B3D',
-  },
-
-  productDescription: {
-    marginTop: 3,
-    fontSize: 11,
-    lineHeight: 16,
-    color: '#6D7A86',
-  },
-
-  productUnit: {
-    marginTop: 7,
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#4D5B67',
-  },
-
-  productBottom: {
-    marginTop: 9,
-    flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
+    marginTop: space.xxl,
+    marginBottom: space.md,
   },
 
-  productPrice: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: BRAND.midnight,
-  },
-
-  addButton: {
-    minWidth: 76,
-    height: 34,
-    paddingHorizontal: 10,
-    borderRadius: 11,
-    backgroundColor: BRAND.teal,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  addButtonText: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-
-  miniQuantity: {
-    height: 34,
+  productRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 11,
-    backgroundColor: BRAND.greenLight,
+    gap: space.sm,
+    paddingRight: space.md,
   },
-
-  miniButton: {
-    width: 31,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  miniButtonText: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: BRAND.teal,
-  },
-
-  miniNumber: {
-    minWidth: 24,
-    textAlign: 'center',
-    fontSize: 13,
-    fontWeight: '900',
-    color: '#1F2B36',
-  },
-
-  noResults: {
-    marginHorizontal: 18,
-    marginTop: 28,
-    padding: 24,
-    borderRadius: 20,
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E6EAF0',
-  },
-
-  noResultsEmoji: {
-    fontSize: 28,
-  },
-
-  noResultsTitle: {
-    marginTop: 9,
-    fontSize: 17,
-    fontWeight: '900',
-    color: '#1C2935',
-  },
-
-  noResultsText: {
-    marginTop: 4,
-    fontSize: 13,
-    color: '#6B7C8C',
-  },
-
-  footerCard: {
-    marginHorizontal: 18,
-    marginTop: 24,
-    padding: 18,
-    borderRadius: 20,
-    backgroundColor: BRAND.midnight,
-  },
-
-  footerTitle: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-
-  footerText: {
-    marginTop: 6,
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#DCEEE2',
-  },
-
-  footer: {
-    marginTop: 18,
-    textAlign: 'center',
-    fontSize: 11,
-    letterSpacing: 3,
-    color: '#8B98A4',
-  },
-
-  floatingCart: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
-    bottom: 12,
-    minHeight: 66,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    borderRadius: 18,
-    backgroundColor: BRAND.midnight,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-
-  floatingCartTitle: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-
-  floatingCartSubtitle: {
-    marginTop: 2,
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#D6E8DC',
-  },
-
-  floatingCartAction: {
-    fontSize: 12,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: 0.5,
-  },
-
-  header: {
-    height: 72,
-    paddingHorizontal: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
-  },
-
-  backButton: {
-    width: 43,
-    height: 43,
-    borderRadius: 22,
-    backgroundColor: '#F0F4F2',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  backText: {
-    fontSize: 34,
-    lineHeight: 38,
-    color: BRAND.midnight,
-  },
-
-  headerCenter: {
-    alignItems: 'center',
-  },
-
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#13283D',
-  },
-
-  headerSubtitle: {
-    marginTop: 2,
-    fontSize: 10,
-    color: '#718292',
-    fontWeight: '700',
-  },
-
-  headerSpacer: {
-    width: 43,
-  },
-
-  cartContent: {
-    paddingBottom: 35,
-  },
-
-  deliveryPromise: {
-    marginHorizontal: 18,
-    marginTop: 16,
-    padding: 15,
-    borderRadius: 18,
-    backgroundColor: BRAND.greenLight,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#CBE6D2',
-  },
-
-  deliveryPromiseEmoji: {
-    fontSize: 24,
-    marginRight: 12,
-  },
-
-  deliveryPromiseBody: {
+  productMain: {
     flex: 1,
-  },
-
-  deliveryPromiseTitle: {
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-    color: '#175A2D',
-  },
-
-  deliveryPromiseText: {
-    marginTop: 3,
-    fontSize: 12,
-    lineHeight: 17,
-    color: '#4B6A54',
-  },
-
-  cartItemsCard: {
-    marginHorizontal: 18,
-    marginTop: 14,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E9EE',
-    overflow: 'hidden',
-  },
-
-  cartItem: {
-    padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: '#EEF1F4',
+    gap: space.md,
+    padding: space.md,
   },
-
-  cartItemEmoji: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: '#F3F7F4',
+  productActions: { alignItems: 'flex-end', gap: space.sm },
+  gardenLink: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  thumb: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.md,
+    backgroundColor: colors.successSoft,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 11,
   },
+  emoji: { fontSize: 32, lineHeight: 38 },
 
-  cartItemEmojiText: {
-    fontSize: 26,
+  cartBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    marginHorizontal: space.md,
+    marginBottom: space.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.hero,
+    ...elevation.raised,
   },
-
-  cartItemInfo: {
-    flex: 1,
-    paddingRight: 8,
-  },
-
-  cartItemName: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: '#20364A',
-  },
-
-  cartItemUnit: {
-    marginTop: 3,
-    fontSize: 11,
-    color: '#74818C',
-    fontWeight: '700',
-  },
-
-  removeText: {
-    marginTop: 7,
-    fontSize: 10,
-    color: '#B23A48',
-    fontWeight: '800',
-  },
-
-  cartItemRight: {
-    alignItems: 'flex-end',
-  },
-
-  cartItemTotal: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: '#18324A',
-  },
-
-  quantityRow: {
-    marginTop: 8,
+  cartBarCount: {
+    minWidth: 32,
     height: 32,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 10,
-    backgroundColor: BRAND.greenLight,
-  },
-
-  quantityButton: {
-    width: 31,
-    height: 32,
+    borderRadius: radius.sm,
+    backgroundColor: palette.midnight3,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
-  quantityButtonText: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: BRAND.teal,
+  cartRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
+  thumbSm: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    backgroundColor: colors.successSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-
-  quantityNumber: {
-    minWidth: 23,
-    textAlign: 'center',
-    fontSize: 13,
-    fontWeight: '900',
-    color: '#20364A',
-  },
-
-  freeDeliveryCard: {
-    marginHorizontal: 18,
-    marginTop: 14,
-    padding: 14,
-    borderRadius: 18,
-    backgroundColor: '#FFF9E9',
-    borderWidth: 1,
-    borderColor: '#F1DA9C',
-  },
-
-  freeDeliveryTitle: {
-    fontSize: 13,
-    fontWeight: '900',
-    color: '#6B4A00',
-  },
-
-  freeDeliveryText: {
-    marginTop: 3,
-    fontSize: 11,
-    color: '#7B6430',
-  },
-
-  summaryCard: {
-    marginHorizontal: 18,
-    marginTop: 14,
-    padding: 16,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E9EE',
-  },
-
+  emojiSm: { fontSize: 24, lineHeight: 30 },
+  removeLink: { alignSelf: 'flex-start', marginTop: 2 },
+  cartRight: { alignItems: 'flex-end', gap: space.sm },
   summaryRow: {
-    minHeight: 29,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: space.xs,
   },
-
-  summaryLabel: {
-    fontSize: 13,
-    color: '#6D7985',
-    fontWeight: '700',
-  },
-
-  summaryValue: {
-    fontSize: 13,
-    color: '#20364A',
-    fontWeight: '800',
-  },
-
-  freeValue: {
-    color: '#2B7A42',
-  },
-
   summaryDivider: {
-    height: 1,
-    marginVertical: 5,
-    backgroundColor: '#E9EDF1',
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border,
+    marginVertical: space.sm,
   },
-
-  totalLabel: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#182B3D',
-  },
-
-  totalValue: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: BRAND.midnight,
-  },
-
-  checkoutButton: {
-    marginHorizontal: 18,
-    marginTop: 16,
-    minHeight: 58,
-    paddingHorizontal: 18,
-    borderRadius: 17,
-    backgroundColor: BRAND.teal,
+  footerBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-
-  checkoutButtonText: {
-    fontSize: 14,
-    letterSpacing: 0.5,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-
-  checkoutButtonTotal: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-
-  emptyCart: {
-    marginHorizontal: 18,
-    marginTop: 80,
-    padding: 30,
-    borderRadius: 24,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E9EE',
-  },
-
-  emptyCartEmoji: {
-    fontSize: 45,
-  },
-
-  emptyCartTitle: {
-    marginTop: 15,
-    fontSize: 22,
-    fontWeight: '900',
-    color: '#13283D',
-  },
-
-  emptyCartText: {
-    marginTop: 7,
-    fontSize: 13,
-    lineHeight: 19,
-    textAlign: 'center',
-    color: '#6F7C87',
-  },
-
-  primaryButton: {
-    marginTop: 18,
-    minHeight: 46,
-    paddingHorizontal: 18,
-    borderRadius: 13,
-    backgroundColor: BRAND.teal,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  primaryButtonText: {
-    fontSize: 12,
-    fontWeight: '900',
-    color: '#FFFFFF',
+    gap: space.md,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
+    backgroundColor: colors.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
 });

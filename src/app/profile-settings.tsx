@@ -1,35 +1,28 @@
-import { BRAND } from '@/lib/brand';
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import {
+  AppText,
+  Button,
+  Card,
+  ErrorState,
+  LoadingState,
+  RadioOption,
+  Screen,
+  ScreenHeader,
+  TextField,
+  colors,
+  palette,
+  radius,
+  space,
+  tones,
+} from '@/ui';
 
 const WALKING_DATA_KEY = 'chalega_walking_data';
-
-const COLORS = {
-  blue: BRAND.teal,
-  navy: '#0B1F33',
-  muted: '#6B7785',
-  background: '#F7F5F0',
-  white: '#FFFFFF',
-  border: '#E4E8ED',
-  saffron: '#F28C28',
-  saffronBackground: '#FFF3E4',
-};
+const GOAL_PRESETS = ['4000', '6000', '8000', '10000'];
 
 type Gender = 'women' | 'men';
 
@@ -43,7 +36,15 @@ export default function ProfileSettingsScreen() {
   const [age, setAge] = useState('');
   const [gender, setGender] = useState<Gender | ''>('');
   const [area, setArea] = useState('');
-  const [dailyGoal, setDailyGoal] = useState('8000');
+  const [dailyGoal, setDailyGoal] = useState('4000');
+  const [loadError, setLoadError] = useState(false);
+  const [formMessage, setFormMessage] = useState<{ text: string; error: boolean } | null>(null);
+
+  // Shows feedback on screen (web has no native alerts) and as an Alert on mobile.
+  const notify = (title: string, text: string, isError = true) => {
+    setFormMessage({ text, error: isError });
+    if (Platform.OS !== 'web') Alert.alert(title, text);
+  };
 
   useEffect(() => {
     loadProfile();
@@ -52,6 +53,7 @@ export default function ProfileSettingsScreen() {
   const loadProfile = async () => {
     try {
       setLoading(true);
+      setLoadError(false);
 
       const {
         data: { session },
@@ -78,7 +80,7 @@ export default function ProfileSettingsScreen() {
 
       if (error) {
         console.warn('[PROFILE SETTINGS] Load error:', error.message);
-        Alert.alert('Could not load profile', 'Please try again.');
+        setLoadError(true);
         return;
       }
 
@@ -98,13 +100,10 @@ export default function ProfileSettingsScreen() {
       );
 
       setArea(data?.area?.trim() || '');
-      setDailyGoal(String(data?.daily_step_goal || 8000));
+      setDailyGoal(String(data?.daily_step_goal || 4000));
     } catch (error) {
       console.warn('[PROFILE SETTINGS] Unexpected load error:', error);
-      Alert.alert(
-        'Something went wrong',
-        'We could not load your profile.'
-      );
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -112,6 +111,7 @@ export default function ProfileSettingsScreen() {
 
   const handleSave = async () => {
     if (saving) return;
+    setFormMessage(null);
 
     const cleanedName = fullName.trim();
     const cleanedUsername = username
@@ -126,12 +126,12 @@ export default function ProfileSettingsScreen() {
     );
 
     if (!cleanedName) {
-      Alert.alert('Name required', 'Please enter your full name.');
+      notify('Name required', 'Please enter your full name.');
       return;
     }
 
     if (cleanedName.length < 2) {
-      Alert.alert(
+      notify(
         'Name too short',
         'Please enter at least 2 characters for your name.'
       );
@@ -139,7 +139,7 @@ export default function ProfileSettingsScreen() {
     }
 
     if (!cleanedUsername) {
-      Alert.alert(
+      notify(
         'Username required',
         'Please choose a username.'
       );
@@ -147,7 +147,7 @@ export default function ProfileSettingsScreen() {
     }
 
     if (!/^[a-z0-9._]{3,30}$/.test(cleanedUsername)) {
-      Alert.alert(
+      notify(
         'Invalid username',
         'Use 3-30 characters: lowercase letters, numbers, dots or underscores.'
       );
@@ -155,7 +155,7 @@ export default function ProfileSettingsScreen() {
     }
 
     if (!Number.isFinite(ageNumber) || !Number.isInteger(ageNumber)) {
-      Alert.alert(
+      notify(
         'Age required',
         'Please enter your age as a whole number.'
       );
@@ -163,7 +163,7 @@ export default function ProfileSettingsScreen() {
     }
 
     if (ageNumber < 18 || ageNumber > 100) {
-      Alert.alert(
+      notify(
         'Invalid age',
         'Your age must be between 18 and 100.'
       );
@@ -171,7 +171,7 @@ export default function ProfileSettingsScreen() {
     }
 
     if (!gender) {
-      Alert.alert(
+      notify(
         'Gender required',
         'Please select Women or Men so we can place you in the correct competition category.'
       );
@@ -182,7 +182,7 @@ export default function ProfileSettingsScreen() {
       !Number.isFinite(goalNumber) ||
       !Number.isInteger(goalNumber)
     ) {
-      Alert.alert(
+      notify(
         'Invalid step goal',
         'Please enter a whole number for your daily step goal.'
       );
@@ -190,7 +190,7 @@ export default function ProfileSettingsScreen() {
     }
 
     if (goalNumber < 1000 || goalNumber > 50000) {
-      Alert.alert(
+      notify(
         'Invalid step goal',
         'Your daily step goal must be between 1,000 and 50,000 steps.'
       );
@@ -207,7 +207,7 @@ export default function ProfileSettingsScreen() {
       const user = session?.user;
 
       if (!user) {
-        Alert.alert(
+        notify(
           'Sign in required',
           'Your session has expired. Please sign in again.'
         );
@@ -235,7 +235,7 @@ export default function ProfileSettingsScreen() {
             : error.message ||
               'We could not save your profile.';
 
-        Alert.alert('Could not save profile', message);
+        notify('Could not save profile', message);
         return;
       }
 
@@ -269,17 +269,22 @@ export default function ProfileSettingsScreen() {
         );
       }
 
-      Alert.alert(
-        'Profile Updated',
-        'Your Chalega profile has been updated successfully.',
-        [{ text: 'Done', onPress: () => router.back() }]
-      );
+      setFormMessage({ text: 'Your profile has been updated.', error: false });
+      if (Platform.OS === 'web') {
+        setTimeout(() => router.back(), 900);
+      } else {
+        Alert.alert(
+          'Profile Updated',
+          'Your Chalega profile has been updated successfully.',
+          [{ text: 'Done', onPress: () => router.back() }]
+        );
+      }
     } catch (error) {
       console.warn(
         '[PROFILE SETTINGS] Unexpected save error:',
         error
       );
-      Alert.alert(
+      notify(
         'Something went wrong',
         'We could not save your profile. Please try again.'
       );
@@ -292,717 +297,255 @@ export default function ProfileSettingsScreen() {
     router.push('/kmc-ward');
   };
 
+  /* ---------------------------------------------------------------- */
+  /* UI — presentation only. Validation and save logic above.         */
+  /* ---------------------------------------------------------------- */
+
+  const header = <ScreenHeader title="Profile settings" fallbackHref="/profile" />;
+
   if (loading) {
     return (
-      <SafeAreaView style={styles.loadingScreen}>
-        <ActivityIndicator size="large" color={COLORS.blue} />
-        <Text style={styles.loadingText}>
-          Loading your profile...
-        </Text>
-      </SafeAreaView>
+      <Screen edges={['top', 'bottom']} header={header} scroll={false}>
+        <LoadingState label="Loading your profile…" />
+      </Screen>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <Screen edges={['top', 'bottom']} header={header}>
+        <Card>
+          <ErrorState
+            title="We couldn’t load your profile"
+            message="Check your connection and try again."
+            onRetry={loadProfile}
+          />
+        </Card>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        style={styles.keyboard}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Screen
+        edges={['top', 'bottom']}
+        header={header}
+        footer={
+          <View style={styles.footerBar}>
+            <Button
+              label={saving ? 'Saving…' : 'Save profile'}
+              icon="checkmark"
+              loading={saving}
+              disabled={saving}
+              fullWidth
+              onPress={handleSave}
+            />
+          </View>
+        }
       >
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.topBar}>
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={() => router.back()}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name="chevron-back"
-                size={23}
-                color={COLORS.navy}
-              />
-            </TouchableOpacity>
-
-            <Text style={styles.topTitle}>PROFILE SETTINGS</Text>
-            <View style={styles.topSpacer} />
-          </View>
-
-          <View style={styles.intro}>
-            <Text style={styles.introEyebrow}>
-              YOUR CHALEGA KOLKATA PROFILE
-            </Text>
-            <Text style={styles.introTitle}>Make it yours.</Text>
-            <Text style={styles.introText}>
-              Your age and gender help Chalega place you
-              in the right walking competition category.
-            </Text>
-          </View>
-
-          <Text style={styles.sectionTitle}>BASIC INFORMATION</Text>
-
-          <View style={styles.card}>
-            <Field
-              label="FULL NAME"
-              value={fullName}
-              onChangeText={setFullName}
-              placeholder="Enter your full name"
-              autoCapitalize="words"
-              autoCorrect={false}
-            />
-
-            <View style={styles.divider} />
-
-            <Field
-              label="USERNAME"
-              value={username}
-              onChangeText={setUsername}
-              placeholder="Choose a username"
-              prefix="@"
-              autoCapitalize="none"
-              autoCorrect={false}
-              maxLength={30}
-            />
-
-            <Text style={styles.helperText}>
-              Your username can use lowercase letters,
-              numbers, dots and underscores.
-            </Text>
-
-            <View style={styles.divider} />
-
-            <Text style={styles.fieldLabel}>AGE</Text>
-
-            <View style={styles.ageRow}>
-              <TextInput
-                value={age}
-                onChangeText={setAge}
-                placeholder="e.g. 35"
-                placeholderTextColor="#9AA4AE"
-                keyboardType="number-pad"
-                style={styles.ageInput}
-                maxLength={3}
-              />
-              <Text style={styles.ageUnit}>YEARS</Text>
-            </View>
-
-            <Text style={styles.helperText}>
-              Your age determines your competition age group.
-            </Text>
-
-            <View style={styles.divider} />
-
-            <Text style={styles.fieldLabel}>
-              COMPETITION CATEGORY
-            </Text>
-
-            <View style={styles.genderRow}>
-              <GenderButton
-                title="Women"
-                subtitle="Women's competition"
-                icon="woman"
-                active={gender === 'women'}
-                activeStyle={styles.genderCardWomenActive}
-                iconStyle={styles.genderIconWomen}
-                onPress={() => setGender('women')}
-              />
-
-              <GenderButton
-                title="Men"
-                subtitle="Men's competition"
-                icon="man"
-                active={gender === 'men'}
-                activeStyle={styles.genderCardMenActive}
-                iconStyle={styles.genderIconMen}
-                onPress={() => setGender('men')}
-              />
-            </View>
-
-            <Text style={styles.competitionNote}>
-              Example: Women 30-44 or Men 45-59.
-              Your competition category is based on
-              your saved profile information.
-            </Text>
-
-            <View style={styles.divider} />
-
-            <Field
-              label="AREA / LOCALITY"
-              value={area}
-              onChangeText={setArea}
-              placeholder="e.g. Park Street"
-              autoCapitalize="words"
-              autoCorrect={false}
-            />
-          </View>
-
-          <Text style={styles.sectionTitle}>WALKING</Text>
-
-          <View style={styles.card}>
-            <Text style={styles.fieldLabel}>DAILY STEP GOAL</Text>
-
-            <View style={styles.goalInputRow}>
-              <TextInput
-                value={dailyGoal}
-                onChangeText={setDailyGoal}
-                placeholder="8000"
-                placeholderTextColor="#9AA4AE"
-                keyboardType="number-pad"
-                style={styles.goalInput}
-                maxLength={5}
-              />
-              <Text style={styles.goalUnit}>STEPS / DAY</Text>
-            </View>
-
-            <Text style={styles.helperText}>
-              Choose a goal between 1,000 and
-              50,000 steps per day.
-            </Text>
-
-            <View style={styles.goalSuggestions}>
-              {['4000', '6000', '8000', '10000'].map(value => (
-                <TouchableOpacity
-                  key={value}
-                  style={[
-                    styles.goalChip,
-                    dailyGoal === value &&
-                      styles.goalChipActive,
-                  ]}
-                  onPress={() => setDailyGoal(value)}
-                  activeOpacity={0.8}
-                >
-                  <Text
-                    style={[
-                      styles.goalChipText,
-                      dailyGoal === value &&
-                        styles.goalChipTextActive,
-                    ]}
-                  >
-                    {Number(value).toLocaleString('en-IN')}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-
-          <Text style={styles.sectionTitle}>KMC WARD</Text>
-
-          <TouchableOpacity
-            style={styles.wardCard}
-            onPress={openWardFinder}
-            activeOpacity={0.88}
-          >
-            <View style={styles.wardIcon}>
-              <Ionicons
-                name="location"
-                size={23}
-                color="#69D88A"
-              />
-            </View>
-
-            <View style={styles.wardContent}>
-              <Text style={styles.wardTitle}>
-                Find and verify your ward
-              </Text>
-              <Text style={styles.wardText}>
-                Use your current location to find
-                your KMC ward. Your exact location
-                will not be stored as your ward data.
-              </Text>
-            </View>
-
-            <View style={styles.wardArrow}>
-              <Ionicons
-                name="chevron-forward"
-                size={19}
-                color="#FFFFFF"
-              />
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
+        {formMessage ? (
+          <View
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
             style={[
-              styles.saveButton,
-              saving && styles.saveButtonDisabled,
+              styles.banner,
+              { backgroundColor: formMessage.error ? tones.danger.bg : tones.success.bg },
             ]}
-            onPress={handleSave}
-            activeOpacity={0.85}
-            disabled={saving}
           >
-            {saving ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Text style={styles.saveText}>SAVE PROFILE</Text>
-            )}
-          </TouchableOpacity>
-
-          <Text style={styles.bottomNote}>
-            Your Chalega Coins, walking history and
-            Chalega activity are not changed
-            when you edit your profile.
-          </Text>
-
-          <View style={styles.footer}>
-            <Text style={styles.footerBrand}>CHALEGA KOLKATA™</Text>
-            <Text style={styles.footerTagline}>
-              WALK • COMPETE • WIN • REPEAT
-            </Text>
+            <Ionicons
+              name={formMessage.error ? 'alert-circle' : 'checkmark-circle'}
+              size={20}
+              color={formMessage.error ? tones.danger.fg : tones.success.fg}
+            />
+            <AppText variant="caption" tone={formMessage.error ? 'danger' : 'success'} style={styles.flex}>
+              {formMessage.text}
+            </AppText>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  );
-}
-
-type GenderButtonProps = {
-  title: string;
-  subtitle: string;
-  icon: 'woman' | 'man';
-  active: boolean;
-  activeStyle: object;
-  iconStyle: object;
-  onPress: () => void;
-};
-
-function GenderButton({
-  title,
-  subtitle,
-  icon,
-  active,
-  activeStyle,
-  iconStyle,
-  onPress,
-}: GenderButtonProps) {
-  return (
-    <TouchableOpacity
-      style={[styles.genderCard, active && activeStyle]}
-      onPress={onPress}
-      activeOpacity={0.85}
-    >
-      <View style={[styles.genderIcon, iconStyle, active && styles.genderIconActive]}>
-        <Ionicons
-          name={icon}
-          size={23}
-          color={active ? COLORS.white : undefined}
-        />
-      </View>
-
-      <View style={styles.genderTextWrap}>
-        <Text
-          style={[
-            styles.genderTitle,
-            active && styles.genderTitleActive,
-          ]}
-        >
-          {title}
-        </Text>
-        <Text style={styles.genderSubtitle}>{subtitle}</Text>
-      </View>
-
-      {active ? (
-        <Ionicons
-          name="checkmark-circle"
-          size={23}
-          color="#FFFFFF"
-        />
-      ) : null}
-    </TouchableOpacity>
-  );
-}
-
-type FieldProps = {
-  label: string;
-  value: string;
-  onChangeText: (value: string) => void;
-  placeholder: string;
-  prefix?: string;
-  autoCapitalize?:
-    | 'none'
-    | 'sentences'
-    | 'words'
-    | 'characters';
-  autoCorrect?: boolean;
-  maxLength?: number;
-};
-
-function Field({
-  label,
-  value,
-  onChangeText,
-  placeholder,
-  prefix,
-  autoCapitalize = 'sentences',
-  autoCorrect = true,
-  maxLength,
-}: FieldProps) {
-  return (
-    <View>
-      <Text style={styles.fieldLabel}>{label}</Text>
-
-      <View style={styles.inputRow}>
-        {prefix ? (
-          <Text style={styles.inputPrefix}>{prefix}</Text>
         ) : null}
 
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-          placeholderTextColor="#9AA4AE"
-          style={[
-            styles.input,
-            prefix && styles.inputWithPrefix,
-          ]}
-          autoCapitalize={autoCapitalize}
-          autoCorrect={autoCorrect}
-          maxLength={maxLength}
-        />
-      </View>
-    </View>
+        {/* About you */}
+        <AppText variant="heading" accessibilityRole="header" style={styles.sectionFirst}>
+          About you
+        </AppText>
+        <Card>
+          <TextField
+            label="Full name"
+            value={fullName}
+            onChangeText={setFullName}
+            placeholder="Your full name"
+            autoCapitalize="words"
+            autoCorrect={false}
+            autoComplete="name"
+          />
+          <TextField
+            label="Username"
+            value={username}
+            onChangeText={setUsername}
+            placeholder="choose_a_name"
+            prefix="@"
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={30}
+            hint="3–30 characters: lowercase letters, numbers, dots or underscores."
+          />
+          <TextField
+            label="Area / locality (optional)"
+            value={area}
+            onChangeText={setArea}
+            placeholder="e.g. Park Street"
+            autoCapitalize="words"
+            autoCorrect={false}
+          />
+        </Card>
+
+        {/* Competition */}
+        <AppText variant="heading" accessibilityRole="header" style={styles.section}>
+          Competition category
+        </AppText>
+        <AppText variant="caption" tone="muted" style={styles.sectionHint}>
+          Your age and category place you in the right walking competition, for example Women 30–44
+          or Men 45–59.
+        </AppText>
+        <Card>
+          <TextField
+            label="Age"
+            value={age}
+            onChangeText={setAge}
+            placeholder="e.g. 35"
+            keyboardType="number-pad"
+            maxLength={3}
+            hint="You must be between 18 and 100."
+          />
+          <View style={styles.options} accessibilityRole="radiogroup">
+            <RadioOption
+              title="Women"
+              description="Women’s competition"
+              icon="woman"
+              selected={gender === 'women'}
+              onPress={() => setGender('women')}
+            />
+            <RadioOption
+              title="Men"
+              description="Men’s competition"
+              icon="man"
+              selected={gender === 'men'}
+              onPress={() => setGender('men')}
+            />
+          </View>
+        </Card>
+
+        {/* Goal */}
+        <AppText variant="heading" accessibilityRole="header" style={styles.section}>
+          Daily step goal
+        </AppText>
+        <Card>
+          <View style={styles.presets} accessibilityRole="radiogroup">
+            {GOAL_PRESETS.map((value) => {
+              const selected = dailyGoal === value;
+              return (
+                <Pressable
+                  key={value}
+                  onPress={() => setDailyGoal(value)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected }}
+                  aria-checked={selected}
+                  style={({ pressed }) => [
+                    styles.preset,
+                    selected && styles.presetSelected,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <AppText
+                    variant="caption"
+                    style={[styles.bold, { color: selected ? colors.primary : colors.text }]}
+                  >
+                    {Number(value).toLocaleString('en-IN')}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+          <TextField
+            label="Or enter your own"
+            value={dailyGoal}
+            onChangeText={setDailyGoal}
+            placeholder="4000"
+            keyboardType="number-pad"
+            maxLength={5}
+            hint="Between 1,000 and 50,000 steps per day."
+          />
+        </Card>
+
+        {/* Ward */}
+        <Card variant="hero" onPress={openWardFinder} accessibilityLabel="Find and verify your KMC ward" style={styles.ward}>
+          <View style={styles.row}>
+            <View style={styles.wardIcon}>
+              <Ionicons name="location" size={22} color={palette.midnight} />
+            </View>
+            <View style={styles.flex}>
+              <AppText variant="subheading" tone="onDark">
+                Find and verify your ward
+              </AppText>
+              <AppText variant="caption" tone="onDarkMuted">
+                Uses your current location to find your KMC ward. Your exact location isn’t stored.
+              </AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={palette.onDark2} />
+          </View>
+        </Card>
+
+        <AppText variant="caption" tone="subtle" align="center" style={styles.note}>
+          Your points, walking history and activity don’t change when you edit your profile.
+        </AppText>
+      </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
+  flex: { flex: 1 },
+  bold: { fontWeight: '700' },
+  pressed: { opacity: 0.75 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space.sm,
+    padding: space.md,
+    borderRadius: radius.md,
+    marginBottom: space.lg,
   },
-  keyboard: {
+  sectionFirst: { marginBottom: space.md },
+  section: { marginTop: space.xxl, marginBottom: space.md },
+  sectionHint: { marginTop: -space.sm, marginBottom: space.md },
+  options: { gap: space.sm },
+  presets: { flexDirection: 'row', gap: space.sm, marginBottom: space.lg },
+  preset: {
     flex: 1,
-  },
-  loadingScreen: {
-    flex: 1,
-    backgroundColor: COLORS.background,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  loadingText: {
-    marginTop: 12,
-    color: COLORS.muted,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 50,
-  },
-  topBar: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: COLORS.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topTitle: {
-    color: COLORS.navy,
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 2,
-  },
-  topSpacer: {
-    width: 42,
-    height: 42,
-  },
-  intro: {
-    paddingTop: 25,
-    paddingBottom: 25,
-  },
-  introEyebrow: {
-    color: COLORS.blue,
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1.6,
-  },
-  introTitle: {
-    color: COLORS.navy,
-    fontSize: 30,
-    fontWeight: '900',
-    marginTop: 7,
-  },
-  introText: {
-    color: COLORS.muted,
-    fontSize: 13,
-    lineHeight: 20,
-    fontWeight: '600',
-    marginTop: 7,
-    maxWidth: 340,
-  },
-  sectionTitle: {
-    color: COLORS.navy,
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 1,
-    marginBottom: 10,
-    marginTop: 4,
-  },
-  card: {
-    backgroundColor: COLORS.white,
-    borderRadius: 22,
-    padding: 18,
-    marginBottom: 24,
-  },
-  fieldLabel: {
-    color: '#7A8691',
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1,
-    marginBottom: 8,
-  },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  inputPrefix: {
-    color: COLORS.blue,
-    fontSize: 18,
-    fontWeight: '900',
-    marginRight: 2,
-  },
-  input: {
-    flex: 1,
-    color: COLORS.navy,
-    fontSize: 16,
-    fontWeight: '700',
-    paddingVertical: 7,
-    paddingHorizontal: 0,
-  },
-  inputWithPrefix: {
-    paddingLeft: 0,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: COLORS.border,
-    marginVertical: 17,
-  },
-  helperText: {
-    color: '#8A95A0',
-    fontSize: 10,
-    lineHeight: 15,
-    fontWeight: '600',
-    marginTop: 5,
-  },
-  ageRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    paddingBottom: 7,
-  },
-  ageInput: {
-    flex: 1,
-    color: COLORS.navy,
-    fontSize: 25,
-    fontWeight: '900',
-    paddingVertical: 4,
-  },
-  ageUnit: {
-    color: COLORS.saffron,
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.7,
-  },
-  genderRow: {
-    gap: 10,
-  },
-  genderCard: {
-    minHeight: 72,
-    borderRadius: 18,
-    backgroundColor: '#F4F6F8',
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: '#EEF1F4',
-    padding: 11,
-    flexDirection: 'row',
-    alignItems: 'center',
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
-  genderCardWomenActive: {
-    backgroundColor: COLORS.saffron,
-    borderColor: COLORS.saffron,
-  },
-  genderCardMenActive: {
-    backgroundColor: COLORS.blue,
-    borderColor: COLORS.blue,
-  },
-  genderIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  genderIconWomen: {
-    backgroundColor: COLORS.saffronBackground,
-  },
-  genderIconMen: {
-    backgroundColor: BRAND.greenLight,
-  },
-  genderIconActive: {
-    backgroundColor: 'rgba(255,255,255,0.20)',
-  },
-  genderTextWrap: {
-    flex: 1,
-    paddingLeft: 12,
-  },
-  genderTitle: {
-    color: COLORS.navy,
-    fontSize: 15,
-    fontWeight: '900',
-  },
-  genderTitleActive: {
-    color: COLORS.white,
-  },
-  genderSubtitle: {
-    color: '#7A8691',
-    fontSize: 10,
-    fontWeight: '600',
-    marginTop: 3,
-  },
-  competitionNote: {
-    color: '#6B7785',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    padding: 10,
-    fontSize: 10,
-    lineHeight: 15,
-    fontWeight: '600',
-    marginTop: 10,
-  },
-  goalInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    paddingBottom: 7,
-  },
-  goalInput: {
-    flex: 1,
-    color: COLORS.navy,
-    fontSize: 25,
-    fontWeight: '900',
-    paddingVertical: 4,
-  },
-  goalUnit: {
-    color: COLORS.blue,
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.7,
-  },
-  goalSuggestions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginTop: 15,
-    gap: 8,
-  },
-  goalChip: {
-    backgroundColor: '#EEF2F6',
-    borderRadius: 16,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-  },
-  goalChipActive: {
-    backgroundColor: BRAND.greenLight,
-  },
-  goalChipText: {
-    color: '#6B7785',
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  goalChipTextActive: {
-    color: COLORS.blue,
-  },
-  wardCard: {
-    backgroundColor: COLORS.navy,
-    borderRadius: 22,
-    padding: 17,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
+  presetSelected: { borderColor: colors.primary, borderWidth: 2, backgroundColor: colors.primarySoft },
+  ward: { marginTop: space.xxl },
   wardIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 16,
-    backgroundColor: '#12395A',
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: palette.limeBright,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  wardContent: {
-    flex: 1,
-    paddingLeft: 13,
-    paddingRight: 8,
-  },
-  wardTitle: {
-    color: COLORS.white,
-    fontSize: 14,
-    fontWeight: '900',
-  },
-  wardText: {
-    color: '#B9C9D8',
-    fontSize: 10,
-    lineHeight: 15,
-    marginTop: 4,
-    fontWeight: '600',
-  },
-  wardArrow: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
-    backgroundColor: '#173F2A',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  saveButton: {
-    height: 56,
-    borderRadius: 19,
-    backgroundColor: COLORS.blue,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  saveButtonDisabled: {
-    opacity: 0.65,
-  },
-  saveText: {
-    color: COLORS.white,
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 1.2,
-  },
-  bottomNote: {
-    color: '#8A95A0',
-    fontSize: 10,
-    lineHeight: 15,
-    textAlign: 'center',
-    fontWeight: '600',
-    marginTop: 14,
-    paddingHorizontal: 15,
-  },
-  footer: {
-    alignItems: 'center',
-    paddingTop: 40,
-    paddingBottom: 20,
-  },
-  footerBrand: {
-    color: COLORS.blue,
-    fontSize: 15,
-    fontWeight: '900',
-    letterSpacing: 4,
-  },
-  footerTagline: {
-    color: '#A1A8AF',
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 1.1,
-    marginTop: 7,
+  note: { marginTop: space.xl },
+  footerBar: {
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
+    backgroundColor: colors.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
 });

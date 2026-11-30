@@ -1,19 +1,30 @@
-import { BRAND } from '@/lib/brand';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Alert,
-  Platform,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { supabase } from '../lib/supabase';
 import { createRewardedAd } from '@/lib/rewardedAds';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  IconBadge,
+  ListRow,
+  LoadingState,
+  ProgressBar,
+  Screen,
+  ScreenHeader,
+  SectionHeader,
+  StatusPill,
+  colors,
+  palette,
+  radius,
+  space,
+} from '@/ui';
+import type { IconName, Tone } from '@/ui';
 
 type PointsTransaction = {
   id: string;
@@ -52,10 +63,12 @@ export default function RewardsScreen() {
   const [adReady, setAdReady] = useState(false);
   const [adStatus, setAdStatus] = useState<'loading' | 'ready' | 'error' | 'sign-in'>('loading');
   const [adBusy, setAdBusy] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const loadWallet = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError(false);
 
       const [
         { data: profileData, error: profileError },
@@ -143,6 +156,7 @@ export default function RewardsScreen() {
         'Could not load Chalega wallet:',
         error
       );
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -450,1064 +464,330 @@ export default function RewardsScreen() {
     router.push('/points-activity');
   };
 
+  /* ---------------------------------------------------------------- */
+  /* UI — presentation only. Wallet, redemption and ad logic above is */
+  /* unchanged.                                                       */
+  /* ---------------------------------------------------------------- */
+
+  const header = <ScreenHeader title="Rewards" fallbackHref="/more" />;
+  const fmt = (n: number) => n.toLocaleString('en-IN');
+  const adsAvailable = Platform.OS !== 'web' && !!rewardedAd;
+
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.loading}>
-          <Text style={styles.loadingEmoji}>
-            🏆
-          </Text>
+      <Screen edges={['top', 'bottom']} header={header} scroll={false}>
+        <LoadingState label="Loading your Chalega wallet…" />
+      </Screen>
+    );
+  }
 
-          <Text style={styles.loadingText}>
-            Loading your Chalega wallet...
-          </Text>
-        </View>
-      </SafeAreaView>
+  if (loadError) {
+    return (
+      <Screen edges={['top', 'bottom']} header={header}>
+        <Card>
+          <ErrorState
+            title="We couldn’t load your wallet"
+            message="Your points are safe on our server. Check your connection and try again."
+            onRetry={loadWallet}
+          />
+        </Card>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
-      >
-        {/* HEADER */}
-
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-          >
-            <Text style={styles.backText}>
-              ‹
-            </Text>
-          </TouchableOpacity>
-
-          <View style={styles.headerCenter}>
-            <Text style={styles.brand}>
-              CHALEGA KOLKATA
-            </Text>
-
-            <Text style={styles.headerTitle}>
-              Rewards
-            </Text>
-          </View>
-
-          <View style={styles.headerSpacer} />
+    <Screen edges={['top', 'bottom']} header={header}>
+      {/* Wallet */}
+      <Card variant="hero" style={styles.hero}>
+        <AppText variant="overline" tone="onDarkMuted">
+          Your Chalega wallet
+        </AppText>
+        <View style={styles.balanceRow}>
+          <Ionicons name="star" size={26} color={palette.orangeBright} />
+          <AppText variant="metric" tone="onDark" style={styles.tabular}>
+            {fmt(points)}
+          </AppText>
+          <AppText tone="onDarkMuted" style={styles.semibold}>
+            points
+          </AppText>
         </View>
 
-        {/* WALLET HERO */}
-
-        <View style={styles.hero}>
-          <View style={styles.heroIcon}>
-            <Text style={styles.heroEmoji}>
-              🏆
-            </Text>
-          </View>
-
-          <Text style={styles.heroEyebrow}>
-            YOUR CHALEGA WALLET
-          </Text>
-
-          <Text style={styles.points}>
-            {points.toLocaleString('en-IN')}
-          </Text>
-
-          <Text style={styles.pointsLabel}>
-            CHALEGA COINS
-          </Text>
-
-          <View style={styles.levelBadge}>
-            <Text style={styles.levelBadgeText}>
-              LEVEL {level} • {levelName.toUpperCase()}
-            </Text>
-          </View>
+        <View style={[styles.rowBetween, styles.mt16]}>
+          <AppText variant="caption" tone="onDark" style={styles.bold}>
+            Level {level} · {levelName}
+          </AppText>
+          <AppText variant="caption" tone="onDarkMuted">
+            {level === 5 ? 'Top level' : `${fmt(nextLevelPoints)} to level ${level + 1}`}
+          </AppText>
+        </View>
+        <View style={styles.mt8}>
+          <ProgressBar
+            value={progress / 100}
+            color={palette.orangeBright}
+            track={palette.midnight3}
+            accessibilityLabel="Progress to next level"
+          />
         </View>
 
-        {/* LEVEL CARD */}
+        <Pressable
+          onPress={showAllHistory}
+          accessibilityRole="link"
+          style={({ pressed }) => [styles.heroLink, pressed && styles.pressed]}
+        >
+          <AppText variant="caption" tone="onDarkAccent" style={styles.bold}>
+            Points activity
+          </AppText>
+          <Ionicons name="chevron-forward" size={14} color={palette.tealBright} />
+        </Pressable>
+      </Card>
 
-        <View style={styles.card}>
-          <View style={styles.levelTop}>
-            <View>
-              <Text style={styles.smallLabel}>
-                YOUR PROGRESS
-              </Text>
-
-              <Text style={styles.levelTitle}>
-                {level === 5
-                  ? 'Maximum Level'
-                  : `${nextLevelPoints.toLocaleString(
-                      'en-IN'
-                    )} coins to go`}
-              </Text>
-            </View>
-
-            <Text style={styles.percent}>
-              {Math.round(progress)}%
-            </Text>
-          </View>
-
-          <View style={styles.progressTrack}>
-            <View
-              style={[
-                styles.progressFill,
-                {
-                  width: `${progress}%`,
-                },
-              ]}
-            />
-          </View>
-
-          <View style={styles.progressLabels}>
-            <Text style={styles.progressLabel}>
-              {levelStart.toLocaleString('en-IN')}
-            </Text>
-
-            <Text style={styles.progressLabel}>
-              {levelEnd.toLocaleString('en-IN')}
-            </Text>
-          </View>
-        </View>
-
-        {/* QUICK EARNING */}
-
-        <Text style={styles.sectionTitle}>
-          EARN MORE
-        </Text>
-
-        <View style={styles.earnGrid}>
-          <TouchableOpacity
-            style={styles.earnCard}
-            onPress={() => router.push('/walking')}
-          >
-            <Text style={styles.earnEmoji}>
-              🚶
-            </Text>
-
-            <Text style={styles.earnTitle}>
-              WALK
-            </Text>
-
-            <Text style={styles.earnDescription}>
-              Keep moving every day.
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.earnCard}
-            onPress={() =>
-              router.push('/missions')
-            }
-          >
-            <Text style={styles.earnEmoji}>
-              🎯
-            </Text>
-
-            <Text style={styles.earnTitle}>
-              MISSIONS
-            </Text>
-
-            <Text style={styles.earnDescription}>
-              Complete healthy actions.
-            </Text>
-          </TouchableOpacity>
-
-          <View style={styles.earnCard}>
-            <Text style={styles.earnEmoji}>
-              🔥
-            </Text>
-
-            <Text style={styles.earnTitle}>
-              STREAK
-            </Text>
-
-            <Text style={styles.earnDescription}>
-              Stay consistent for bonuses.
-            </Text>
-          </View>
-
-          <View style={styles.earnCard}>
-            <Text style={styles.earnEmoji}>
-              ❤️
-            </Text>
-
-            <Text style={styles.earnTitle}>
-              HEALTH
-            </Text>
-
-            <Text style={styles.earnDescription}>
-              Build better daily habits.
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            style={[
-              styles.earnCard,
-              adBusy && styles.earnCardDisabled,
-            ]}
-            onPress={watchAdForCoins}
-            activeOpacity={0.84}
-            disabled={adBusy || (adStatus === 'loading' && Platform.OS !== 'web')}
-          >
-            <Text style={styles.earnEmoji}>
-              📺
-            </Text>
-
-            <Text style={styles.earnTitle}>
-              WATCH AD
-            </Text>
-
-            <Text style={styles.earnDescription}>
-              {adBusy
-                ? 'Verifying your reward...'
+      {/* Earn */}
+      <SectionHeader title="Earn more points" />
+      <View style={styles.earnGrid}>
+        <EarnTile icon="walk" tone="primary" title="Walk" text="Reach your daily goal" onPress={() => router.push('/walking')} />
+        <EarnTile icon="flag" tone="primary" title="Missions" text="Daily healthy actions" onPress={() => router.push('/missions')} />
+        <EarnTile icon="heart" tone="danger" title="Check-in" text="30-second daily check-in" onPress={() => router.push('/daily-health-checkin')} />
+        <EarnTile
+          icon="play-circle"
+          tone="points"
+          title={adBusy ? 'Verifying…' : 'Watch an ad'}
+          text={
+            !adsAvailable
+              ? 'Available in the mobile app'
+              : adBusy
+                ? 'Checking your reward'
                 : adStatus === 'ready'
-                  ? 'Watch a short ad and earn +25 Coins.'
+                  ? 'Short ad · +25 points'
                   : adStatus === 'sign-in'
-                    ? 'Sign in to watch ads and earn +25 Coins.'
+                    ? 'Sign in to watch ads and earn +25 points'
                     : adStatus === 'error'
                       ? 'Ad unavailable. Tap to try again.'
-                      : 'Loading a rewarded ad...'}
-            </Text>
-          </TouchableOpacity>
-        </View>
+                      : 'Loading an ad…'
+          }
+          // Same rule as main: tappable when ready, after an error (retries)
+          // or when sign-in is needed (prompts); not while loading.
+          disabled={!adsAvailable || adBusy || adStatus === 'loading'}
+          onPress={watchAdForCoins}
+        />
+      </View>
 
-        {/* WALLET ACTIVITY */}
+      {/* Catalogue */}
+      <SectionHeader title="Redeem rewards" />
+      {rewards.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon="gift-outline"
+            title="No rewards available right now"
+            message="New rewards are added regularly. Keep earning points so you’re ready."
+          />
+        </Card>
+      ) : (
+        <View style={styles.list}>
+          {rewards.map((reward) => {
+            const alreadyClaimed = claimed.includes(reward.id);
+            const affordable = points >= reward.cost;
+            const rewardProgress = reward.cost > 0 ? Math.min(1, points / reward.cost) : 1;
 
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitleNoMargin}>
-            COIN ACTIVITY
-          </Text>
-
-          <TouchableOpacity
-            onPress={showAllHistory}
-          >
-            <Text style={styles.viewAll}>
-              VIEW ALL
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.activityCard}>
-          {recentHistory.length === 0 ? (
-            <View style={styles.empty}>
-              <Text style={styles.emptyEmoji}>
-                ✨
-              </Text>
-
-              <Text style={styles.emptyTitle}>
-                Your wallet is ready
-              </Text>
-
-              <Text style={styles.emptyText}>
-                Complete a walking mission or
-                healthy challenge and your activity
-                will appear here.
-              </Text>
-            </View>
-          ) : (
-            recentHistory.map((item, index) => (
-              <View
-                key={item.id}
-                style={[
-                  styles.activityRow,
-                  index ===
-                    recentHistory.length - 1 &&
-                    styles.lastActivityRow,
-                ]}
-              >
-                <View style={styles.activityIcon}>
-                  <Text>
-                    {item.amount >= 0
-                      ? '🟢'
-                      : '🔴'}
-                  </Text>
+            return (
+              <Card key={reward.id}>
+                <View style={styles.row}>
+                  <View style={styles.rewardArt}>
+                    <AppText style={styles.rewardEmoji}>{reward.emoji}</AppText>
+                  </View>
+                  <View style={styles.flex}>
+                    <AppText variant="overline" tone="muted">
+                      {reward.category}
+                    </AppText>
+                    <AppText variant="subheading">{reward.title}</AppText>
+                    <AppText variant="caption" tone="muted">
+                      {reward.description}
+                    </AppText>
+                  </View>
                 </View>
 
-                <View style={styles.activityMiddle}>
-                  <Text style={styles.activityTitle}>
-                    {item.title}
-                  </Text>
-
-                  <Text
-                    style={styles.activityDescription}
-                    numberOfLines={1}
-                  >
-                    {item.type.replace(
-                      /_/g,
-                      ' '
-                    )}
-                  </Text>
-
-                  <Text style={styles.activityDate}>
-                    {formatLocalDateTime(
-                      item.timestamp
-                    )}
-                  </Text>
-                </View>
-
-                <Text
-                  style={[
-                    styles.activityAmount,
-                    item.amount < 0 &&
-                      styles.negativeAmount,
-                  ]}
-                >
-                  {item.amount > 0
-                    ? `+${item.amount}`
-                    : item.amount}
-                </Text>
-              </View>
-            ))
-          )}
-        </View>
-
-        {/* REWARDS */}
-
-        <Text style={styles.sectionTitle}>
-          REDEEM REWARDS
-        </Text>
-
-        {rewards.map(reward => {
-          const alreadyClaimed =
-            claimed.includes(reward.id);
-
-          const affordable =
-            points >= reward.cost;
-
-          const rewardProgress = Math.min(
-            100,
-            (points / reward.cost) * 100
-          );
-
-          return (
-            <View
-              key={reward.id}
-              style={styles.rewardCard}
-            >
-              <View
-                style={[
-                  styles.rewardIcon,
-                  affordable &&
-                    styles.rewardIconActive,
-                ]}
-              >
-                <Text style={styles.rewardEmoji}>
-                  {reward.emoji}
-                </Text>
-              </View>
-
-              <View style={styles.rewardBody}>
-                <View style={styles.rewardHeader}>
-                  <Text style={styles.rewardCategory}>
-                    {reward.category}
-                  </Text>
-
-                  {alreadyClaimed && (
-                    <Text style={styles.claimed}>
-                      CLAIMED ✓
-                    </Text>
+                <View style={[styles.rowBetween, styles.mt12]}>
+                  <View style={styles.costRow}>
+                    <Ionicons name="star" size={14} color={colors.points} />
+                    <AppText variant="bodyStrong" style={styles.tabular}>
+                      {fmt(reward.cost)}
+                    </AppText>
+                  </View>
+                  {alreadyClaimed ? (
+                    <StatusPill label="Redeemed" tone="success" icon="checkmark" />
+                  ) : affordable ? (
+                    <StatusPill label="Ready to redeem" tone="points" />
+                  ) : (
+                    <AppText variant="caption" tone="muted">
+                      {fmt(reward.cost - points)} more needed
+                    </AppText>
                   )}
                 </View>
 
-                <Text style={styles.rewardTitle}>
-                  {reward.title}
-                </Text>
+                {!alreadyClaimed && !affordable ? (
+                  <View style={styles.mt8}>
+                    <ProgressBar value={rewardProgress} color={colors.points} height={6} />
+                  </View>
+                ) : null}
 
-                <Text style={styles.rewardDescription}>
-                  {reward.description}
-                </Text>
+                {!alreadyClaimed ? (
+                  <Button
+                    label={affordable ? 'Redeem' : 'Locked'}
+                    icon={affordable ? 'gift' : 'lock-closed'}
+                    variant={affordable ? 'primary' : 'secondary'}
+                    disabled={!affordable}
+                    fullWidth
+                    onPress={() => claimReward(reward)}
+                    style={styles.mt12}
+                  />
+                ) : null}
+              </Card>
+            );
+          })}
+        </View>
+      )}
 
-                <View style={styles.rewardTrack}>
-                  <View
-                    style={[
-                      styles.rewardFill,
-                      {
-                        width: `${rewardProgress}%`,
-                      },
-                    ]}
+      {/* Recent activity */}
+      <SectionHeader title="Recent activity" actionLabel="View all" onAction={showAllHistory} />
+      <Card padded={false}>
+        {recentHistory.length === 0 ? (
+          <EmptyState
+            icon="sparkles-outline"
+            title="Your wallet is ready"
+            message="Complete a mission or walk to your goal, and your points will appear here."
+            actionLabel="See missions"
+            onAction={() => router.push('/missions')}
+          />
+        ) : (
+          recentHistory.map((item, index) => {
+            const positive = item.amount >= 0;
+            return (
+              <View key={item.id} style={[styles.txRow, index > 0 && styles.divider]}>
+                <View style={[styles.txIcon, { backgroundColor: positive ? colors.successSoft : colors.dangerSoft }]}>
+                  <Ionicons
+                    name={positive ? 'arrow-up' : 'arrow-down'}
+                    size={16}
+                    color={positive ? colors.success : colors.danger}
                   />
                 </View>
-
-                <View style={styles.rewardBottom}>
-                  <Text style={styles.cost}>
-                    {points.toLocaleString(
-                      'en-IN'
-                    )}{' '}
-                    /{' '}
-                    {reward.cost.toLocaleString(
-                      'en-IN'
-                    )}
-                  </Text>
-
-                  <TouchableOpacity
-                    disabled={
-                      !affordable ||
-                      alreadyClaimed
-                    }
-                    onPress={() =>
-                      claimReward(reward)
-                    }
-                    style={[
-                      styles.redeemButton,
-                      affordable &&
-                        !alreadyClaimed &&
-                        styles.redeemButtonActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.redeemText,
-                        affordable &&
-                          !alreadyClaimed &&
-                          styles.redeemTextActive,
-                      ]}
-                    >
-                      {alreadyClaimed
-                        ? 'CLAIMED'
-                        : affordable
-                        ? 'REDEEM'
-                        : 'LOCKED'}
-                    </Text>
-                  </TouchableOpacity>
+                <View style={styles.flex}>
+                  <AppText variant="bodyStrong" numberOfLines={1}>
+                    {item.title}
+                  </AppText>
+                  <AppText variant="caption" tone="muted" numberOfLines={1}>
+                    {formatLocalDateTime(item.timestamp)}
+                  </AppText>
                 </View>
+                <AppText
+                  variant="bodyStrong"
+                  tone={positive ? 'success' : 'danger'}
+                  style={styles.tabular}
+                >
+                  {item.amount > 0 ? `+${item.amount}` : item.amount}
+                </AppText>
               </View>
-            </View>
-          );
-        })}
+            );
+          })
+        )}
+      </Card>
 
-        {/* SHOP */}
+      <Card padded={false} style={styles.mt16}>
+        <ListRow
+          icon="business"
+          tone="info"
+          title="Partner with Chalega"
+          subtitle="Businesses can sponsor community rewards"
+          onPress={() => router.push('/partner')}
+        />
+      </Card>
+    </Screen>
+  );
+}
 
-        <TouchableOpacity
-          style={styles.shopCard}
-          onPress={() => router.push('/shop')}
-        >
-          <Text style={styles.shopEmoji}>
-            🛍️
-          </Text>
-
-          <View style={styles.shopBody}>
-            <Text style={styles.shopEyebrow}>
-              COMING TO CHALEGA
-            </Text>
-
-            <Text style={styles.shopTitle}>
-              HEALTH SHOP
-            </Text>
-
-            <Text style={styles.shopText}>
-              Use your healthy habits to unlock
-              exclusive products and partner offers.
-            </Text>
-          </View>
-
-          <Text style={styles.shopArrow}>
-            ›
-          </Text>
-        </TouchableOpacity>
-
-        {/* SPONSOR AREA */}
-
-        <View style={styles.sponsorCard}>
-          <Text style={styles.sponsorEyebrow}>
-            CHALEGA PARTNERS
-          </Text>
-
-          <Text style={styles.sponsorTitle}>
-            HEALTHY PEOPLE.
-            {'\n'}
-            LOCAL BUSINESSES.
-            {'\n'}
-            ONE COMMUNITY.
-          </Text>
-
-          <Text style={styles.sponsorText}>
-            Sponsored missions and partner rewards
-            will eventually allow businesses to
-            reward people for healthy behaviour.
-          </Text>
-
-          <TouchableOpacity
-            style={styles.sponsorButton}
-            onPress={() => router.push('/partner')}
-          >
-            <Text style={styles.sponsorButtonText}>
-              PARTNER WITH CHALEGA
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* FOOTER */}
-
-        <View style={styles.footer}>
-          <Text style={styles.footerBrand}>
-            CHALEGA KOLKATA
-          </Text>
-
-          <Text style={styles.footerText}>
-            WALK • EARN • UNLOCK • REPEAT
-          </Text>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+function EarnTile({
+  icon,
+  tone,
+  title,
+  text,
+  onPress,
+  disabled = false,
+}: {
+  icon: IconName;
+  tone: Tone;
+  title: string;
+  text: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${text}`}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [styles.earn, pressed && styles.pressed, disabled && styles.earnDisabled]}
+    >
+      <IconBadge name={icon} tone={tone} size="sm" />
+      <AppText variant="bodyStrong" style={styles.mt8}>
+        {title}
+      </AppText>
+      <AppText variant="caption" tone="muted" numberOfLines={2}>
+        {text}
+      </AppText>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: BRAND.cream,
-  },
-
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 70,
-  },
-
-  loading: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  loadingEmoji: {
-    fontSize: 40,
-  },
-
-  loadingText: {
-    marginTop: 12,
-    color: '#777777',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-
-  header: {
+  flex: { flex: 1 },
+  bold: { fontWeight: '700' },
+  semibold: { fontWeight: '600' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  pressed: { opacity: 0.8 },
+  mt8: { marginTop: space.sm },
+  mt12: { marginTop: space.md },
+  mt16: { marginTop: space.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
+  hero: { padding: space.xl, borderRadius: radius.xl },
+  balanceRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.sm },
+  heroLink: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 18,
+    alignSelf: 'flex-start',
+    gap: 2,
+    marginTop: space.lg,
+    minHeight: 32,
   },
-
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
+  earnGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  earn: {
+    width: '47%',
+    flexGrow: 1,
+    padding: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
-
-  backText: {
-    color: '#111111',
-    fontSize: 31,
-    fontWeight: '300',
-  },
-
-  headerCenter: {
-    alignItems: 'center',
-  },
-
-  headerSpacer: {
-    width: 42,
-  },
-
-  brand: {
-    color: BRAND.teal,
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 2,
-  },
-
-  headerTitle: {
-    color: '#111111',
-    fontSize: 21,
-    fontWeight: '900',
-    marginTop: 2,
-  },
-
-  hero: {
-    backgroundColor: BRAND.teal,
-    borderRadius: 28,
-    padding: 25,
-    alignItems: 'center',
-  },
-
-  heroIcon: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  heroEmoji: {
-    fontSize: 34,
-  },
-
-  heroEyebrow: {
-    color: '#DDEAFF',
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1.5,
-    marginTop: 14,
-  },
-
-  points: {
-    color: '#FFFFFF',
-    fontSize: 52,
-    fontWeight: '900',
-    marginTop: 1,
-  },
-
-  pointsLabel: {
-    color: '#DDEAFF',
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1.3,
-  },
-
-  levelBadge: {
-    backgroundColor: '#111111',
-    borderRadius: 20,
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    marginTop: 15,
-  },
-
-  levelBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-  },
-
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    padding: 20,
-    marginTop: 13,
-  },
-
-  levelTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-
-  smallLabel: {
-    color: '#999999',
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 1.2,
-  },
-
-  levelTitle: {
-    color: '#111111',
-    fontSize: 16,
-    fontWeight: '900',
-    marginTop: 4,
-  },
-
-  percent: {
-    color: BRAND.teal,
-    fontSize: 16,
-    fontWeight: '900',
-  },
-
-  progressTrack: {
-    height: 9,
-    backgroundColor: '#E7ECF3',
-    borderRadius: 5,
-    overflow: 'hidden',
-    marginTop: 16,
-  },
-
-  progressFill: {
-    height: '100%',
-    backgroundColor: BRAND.teal,
-    borderRadius: 5,
-  },
-
-  progressLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 6,
-  },
-
-  progressLabel: {
-    color: '#999999',
-    fontSize: 9,
-    fontWeight: '700',
-  },
-
-  sectionTitle: {
-    color: '#111111',
-    fontSize: 19,
-    fontWeight: '900',
-    marginTop: 28,
-    marginBottom: 12,
-  },
-
-  sectionTitleNoMargin: {
-    color: '#111111',
-    fontSize: 19,
-    fontWeight: '900',
-  },
-
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 28,
-    marginBottom: 12,
-  },
-
-  viewAll: {
-    color: BRAND.teal,
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-  },
-
-  earnGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-
-  earnCard: {
-    width: '48%',
-    minHeight: 125,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 19,
-    padding: 16,
-    marginBottom: 11,
-  },
-
-  earnEmoji: {
-    fontSize: 25,
-  },
-
-  earnTitle: {
-    color: '#111111',
-    fontSize: 11,
-    fontWeight: '900',
-    marginTop: 7,
-  },
-
-  earnDescription: {
-    color: '#888888',
-    fontSize: 9,
-    lineHeight: 14,
-    marginTop: 3,
-  },
-
-  earnCardDisabled: {
-    opacity: 0.65,
-  },
-
-  activityCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 21,
-    paddingHorizontal: 16,
-  },
-
-  empty: {
-    alignItems: 'center',
-    paddingVertical: 28,
-  },
-
-  emptyEmoji: {
-    fontSize: 31,
-  },
-
-  emptyTitle: {
-    color: '#111111',
-    fontSize: 15,
-    fontWeight: '900',
-    marginTop: 8,
-  },
-
-  emptyText: {
-    color: '#888888',
-    fontSize: 10,
-    lineHeight: 15,
-    textAlign: 'center',
-    maxWidth: 280,
-    marginTop: 5,
-  },
-
-  activityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EEF1F5',
-  },
-
-  lastActivityRow: {
-    borderBottomWidth: 0,
-  },
-
-  activityIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: '#F5F7FA',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  activityMiddle: {
-    flex: 1,
-    paddingLeft: 11,
-  },
-
-  activityTitle: {
-    color: '#111111',
-    fontSize: 11,
-    fontWeight: '900',
-  },
-
-  activityDescription: {
-    color: '#888888',
-    fontSize: 9,
-    marginTop: 2,
-    textTransform: 'capitalize',
-  },
-
-  activityDate: {
-    color: '#AAAAAA',
-    fontSize: 8,
-    marginTop: 2,
-  },
-
-  activityAmount: {
-    color: '#228B45',
-    fontSize: 13,
-    fontWeight: '900',
-  },
-
-  negativeAmount: {
-    color: '#D64545',
-  },
-
-  rewardCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 21,
-    padding: 17,
-    marginBottom: 12,
-    flexDirection: 'row',
-  },
-
-  rewardIcon: {
+  earnDisabled: { opacity: 0.6 },
+  list: { gap: space.md },
+  rewardArt: {
     width: 56,
     height: 56,
-    borderRadius: 17,
-    backgroundColor: '#F0F2F6',
+    borderRadius: radius.md,
+    backgroundColor: colors.pointsSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  rewardIconActive: {
-    backgroundColor: BRAND.greenLight,
-  },
-
-  rewardEmoji: {
-    fontSize: 29,
-  },
-
-  rewardBody: {
-    flex: 1,
-    paddingLeft: 13,
-  },
-
-  rewardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-
-  rewardCategory: {
-    color: '#999999',
-    fontSize: 7,
-    fontWeight: '900',
-    letterSpacing: 1,
-  },
-
-  claimed: {
-    color: BRAND.teal,
-    fontSize: 7,
-    fontWeight: '900',
-  },
-
-  rewardTitle: {
-    color: '#111111',
-    fontSize: 16,
-    fontWeight: '900',
-    marginTop: 3,
-  },
-
-  rewardDescription: {
-    color: '#777777',
-    fontSize: 10,
-    lineHeight: 14,
-    marginTop: 3,
-  },
-
-  rewardTrack: {
-    height: 7,
-    backgroundColor: '#E8EDF3',
-    borderRadius: 4,
-    overflow: 'hidden',
-    marginTop: 10,
-  },
-
-  rewardFill: {
-    height: '100%',
-    backgroundColor: BRAND.teal,
-    borderRadius: 4,
-  },
-
-  rewardBottom: {
-    flexDirection: 'row',
+  rewardEmoji: { fontSize: 28, lineHeight: 34 },
+  costRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  txRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
+  txIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 9,
-  },
-
-  cost: {
-    color: '#888888',
-    fontSize: 9,
-    fontWeight: '700',
-  },
-
-  redeemButton: {
-    backgroundColor: '#E8ECF2',
-    borderRadius: 10,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-  },
-
-  redeemButtonActive: {
-    backgroundColor: '#111111',
-  },
-
-  redeemText: {
-    color: '#777777',
-    fontSize: 8,
-    fontWeight: '900',
-  },
-
-  redeemTextActive: {
-    color: '#FFFFFF',
-  },
-
-  shopCard: {
-    backgroundColor: BRAND.greenLight,
-    borderRadius: 22,
-    padding: 18,
-    marginTop: 15,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  shopEmoji: {
-    fontSize: 30,
-  },
-
-  shopBody: {
-    flex: 1,
-    paddingLeft: 12,
-  },
-
-  shopEyebrow: {
-    color: BRAND.teal,
-    fontSize: 7,
-    fontWeight: '900',
-    letterSpacing: 1.1,
-  },
-
-  shopTitle: {
-    color: '#111111',
-    fontSize: 16,
-    fontWeight: '900',
-    marginTop: 3,
-  },
-
-  shopText: {
-    color: '#777777',
-    fontSize: 9,
-    lineHeight: 14,
-    marginTop: 3,
-  },
-
-  shopArrow: {
-    color: BRAND.teal,
-    fontSize: 28,
-  },
-
-  sponsorCard: {
-    backgroundColor: '#111111',
-    borderRadius: 23,
-    padding: 21,
-    marginTop: 15,
-  },
-
-  sponsorEyebrow: {
-    color: '#7DB3FF',
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 1.4,
-  },
-
-  sponsorTitle: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    lineHeight: 23,
-    fontWeight: '900',
-    marginTop: 8,
-  },
-
-  sponsorText: {
-    color: '#AAAAAA',
-    fontSize: 10,
-    lineHeight: 15,
-    marginTop: 7,
-  },
-
-  sponsorButton: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginTop: 16,
-  },
-
-  sponsorButtonText: {
-    color: '#111111',
-    fontSize: 9,
-    fontWeight: '900',
-  },
-
-  footer: {
-    alignItems: 'center',
-    marginTop: 35,
-  },
-
-  footerBrand: {
-    color: BRAND.teal,
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 2.5,
-  },
-
-  footerText: {
-    color: '#999999',
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 0.7,
-    marginTop: 5,
+    justifyContent: 'center',
   },
 });

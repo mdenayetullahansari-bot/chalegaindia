@@ -1,22 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, Image, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
-import { BRAND } from '@/lib/brand';
+import {
+  AppText,
+  Button,
+  Card,
+  LoadingState,
+  Screen,
+  TextField,
+  radius,
+  space,
+  tones,
+} from '@/ui';
+
+// --- Recovery logic below is unchanged. ---
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
@@ -188,239 +188,98 @@ export default function ResetPasswordScreen() {
     }
   }
 
+  /* ---------------------------------------------------------------- */
+  /* UI — presentation only.                                          */
+  /* ---------------------------------------------------------------- */
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={styles.container}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.logoCircle}>
-            <Image
-              source={require('../../assets/images/icon.png')}
-              style={styles.logoImage}
-              resizeMode="contain"
+    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Screen edges={['top', 'bottom']} contentStyle={styles.content}>
+        <View style={styles.brandBlock}>
+          <Image
+            source={require('../../assets/images/icon.png')}
+            style={styles.logo}
+            resizeMode="contain"
+            accessibilityLabel="Chalega Kolkata"
+          />
+          <AppText variant="overline" tone="primary" style={styles.mt12}>
+            Chalega Kolkata
+          </AppText>
+          <AppText variant="title" align="center" accessibilityRole="header" style={styles.mt4}>
+            Reset your password
+          </AppText>
+          <AppText tone="muted" align="center" style={styles.mt4}>
+            {ready
+              ? 'Your reset link is verified. Choose a new password below.'
+              : 'We’re checking the link from your password-reset email.'}
+          </AppText>
+        </View>
+
+        <Card>
+          {loading ? <LoadingState label="Verifying reset link…" /> : null}
+
+          {!loading && ready ? (
+            <TextField
+              label="New password"
+              value={newPassword}
+              onChangeText={setNewPassword}
+              placeholder="At least 6 characters"
+              password
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="new-password"
+              textContentType="newPassword"
             />
-          </View>
+          ) : null}
 
-          <Text style={styles.brand}>CHALEGA KOLKATA</Text>
-
-          <Text style={styles.title}>Reset your password</Text>
-
-          <Text style={styles.subtitle}>
-            We have separated password recovery from the main login screen so
-            reset links have a dedicated place to land.
-          </Text>
-
-          {loading && (
-            <View style={styles.loadingBox}>
-              <ActivityIndicator size="large" color={BRAND.teal} />
-              <Text style={styles.loadingText}>VERIFYING RESET LINK...</Text>
-            </View>
-          )}
-
-          {!loading && ready && (
-            <View style={styles.field}>
-              <Text style={styles.label}>NEW PASSWORD</Text>
-              <TextInput
-                value={newPassword}
-                onChangeText={setNewPassword}
-                placeholder="Minimum 6 characters"
-                placeholderTextColor="#999"
-                style={styles.input}
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-            </View>
-          )}
-
-          {message !== '' && (
+          {message !== '' ? (
             <View
-              style={[
-                styles.messageBox,
-                error ? styles.errorBox : styles.successBox,
-              ]}
+              accessibilityRole="alert"
+              style={[styles.banner, { backgroundColor: error ? tones.danger.bg : tones.success.bg }]}
             >
-              <Text
-                style={[
-                  styles.messageText,
-                  error ? styles.errorText : styles.successText,
-                ]}
-              >
+              <Ionicons
+                name={error ? 'alert-circle' : 'checkmark-circle'}
+                size={20}
+                color={error ? tones.danger.fg : tones.success.fg}
+              />
+              <AppText variant="caption" tone={error ? 'danger' : 'success'} style={styles.flex}>
                 {message}
-              </Text>
+              </AppText>
             </View>
-          )}
+          ) : null}
 
-          {!loading && ready && (
-            <Pressable
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed && styles.pressed,
-              ]}
-              onPress={handleUpdatePassword}
-            >
-              <Text style={styles.primaryButtonText}>CHANGE PASSWORD</Text>
-            </Pressable>
-          )}
+          {!loading && ready ? (
+            <Button label="Change password" fullWidth onPress={handleUpdatePassword} />
+          ) : null}
 
-          {!loading && !ready && (
-            <Pressable
-              style={({ pressed }) => [
-                styles.secondaryButton,
-                pressed && styles.pressed,
-              ]}
+          {!loading && !ready ? (
+            <Button
+              label="Back to sign in"
+              variant="secondary"
+              icon="arrow-back"
+              fullWidth
               onPress={() => router.replace('/auth')}
-            >
-              <Text style={styles.secondaryButtonText}>BACK TO LOGIN</Text>
-            </Pressable>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+            />
+          ) : null}
+        </Card>
+      </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: BRAND.cream,
-  },
-  flex: {
-    flex: 1,
-  },
-  container: {
-    flexGrow: 1,
-    paddingHorizontal: 28,
-    paddingTop: 45,
-    paddingBottom: 40,
-  },
-  logoCircle: {
-    alignSelf: 'center',
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: BRAND.teal,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  logoImage: {
-    width: 280,
-    height: 180,
-  },
-  brand: {
-    textAlign: 'center',
-    color: BRAND.teal,
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: 5,
-    marginBottom: 32,
-  },
-  title: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: BRAND.ink,
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    lineHeight: 23,
-    color: '#777777',
-    textAlign: 'center',
-    marginBottom: 30,
-  },
-  loadingBox: {
-    alignItems: 'center',
-    paddingVertical: 25,
-  },
-  loadingText: {
-    marginTop: 12,
-    color: BRAND.muted,
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  field: {
-    marginBottom: 20,
-  },
-  label: {
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-    color: '#555555',
-    marginBottom: 8,
-  },
-  input: {
-    height: 54,
-    backgroundColor: BRAND.white,
-    borderWidth: 1,
-    borderColor: '#E1E5EB',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    fontSize: 16,
-    color: BRAND.ink,
-  },
-  messageBox: {
-    borderRadius: 12,
-    paddingHorizontal: 15,
-    paddingVertical: 13,
-    marginBottom: 15,
-    borderWidth: 1,
-  },
-  successBox: {
-    backgroundColor: '#E9F8EF',
-    borderColor: '#A8DDBA',
-  },
-  errorBox: {
-    backgroundColor: '#FFF0F0',
-    borderColor: '#F0B5B5',
-  },
-  messageText: {
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: 'center',
-  },
-  successText: {
-    color: '#19733A',
-  },
-  errorText: {
-    color: '#B42318',
-  },
-  primaryButton: {
-    height: 56,
-    backgroundColor: BRAND.teal,
-    borderRadius: 15,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  primaryButtonText: {
-    color: BRAND.white,
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  secondaryButton: {
-    height: 56,
-    backgroundColor: BRAND.white,
-    borderRadius: 15,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 8,
-    borderWidth: 1,
-    borderColor: BRAND.line,
-  },
-  secondaryButtonText: {
-    color: BRAND.ink,
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  pressed: {
-    opacity: 0.75,
+  flex: { flex: 1 },
+  mt4: { marginTop: space.xs },
+  mt12: { marginTop: space.md },
+  content: { paddingTop: space.xxl },
+  brandBlock: { alignItems: 'center', marginBottom: space.xl },
+  logo: { width: 72, height: 72, borderRadius: radius.xl },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space.sm,
+    padding: space.md,
+    borderRadius: radius.md,
+    marginBottom: space.lg,
   },
 });
