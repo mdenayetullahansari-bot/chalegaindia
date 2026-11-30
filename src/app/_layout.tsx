@@ -31,6 +31,21 @@ import {
 } from '@/lib/guest-session';
 
 import { BRAND } from '@/lib/brand';
+import { colors } from '@/ui/tokens';
+
+// Make "/" always open Home, even when other routes are registered first.
+export const unstable_settings = {
+  initialRouteName: 'index',
+};
+
+function tabIcon(
+  active: React.ComponentProps<typeof Ionicons>['name'],
+  inactive: React.ComponentProps<typeof Ionicons>['name'],
+) {
+  return function TabIcon({ color, focused }: { color: string; focused: boolean }) {
+    return <Ionicons name={focused ? active : inactive} size={23} color={color} />;
+  };
+}
 
 export default function RootLayout() {
   const insets = useSafeAreaInsets();
@@ -184,18 +199,18 @@ export default function RootLayout() {
         headerShown: false,
 
         tabBarActiveTintColor:
-          BRAND.teal,
+          colors.primary,
 
         tabBarInactiveTintColor:
-          BRAND.muted,
+          colors.textSubtle,
 
         tabBarStyle: isMainTab
           ? {
               height:
-                56 +
+                60 +
                 insets.bottom,
 
-              paddingTop: 8,
+              paddingTop: 6,
 
               paddingBottom:
                 Math.max(
@@ -204,10 +219,12 @@ export default function RootLayout() {
                 ),
 
               backgroundColor:
-                BRAND.white,
+                colors.surface,
 
               borderTopColor:
-                BRAND.line,
+                colors.border,
+
+              elevation: 0,
             }
           : {
               display: 'none',
@@ -215,11 +232,24 @@ export default function RootLayout() {
 
         tabBarLabelStyle: {
           fontSize: 12,
-          fontWeight: '700',
+          fontWeight: '600',
+          marginTop: 2,
+        },
+
+        sceneStyle: {
+          backgroundColor:
+            colors.background,
         },
 
         tabBarHideOnKeyboard:
           true,
+
+        // Hide every route from the tab bar by default. Any file in
+        // src/app becomes a route, so stray files must not become tabs.
+        // The five main tabs opt back in below.
+        tabBarItemStyle: {
+          display: 'none',
+        },
       }}
     >
       <Tabs.Screen
@@ -227,16 +257,8 @@ export default function RootLayout() {
         options={{
           title: 'Home',
 
-          tabBarIcon: ({
-            color,
-            size,
-          }) => (
-            <Ionicons
-              name="home"
-              size={size}
-              color={color}
-            />
-          ),
+          tabBarIcon: tabIcon('home', 'home-outline'),
+          tabBarItemStyle: { display: 'flex' },
         }}
       />
 
@@ -245,16 +267,8 @@ export default function RootLayout() {
         options={{
           title: 'Walk',
 
-          tabBarIcon: ({
-            color,
-            size,
-          }) => (
-            <Ionicons
-              name="walk"
-              size={size}
-              color={color}
-            />
-          ),
+          tabBarIcon: tabIcon('walk', 'walk-outline'),
+          tabBarItemStyle: { display: 'flex' },
         }}
       />
 
@@ -263,16 +277,8 @@ export default function RootLayout() {
         options={{
           title: 'Health',
 
-          tabBarIcon: ({
-            color,
-            size,
-          }) => (
-            <Ionicons
-              name="heart"
-              size={size}
-              color={color}
-            />
-          ),
+          tabBarIcon: tabIcon('heart', 'heart-outline'),
+          tabBarItemStyle: { display: 'flex' },
         }}
       />
 
@@ -281,16 +287,8 @@ export default function RootLayout() {
         options={{
           title: 'Shop',
 
-          tabBarIcon: ({
-            color,
-            size,
-          }) => (
-            <Ionicons
-              name="cart"
-              size={size}
-              color={color}
-            />
-          ),
+          tabBarIcon: tabIcon('bag-handle', 'bag-handle-outline'),
+          tabBarItemStyle: { display: 'flex' },
         }}
       />
 
@@ -299,16 +297,8 @@ export default function RootLayout() {
         options={{
           title: 'More',
 
-          tabBarIcon: ({
-            color,
-            size,
-          }) => (
-            <Ionicons
-              name="ellipsis-horizontal-circle"
-              size={size}
-              color={color}
-            />
-          ),
+          tabBarIcon: tabIcon('grid', 'grid-outline'),
+          tabBarItemStyle: { display: 'flex' },
         }}
       />
 

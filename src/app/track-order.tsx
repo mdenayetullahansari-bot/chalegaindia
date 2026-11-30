@@ -1,21 +1,30 @@
-import { BRAND } from '@/lib/brand';
 import React, { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  RefreshControl,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   useFocusEffect,
   useLocalSearchParams,
   useRouter,
 } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  IconBadge,
+  LoadingState,
+  Screen,
+  ScreenHeader,
+  Timeline,
+  colors,
+  palette,
+  radius,
+  space,
+  tones,
+} from '@/ui';
+import type { TimelineStep, Tone } from '@/ui';
 
 type OrderProduct = {
   id: string;
@@ -61,6 +70,7 @@ export default function TrackOrderScreen() {
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const orderId =
     typeof params.orderId === 'string'
@@ -68,6 +78,7 @@ export default function TrackOrderScreen() {
       : '';
 
   const loadOrder = async () => {
+    setLoadError(false);
     try {
       if (!orderId) {
         setOrder(null);
@@ -211,6 +222,7 @@ export default function TrackOrderScreen() {
       );
 
       setOrder(null);
+      setLoadError(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -282,962 +294,294 @@ export default function TrackOrderScreen() {
     }
   };
 
+  /* ---------------------------------------------------------------- */
+  /* UI — presentation only. Status mapping above is unchanged.       */
+  /* ---------------------------------------------------------------- */
+
+  const header = (
+    <ScreenHeader
+      title="Track order"
+      subtitle={orderId || undefined}
+      onBack={() => router.replace('/customer-orders')}
+    />
+  );
+
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.loading}>
-          <ActivityIndicator
-            size="large"
-            color="#00D1A7"
-          />
-
-          <Text style={styles.loadingText}>
-            Loading your order...
-          </Text>
-        </View>
-      </SafeAreaView>
+      <Screen edges={['top', 'bottom']} header={header} scroll={false}>
+        <LoadingState label="Loading your order…" />
+      </Screen>
     );
   }
 
   if (!order) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.notFound}>
-          <Text style={styles.notFoundEmoji}>
-            📦
-          </Text>
-
-          <Text style={styles.notFoundTitle}>
-            Order Not Found
-          </Text>
-
-          <Text style={styles.notFoundText}>
-            We couldn't find this order.
-            Please check your order number.
-          </Text>
-
-          <TouchableOpacity
-            style={styles.backToShopButton}
-            onPress={() =>
-              router.replace('/shop')
-            }
-          >
-            <Text style={styles.backToShopText}>
-              BACK TO SHOP
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
+      <Screen edges={['top', 'bottom']} header={header}>
+        <Card>
+          {loadError ? (
+            <ErrorState
+              title="We couldn’t load this order"
+              message="It may still exist. Check your connection and try again."
+              onRetry={() => {
+                setLoading(true);
+                loadOrder();
+              }}
+            />
+          ) : (
+            <EmptyState
+              icon="cube-outline"
+              title="Order not found"
+              message="We couldn’t find this order on your account. Check the order number in My orders."
+              actionLabel="Go to My orders"
+              onAction={() => router.replace('/customer-orders')}
+            />
+          )}
+        </Card>
+      </Screen>
     );
   }
 
+  const isCancelled = status === STATUS.CANCELLED;
+
+  const heroTitle =
+    status === STATUS.CANCELLED
+      ? 'Order Cancelled'
+      : status === STATUS.COMPLETED
+      ? 'Order Completed'
+      : status === STATUS.DELIVERED
+      ? 'Order Delivered'
+      : status === STATUS.OUT_FOR_DELIVERY
+      ? 'Out for Delivery'
+      : status === STATUS.PICKED_UP
+      ? 'Picked Up by Delivery Partner'
+      : status === STATUS.READY
+      ? 'Ready for Pickup'
+      : status === STATUS.PREPARING
+      ? 'Preparing Your Order'
+      : 'Order Received';
+
+  const heroText =
+    status === STATUS.CANCELLED
+      ? 'This order was cancelled and won’t be prepared or delivered.'
+      : status === STATUS.COMPLETED
+      ? 'Your order has been completed.'
+      : status === STATUS.DELIVERED
+      ? 'Your order has been delivered successfully.'
+      : status === STATUS.OUT_FOR_DELIVERY
+      ? 'Your order is on its way to you.'
+      : status === STATUS.PICKED_UP
+      ? 'The delivery partner has picked up your order.'
+      : status === STATUS.READY
+      ? 'Your order is ready and waiting for the delivery partner.'
+      : status === STATUS.PREPARING
+      ? 'Your order is being prepared.'
+      : 'We have received your order.';
+
+  const heroIcon: React.ComponentProps<typeof Ionicons>['name'] = isCancelled
+    ? 'close'
+    : statusNumber >= 4
+      ? 'checkmark-done'
+      : statusNumber >= 3
+        ? 'bicycle'
+        : statusNumber >= 2
+          ? 'cube'
+          : 'receipt';
+
+  const heroTone: Tone = isCancelled ? 'danger' : statusNumber >= 4 ? 'success' : 'primary';
+
+  const STEPS = [
+    { title: 'Order Received', description: 'Your order has been received.' },
+    { title: 'Preparing', description: 'Your products are being prepared.' },
+    { title: 'Out for Delivery', description: 'Your order is on the way.' },
+    { title: 'Delivered', description: 'Your order has been delivered.' },
+    { title: 'Completed', description: 'Your order is complete.' },
+  ];
+
+  const timeline: TimelineStep[] = isCancelled
+    ? [
+        {
+          title: 'Order Cancelled',
+          description: 'This order will not proceed to preparation or delivery.',
+          state: 'cancelled',
+        },
+      ]
+    : STEPS.map((step, index) => {
+        const n = index + 1;
+        return {
+          ...step,
+          state:
+            n < statusNumber || (n === 5 && statusNumber >= 5)
+              ? 'done'
+              : n === statusNumber
+                ? 'current'
+                : 'upcoming',
+        };
+      });
+
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={refreshOrder}
-          />
-        }
-        contentContainerStyle={styles.content}
-      >
-        {/* HEADER */}
-
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() =>
-              router.replace('/customer-orders')
-            }
+    <Screen
+      edges={['top', 'bottom']}
+      header={header}
+      refreshing={refreshing}
+      onRefresh={refreshOrder}
+    >
+      {/* Current status */}
+      <Card variant="hero" style={styles.hero}>
+        <View style={styles.heroRow}>
+          <View
+            style={[
+              styles.heroIcon,
+              { backgroundColor: isCancelled ? tones.danger.fg : heroTone === 'success' ? tones.success.fg : palette.tealBright },
+            ]}
           >
-            <Text style={styles.backText}>
-              ‹
-            </Text>
-          </TouchableOpacity>
-
-          <View>
-            <Text style={styles.brand}>
-              CHALEGA KOLKATA
-            </Text>
-
-            <Text style={styles.title}>
-              Track Order
-            </Text>
+            <Ionicons
+              name={heroIcon}
+              size={26}
+              color={heroTone === 'primary' ? palette.midnight : palette.white}
+            />
+          </View>
+          <View style={styles.flex}>
+            <AppText variant="overline" tone="onDarkMuted">
+              Current status
+            </AppText>
+            <AppText variant="heading" tone="onDark" accessibilityRole="header">
+              {heroTitle}
+            </AppText>
           </View>
         </View>
-
-        {/* CURRENT STATUS */}
-
-        <View style={styles.heroCard}>
-          <View style={styles.heroCircle}>
-            <Text style={styles.heroIcon}>
-              {status === STATUS.CANCELLED
-                ? '✕'
-                : statusNumber >= 5
-                ? '✓'
-                : statusNumber >= 4
-                ? '✓'
-                : statusNumber >= 3
-                ? '🛵'
-                : statusNumber >= 2
-                ? '📦'
-                : '✓'}
-            </Text>
-          </View>
-
-          <Text style={styles.heroTitle}>
-            {status === STATUS.CANCELLED
-              ? 'Order Cancelled'
-              : status === STATUS.COMPLETED
-              ? 'Order Completed'
-              : status === STATUS.DELIVERED
-              ? 'Order Delivered'
-              : status === STATUS.OUT_FOR_DELIVERY
-              ? 'Out for Delivery'
-              : status === STATUS.PICKED_UP
-              ? 'Picked Up by Delivery Partner'
-              : status === STATUS.READY
-              ? 'Ready for Pickup'
-              : status === STATUS.PREPARING
-              ? 'Preparing Your Order'
-              : 'Order Received'}
-          </Text>
-
-          <Text style={styles.heroText}>
-            {status === STATUS.CANCELLED
-              ? 'This order was cancelled. The reserved Community Market stock has been released.'
-              : status === STATUS.COMPLETED
-              ? 'Your order has been completed.'
-              : status === STATUS.DELIVERED
-              ? 'Your order has been delivered successfully.'
-              : status === STATUS.OUT_FOR_DELIVERY
-              ? 'Your order is on its way to you.'
-              : status === STATUS.PICKED_UP
-              ? 'The delivery partner has picked up your order.'
-              : status === STATUS.READY
-              ? 'Your order is ready and waiting for the delivery partner.'
-              : status === STATUS.PREPARING
-              ? 'Your order is being prepared.'
-              : 'We have received your order.'}
-          </Text>
-        </View>
-
-        {/* ORDER NUMBER */}
-
-        <View style={styles.orderCard}>
-          <Text style={styles.orderLabel}>
-            ORDER NUMBER
-          </Text>
-
-          <Text
-            style={styles.orderNumber}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
+        <AppText tone="onDarkMuted" style={styles.mt12}>
+          {heroText}
+        </AppText>
+        <View style={styles.heroMeta}>
+          <AppText variant="caption" tone="onDarkMuted" selectable numberOfLines={1} style={styles.flex}>
             {order.orderId || order.id}
-          </Text>
-
+          </AppText>
           {order.createdAt ? (
-            <Text style={styles.date}>
-              Placed {formatDate(order.createdAt)}
-            </Text>
+            <AppText variant="caption" tone="onDarkMuted">
+              {formatDate(order.createdAt)}
+            </AppText>
           ) : null}
         </View>
+      </Card>
 
-        {/* STATUS TIMELINE */}
+      {/* Timeline */}
+      <AppText variant="heading" accessibilityRole="header" style={styles.section}>
+        Order status
+      </AppText>
+      <Card>
+        <Timeline steps={timeline} />
+      </Card>
 
-        {status === STATUS.CANCELLED ? (
-          <View style={styles.timeline}>
-            <View style={styles.timelineRow}>
-              <View style={styles.circle}>
-                <Text style={styles.circleText}>×</Text>
+      {/* Summary */}
+      <AppText variant="heading" accessibilityRole="header" style={styles.section}>
+        Order summary
+      </AppText>
+      <Card padded={false}>
+        {order.products && order.products.length > 0 ? (
+          order.products.map((product, index) => {
+            const productTotal =
+              Number(product.price || 0) *
+              Number(product.quantity || 0);
+
+            return (
+              <View key={product.id} style={[styles.productRow, index > 0 && styles.divider]}>
+                <View style={styles.thumb}>
+                  <AppText style={styles.emoji}>{product.emoji}</AppText>
+                </View>
+                <View style={styles.flex}>
+                  <AppText variant="bodyStrong" numberOfLines={1}>
+                    {product.name}
+                  </AppText>
+                  <AppText variant="caption" tone="muted">
+                    Quantity: {product.quantity}
+                  </AppText>
+                </View>
+                <AppText variant="bodyStrong" style={styles.tabular}>
+                  ₹{productTotal.toLocaleString('en-IN')}
+                </AppText>
               </View>
-              <View style={styles.timelineInfo}>
-                <Text style={styles.timelineTitle}>
-                  Order Cancelled
-                </Text>
-                <Text style={styles.timelineDescription}>
-                  This order will not proceed to preparation or delivery.
-                </Text>
-              </View>
-            </View>
-          </View>
+            );
+          })
         ) : (
-          <>
-            {/* CANCELLED TIMELINE FIX: normal timeline for other statuses */}
-
-
-        <Text style={styles.sectionTitle}>
-          Order Status
-        </Text>
-
-        <View style={styles.timeline}>
-          {/* ORDER RECEIVED */}
-
-          <View style={styles.timelineRow}>
-            <View
-              style={
-                statusNumber >= 1
-                  ? styles.circleActive
-                  : styles.circle
-              }
-            >
-              <Text
-                style={
-                  statusNumber >= 1
-                    ? styles.circleActiveText
-                    : styles.circleText
-                }
-              >
-                {statusNumber > 1
-                  ? '✓'
-                  : '1'}
-              </Text>
-            </View>
-
-            <View style={styles.timelineInfo}>
-              <Text
-                style={
-                  statusNumber >= 1
-                    ? styles.timelineTitleActive
-                    : styles.timelineTitle
-                }
-              >
-                Order Received
-              </Text>
-
-              <Text style={styles.timelineDescription}>
-                Your order has been received.
-              </Text>
-            </View>
-          </View>
-
-          <View
-            style={
-              statusNumber > 1
-                ? styles.lineActive
-                : styles.line
-            }
-          />
-
-          {/* PREPARING */}
-
-          <View style={styles.timelineRow}>
-            <View
-              style={
-                statusNumber >= 2
-                  ? styles.circleActive
-                  : styles.circle
-              }
-            >
-              <Text
-                style={
-                  statusNumber >= 2
-                    ? styles.circleActiveText
-                    : styles.circleText
-                }
-              >
-                {statusNumber > 2
-                  ? '✓'
-                  : '2'}
-              </Text>
-            </View>
-
-            <View style={styles.timelineInfo}>
-              <Text
-                style={
-                  statusNumber >= 2
-                    ? styles.timelineTitleActive
-                    : styles.timelineTitle
-                }
-              >
-                Preparing
-              </Text>
-
-              <Text style={styles.timelineDescription}>
-                Your products are being prepared.
-              </Text>
-            </View>
-          </View>
-
-          <View
-            style={
-              statusNumber > 2
-                ? styles.lineActive
-                : styles.line
-            }
-          />
-
-          {/* OUT FOR DELIVERY */}
-
-          <View style={styles.timelineRow}>
-            <View
-              style={
-                statusNumber >= 3
-                  ? styles.circleActive
-                  : styles.circle
-              }
-            >
-              <Text
-                style={
-                  statusNumber >= 3
-                    ? styles.circleActiveText
-                    : styles.circleText
-                }
-              >
-                {statusNumber > 3
-                  ? '✓'
-                  : '3'}
-              </Text>
-            </View>
-
-            <View style={styles.timelineInfo}>
-              <Text
-                style={
-                  statusNumber >= 3
-                    ? styles.timelineTitleActive
-                    : styles.timelineTitle
-                }
-              >
-                Out for Delivery
-              </Text>
-
-              <Text style={styles.timelineDescription}>
-                Your order is on the way.
-              </Text>
-            </View>
-          </View>
-
-          <View
-            style={
-              statusNumber > 3
-                ? styles.lineActive
-                : styles.line
-            }
-          />
-
-          {/* DELIVERED */}
-
-          <View style={styles.timelineRow}>
-            <View
-              style={
-                statusNumber >= 4
-                  ? styles.circleActive
-                  : styles.circle
-              }
-            >
-              <Text
-                style={
-                  statusNumber >= 4
-                    ? styles.circleActiveText
-                    : styles.circleText
-                }
-              >
-                {statusNumber > 4
-                  ? '✓'
-                  : '4'}
-              </Text>
-            </View>
-
-            <View style={styles.timelineInfo}>
-              <Text
-                style={
-                  statusNumber >= 4
-                    ? styles.timelineTitleActive
-                    : styles.timelineTitle
-                }
-              >
-                Delivered
-              </Text>
-
-              <Text style={styles.timelineDescription}>
-                Your order has been delivered.
-              </Text>
-            </View>
-          </View>
-
-          <View
-            style={
-              statusNumber > 4
-                ? styles.lineActive
-                : styles.line
-            }
-          />
-
-          {/* COMPLETED */}
-
-          <View style={styles.timelineRow}>
-            <View
-              style={
-                statusNumber >= 5
-                  ? styles.circleActive
-                  : styles.circle
-              }
-            >
-              <Text
-                style={
-                  statusNumber >= 5
-                    ? styles.circleActiveText
-                    : styles.circleText
-                }
-              >
-                {statusNumber >= 5
-                  ? '✓'
-                  : '5'}
-              </Text>
-            </View>
-
-            <View style={styles.timelineInfo}>
-              <Text
-                style={
-                  statusNumber >= 5
-                    ? styles.timelineTitleActive
-                    : styles.timelineTitle
-                }
-              >
-                Completed
-              </Text>
-
-              <Text style={styles.timelineDescription}>
-                Your order is complete.
-              </Text>
-            </View>
-          </View>
-        </View>
-
-
-          </>
+          <AppText tone="muted" style={styles.padded}>
+            Product details unavailable.
+          </AppText>
         )}
 
-        {/* ORDER SUMMARY */}
-
-        <Text style={styles.sectionTitle}>
-          Order Summary
-        </Text>
-
-        <View style={styles.summaryCard}>
-          {order.products &&
-          order.products.length > 0 ? (
-            order.products.map(
-              (product) => {
-                const productTotal =
-                  Number(product.price || 0) *
-                  Number(product.quantity || 0);
-
-                return (
-                  <View
-                    key={product.id}
-                    style={styles.productRow}
-                  >
-                    <View
-                      style={styles.productEmojiBox}
-                    >
-                      <Text style={styles.productEmoji}>
-                        {product.emoji}
-                      </Text>
-                    </View>
-
-                    <View style={styles.productInfo}>
-                      <Text style={styles.productName}>
-                        {product.name}
-                      </Text>
-
-                      <Text style={styles.productQuantity}>
-                        Quantity: {product.quantity}
-                      </Text>
-                    </View>
-
-                    <Text style={styles.productTotal}>
-                      ₹
-                      {productTotal.toLocaleString(
-                        'en-IN'
-                      )}
-                    </Text>
-                  </View>
-                );
-              }
-            )
-          ) : (
-            <Text style={styles.noProducts}>
-              Product details unavailable.
-            </Text>
-          )}
-
-          <View style={styles.summaryDivider} />
-
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>
-              TOTAL
-            </Text>
-
-            <Text style={styles.totalAmount}>
-              ₹
-              {Number(
-                order.total || 0
-              ).toLocaleString('en-IN')}
-            </Text>
-          </View>
+        <View style={[styles.totalRow, styles.divider]}>
+          <AppText variant="subheading">Total</AppText>
+          <AppText variant="heading" style={styles.tabular}>
+            ₹{Number(order.total || 0).toLocaleString('en-IN')}
+          </AppText>
         </View>
+      </Card>
 
-        {/* DELIVERY */}
-
-        <View style={styles.deliveryCard}>
-          <Text style={styles.deliveryEmoji}>
-            🛵
-          </Text>
-
-          <View style={styles.deliveryInfo}>
-            <Text style={styles.deliveryTitle}>
-              {deliveryLabel}
-            </Text>
-
-            <Text style={styles.deliveryText}>
+      <Card style={styles.mt12}>
+        <View style={styles.heroRow}>
+          <IconBadge name="bicycle" tone="primary" />
+          <View style={styles.flex}>
+            <AppText variant="bodyStrong">{deliveryLabel}</AppText>
+            <AppText variant="caption" tone="muted">
               Chalega delivery
-            </Text>
+            </AppText>
           </View>
         </View>
+      </Card>
 
-        {/* REFRESH */}
-
-        <TouchableOpacity
-          style={styles.refreshButton}
+      <View style={styles.actions}>
+        <Button
+          label={refreshing ? 'Refreshing…' : 'Refresh status'}
+          icon="refresh"
+          variant="secondary"
+          fullWidth
+          loading={refreshing}
           onPress={refreshOrder}
-        >
-          <Text style={styles.refreshButtonText}>
-            ↻  REFRESH ORDER STATUS
-          </Text>
-        </TouchableOpacity>
-
-        {/* SHOP */}
-
-        <TouchableOpacity
-          style={styles.shopButton}
-          onPress={() =>
-            router.replace('/shop')
-          }
-        >
-          <Text style={styles.shopButtonText}>
-            CONTINUE SHOPPING
-          </Text>
-        </TouchableOpacity>
-
-        <Text style={styles.footer}>
-          CHALEGA KOLKATA
-        </Text>
-
-        <Text style={styles.footerSmall}>
-          MOVE PEOPLE • HEALTHY COMMUNITIES
-        </Text>
-      </ScrollView>
-    </SafeAreaView>
+        />
+        <Button label="Continue shopping" variant="ghost" fullWidth onPress={() => router.replace('/shop')} />
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: BRAND.cream,
-  },
-
-  content: {
-    paddingHorizontal: 22,
-    paddingTop: 20,
-    paddingBottom: 60,
-  },
-
-  loading: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  loadingText: {
-    color: '#777777',
-    marginTop: 12,
-  },
-
-  notFound: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 30,
-  },
-
-  notFoundEmoji: {
-    fontSize: 60,
-  },
-
-  notFoundTitle: {
-    color: BRAND.ink,
-    fontSize: 28,
-    fontWeight: '900',
-    marginTop: 15,
-  },
-
-  notFoundText: {
-    color: '#777777',
-    textAlign: 'center',
-    lineHeight: 21,
-    marginTop: 8,
-  },
-
-  backToShopButton: {
-    backgroundColor: BRAND.ink,
-    borderRadius: 17,
-    paddingHorizontal: 30,
-    paddingVertical: 16,
-    marginTop: 25,
-  },
-
-  backToShopText: {
-    color: BRAND.white,
-    fontSize: 13,
-    fontWeight: '900',
-  },
-
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 22,
-  },
-
-  backButton: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: BRAND.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 15,
-  },
-
-  backText: {
-    color: BRAND.teal,
-    fontSize: 42,
-    lineHeight: 46,
-  },
-
-  brand: {
-    color: BRAND.teal,
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 3,
-  },
-
-  title: {
-    color: BRAND.ink,
-    fontSize: 34,
-    fontWeight: '900',
-    marginTop: 2,
-  },
-
-  heroCard: {
-    backgroundColor: BRAND.teal,
-    borderRadius: 27,
-    padding: 25,
-    alignItems: 'center',
-  },
-
-  heroCircle: {
-    width: 78,
-    height: 78,
-    borderRadius: 39,
-    backgroundColor: BRAND.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
+  flex: { flex: 1 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  mt12: { marginTop: space.md },
+  hero: { padding: space.xl, borderRadius: radius.xl },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   heroIcon: {
-    fontSize: 36,
-  },
-
-  heroTitle: {
-    color: BRAND.white,
-    fontSize: 25,
-    fontWeight: '900',
-    textAlign: 'center',
-    marginTop: 14,
-  },
-
-  heroText: {
-    color: '#E6F0FF',
-    fontSize: 13,
-    lineHeight: 20,
-    textAlign: 'center',
-    marginTop: 7,
-  },
-
-  orderCard: {
-    backgroundColor: BRAND.white,
-    borderRadius: 22,
-    padding: 21,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
-    marginTop: 17,
+    justifyContent: 'center',
   },
-
-  orderLabel: {
-    color: '#888888',
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 2,
-  },
-
-  orderNumber: {
-    color: BRAND.teal,
-    fontSize: 27,
-    fontWeight: '900',
-    marginTop: 6,
-    maxWidth: '100%',
-  },
-
-  date: {
-    color: '#888888',
-    fontSize: 11,
-    marginTop: 6,
-  },
-
-  sectionTitle: {
-    color: BRAND.ink,
-    fontSize: 22,
-    fontWeight: '900',
-    marginTop: 25,
-    marginBottom: 13,
-  },
-
-  timeline: {
-    backgroundColor: BRAND.white,
-    borderRadius: 23,
-    padding: 20,
-  },
-
-  timelineRow: {
+  heroMeta: {
     flexDirection: 'row',
-    alignItems: 'center',
+    gap: space.md,
+    marginTop: space.lg,
+    paddingTop: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: palette.midnight3,
   },
-
-  circleActive: {
-    width: 43,
-    height: 43,
-    borderRadius: 22,
-    backgroundColor: BRAND.teal,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  circle: {
-    width: 43,
-    height: 43,
-    borderRadius: 22,
-    backgroundColor: BRAND.white,
-    borderWidth: 2,
-    borderColor: '#D6DADF',
+  section: { marginTop: space.xxl, marginBottom: space.md },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  productRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
+  thumb: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.successSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  circleActiveText: {
-    color: BRAND.white,
-    fontSize: 15,
-    fontWeight: '900',
-  },
-
-  circleText: {
-    color: '#A0A5AB',
-    fontSize: 14,
-    fontWeight: '900',
-  },
-
-  timelineInfo: {
-    flex: 1,
-    marginLeft: 14,
-  },
-
-  timelineTitleActive: {
-    color: BRAND.ink,
-    fontSize: 15,
-    fontWeight: '900',
-  },
-
-  timelineTitle: {
-    color: '#999999',
-    fontSize: 15,
-    fontWeight: '800',
-  },
-
-  timelineDescription: {
-    color: '#888888',
-    fontSize: 11,
-    lineHeight: 16,
-    marginTop: 3,
-  },
-
-  line: {
-    width: 2,
-    height: 25,
-    backgroundColor: '#DCE1E7',
-    marginLeft: 20,
-    marginVertical: 3,
-  },
-
-  lineActive: {
-    width: 2,
-    height: 25,
-    backgroundColor: BRAND.teal,
-    marginLeft: 20,
-    marginVertical: 3,
-  },
-
-  summaryCard: {
-    backgroundColor: BRAND.white,
-    borderRadius: 23,
-    padding: 17,
-  },
-
-  productRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-
-  productEmojiBox: {
-    width: 50,
-    height: 50,
-    borderRadius: 14,
-    backgroundColor: BRAND.cream,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  productEmoji: {
-    fontSize: 27,
-  },
-
-  productInfo: {
-    flex: 1,
-    paddingLeft: 12,
-  },
-
-  productName: {
-    color: BRAND.ink,
-    fontSize: 13,
-    fontWeight: '900',
-  },
-
-  productQuantity: {
-    color: '#888888',
-    fontSize: 11,
-    marginTop: 4,
-  },
-
-  productTotal: {
-    color: BRAND.teal,
-    fontSize: 14,
-    fontWeight: '900',
-  },
-
-  noProducts: {
-    color: '#888888',
-    fontSize: 12,
-    padding: 10,
-  },
-
-  summaryDivider: {
-    height: 1,
-    backgroundColor: '#E5E7EA',
-    marginVertical: 8,
-  },
-
+  emoji: { fontSize: 22, lineHeight: 28 },
+  padded: { padding: space.lg },
   totalRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    padding: space.lg,
   },
-
-  totalLabel: {
-    color: BRAND.ink,
-    fontSize: 13,
-    fontWeight: '900',
-  },
-
-  totalAmount: {
-    color: BRAND.teal,
-    fontSize: 24,
-    fontWeight: '900',
-  },
-
-  deliveryCard: {
-    backgroundColor: BRAND.white,
-    borderRadius: 21,
-    padding: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 17,
-  },
-
-  deliveryEmoji: {
-    fontSize: 32,
-    marginRight: 13,
-  },
-
-  deliveryInfo: {
-    flex: 1,
-  },
-
-  deliveryTitle: {
-    color: BRAND.ink,
-    fontSize: 15,
-    fontWeight: '900',
-  },
-
-  deliveryText: {
-    color: '#777777',
-    fontSize: 11,
-    marginTop: 4,
-  },
-
-  refreshButton: {
-    backgroundColor: BRAND.greenLight,
-    borderRadius: 17,
-    paddingVertical: 16,
-    alignItems: 'center',
-    marginTop: 18,
-  },
-
-  refreshButtonText: {
-    color: BRAND.teal,
-    fontSize: 12,
-    fontWeight: '900',
-  },
-
-  shopButton: {
-    backgroundColor: BRAND.ink,
-    borderRadius: 17,
-    paddingVertical: 17,
-    alignItems: 'center',
-    marginTop: 10,
-  },
-
-  shopButtonText: {
-    color: BRAND.white,
-    fontSize: 13,
-    fontWeight: '900',
-  },
-
-  footer: {
-    color: BRAND.teal,
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: 3,
-    textAlign: 'center',
-    marginTop: 30,
-  },
-
-  footerSmall: {
-    color: '#999999',
-    fontSize: 11,
-    textAlign: 'center',
-    marginTop: 5,
-  },
+  actions: { gap: space.sm, marginTop: space.xl },
 });

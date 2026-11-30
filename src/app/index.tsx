@@ -1,17 +1,32 @@
-import React, { useEffect, useState } from 'react';
-import {
-  Image,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { useRouter } from 'expo-router';
-import { supabase } from '@/lib/supabase';
+import React, { useCallback, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { BRAND } from '@/lib/brand';
+import { supabase } from '@/lib/supabase';
+import {
+  AppText,
+  Button,
+  Card,
+  ErrorState,
+  ListRow,
+  ProgressBar,
+  Screen,
+  SectionHeader,
+  SegmentedProgress,
+  Skeleton,
+  Stat,
+  StatusPill,
+  Tile,
+  colors,
+  palette,
+  radius,
+  space,
+} from '@/ui';
+
+/* ------------------------------------------------------------------ */
+/* Data helpers (unchanged from the previous Home implementation)     */
+/* ------------------------------------------------------------------ */
 
 const getLocalDateKey = () => {
   const now = new Date();
@@ -52,1880 +67,477 @@ const getStreakFromSteps = (
   return streak;
 };
 
-export default function HomeScreen() {
-  const router = useRouter();
+const getGreeting = () => {
+  const hour = new Date().getHours();
+  if (hour < 5) return 'Good evening';
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+};
 
-  const [steps, setSteps] = useState(0);
-  const [goal, setGoal] = useState(4000);
-  const [water, setWater] = useState(0);
-  const [streak, setStreak] = useState(0);
-  const [points, setPoints] = useState(0);
-  const [mood, setMood] = useState('');
-  const [activity, setActivity] = useState('');
-  const [sleep, setSleep] = useState('');
-  const [lastCheckInDate, setLastCheckInDate] = useState('');
-  const [missionCompleted, setMissionCompleted] = useState(false);
+/** Refresh while Home is visible so steps synced from Walk show up. */
+const REFRESH_INTERVAL_MS = 15000;
+const WATER_TARGET = 8;
 
-  const loadData = async () => {
-    try {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
+type HomeData = {
+  signedIn: boolean;
+  steps: number;
+  goal: number;
+  water: number;
+  streak: number;
+  points: number;
+  mood: string;
+  activity: string;
+  sleep: string;
+  lastCheckInDate: string;
+};
 
-      if (userError) {
-        throw userError;
-      }
+const EMPTY: HomeData = {
+  signedIn: false,
+  steps: 0,
+  goal: 4000,
+  water: 0,
+  streak: 0,
+  points: 0,
+  mood: '',
+  activity: '',
+  sleep: '',
+  lastCheckInDate: '',
+};
 
-      if (!user) {
-        setSteps(0);
-        setGoal(4000);
-        setWater(0);
-        setStreak(0);
-        setPoints(0);
-        setMood('');
-        setActivity('');
-        setSleep('');
-        setLastCheckInDate('');
-        setMissionCompleted(false);
-        return;
-      }
+async function fetchHomeData(): Promise<HomeData> {
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
 
-      const todayKey = getLocalDateKey();
-
-      const startDate = new Date(`${todayKey}T00:00:00`);
-      startDate.setDate(startDate.getDate() - 30);
-      const startYear = startDate.getFullYear();
-      const startMonth = String(startDate.getMonth() + 1).padStart(2, '0');
-      const startDay = String(startDate.getDate()).padStart(2, '0');
-      const startDateKey = `${startYear}-${startMonth}-${startDay}`;
-
-      const [
-        { data: stepRows, error: stepsError },
-        { data: profile, error: profileError },
-        { data: healthCheckIn, error: healthError },
-      ] = await Promise.all([
-        supabase
-          .from('daily_steps')
-          .select('step_date, steps')
-          .eq('user_id', user.id)
-          .gte('step_date', startDateKey)
-          .lte('step_date', todayKey)
-          .order('step_date', { ascending: false }),
-        supabase
-          .from('profiles')
-          .select('daily_step_goal, points')
-          .eq('id', user.id)
-          .maybeSingle(),
-        supabase
-          .from('daily_health_checkins')
-          .select('checkin_date, mood, water, activity, sleep')
-          .eq('user_id', user.id)
-          .eq('checkin_date', todayKey)
-          .maybeSingle(),
-      ]);
-
-      if (stepsError) {
-        throw stepsError;
-      }
-
-      if (profileError) {
-        throw profileError;
-      }
-
-      if (healthError) {
-        throw healthError;
-      }
-
-      const todaySteps =
-        (stepRows ?? []).find(row => row.step_date === todayKey)?.steps ?? 0;
-
-      const dailyGoal =
-        typeof profile?.daily_step_goal === 'number' &&
-        profile.daily_step_goal > 0
-          ? profile.daily_step_goal
-          : 4000;
-
-      setSteps(Math.max(0, Number(todaySteps) || 0));
-      setGoal(dailyGoal);
-      setStreak(
-        getStreakFromSteps(
-          (stepRows ?? []).map(row => ({
-            step_date: row.step_date,
-            steps: row.steps,
-          })),
-          todayKey,
-        ),
-      );
-
-      if (healthCheckIn) {
-        setWater(Math.max(0, Number(healthCheckIn.water) || 0));
-        setMood(
-          typeof healthCheckIn.mood === 'string'
-            ? healthCheckIn.mood
-            : '',
-        );
-        setActivity(
-          typeof healthCheckIn.activity === 'string'
-            ? healthCheckIn.activity
-            : '',
-        );
-        setSleep(
-          typeof healthCheckIn.sleep === 'string'
-            ? healthCheckIn.sleep
-            : '',
-        );
-        setLastCheckInDate(healthCheckIn.checkin_date);
-      } else {
-        setWater(0);
-        setMood('');
-        setActivity('');
-        setSleep('');
-        setLastCheckInDate('');
-      }
-
-      setPoints(Math.max(0, Number(profile?.points) || 0));
-
-      const { data: missionRows, error: missionError } = await supabase
-        .from('daily_steps')
-        .select('steps')
-        .eq('user_id', user.id)
-        .eq('step_date', todayKey)
-        .maybeSingle();
-
-      if (missionError) {
-        throw missionError;
-      }
-
-      setMissionCompleted(
-        Math.max(0, Number(missionRows?.steps) || 0) >= dailyGoal,
-      );
-    } catch (error) {
-      console.log('Could not load Chalega home data:', error);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-
-    const interval = setInterval(() => {
-      loadData();
-    }, 1500);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  const safeGoal =
-    goal > 0 ? goal : 4000;
-
-  const stepProgress = Math.min(
-    steps / safeGoal,
-    1,
-  );
-
-  const remainingSteps = Math.max(
-    safeGoal - steps,
-    0,
-  );
-
-  /*
-   * ----------------------------------------------------
-   * CANONICAL HEALTH SCORE
-   * ----------------------------------------------------
-   *
-   * This uses the same scoring model as the Health tab.
-   *
-   * Walking       30 points
-   * Hydration     20 points
-   * Mood          15 points
-   * Activity      15 points
-   * Sleep         10 points
-   * Streak         5 points
-   * Check-in       5 points
-   *
-   * Total = 100
-   */
-
-  const waterProgress =
-    Math.min(water / 8, 1);
-
-  const walkingScore = Math.round(
-    stepProgress * 30,
-  );
-
-  const hydrationScore = Math.round(
-    waterProgress * 20,
-  );
-
-  const moodScore =
-    mood === 'great'
-      ? 15
-      : mood === 'good'
-      ? 13
-      : mood === 'okay'
-      ? 9
-      : mood === 'care'
-      ? 6
-      : 0;
-
-  const activityScore =
-    activity === 'walked'
-      ? 15
-      : activity === 'movement'
-      ? 11
-      : activity === 'not-yet'
-      ? 3
-      : 0;
-
-  const sleepScore =
-    sleep === 'good'
-      ? 10
-      : sleep === 'okay'
-      ? 7
-      : sleep === 'not-enough'
-      ? 4
-      : 0;
-
-  const streakScore = Math.min(
-    streak,
-    5,
-  );
+  if (userError) throw userError;
+  if (!user) return EMPTY;
 
   const todayKey = getLocalDateKey();
 
-  const checkInCompletedToday =
-    lastCheckInDate === todayKey;
+  const startDate = new Date(`${todayKey}T00:00:00`);
+  startDate.setDate(startDate.getDate() - 30);
+  const startDateKey = `${startDate.getFullYear()}-${String(
+    startDate.getMonth() + 1,
+  ).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}`;
 
-  const checkInScore =
-    checkInCompletedToday
-      ? 5
-      : 0;
+  const [
+    { data: stepRows, error: stepsError },
+    { data: profile, error: profileError },
+    { data: healthCheckIn, error: healthError },
+  ] = await Promise.all([
+    supabase
+      .from('daily_steps')
+      .select('step_date, steps')
+      .eq('user_id', user.id)
+      .gte('step_date', startDateKey)
+      .lte('step_date', todayKey)
+      .order('step_date', { ascending: false }),
+    supabase
+      .from('profiles')
+      .select('daily_step_goal, points')
+      .eq('id', user.id)
+      .maybeSingle(),
+    supabase
+      .from('daily_health_checkins')
+      .select('checkin_date, mood, water, activity, sleep')
+      .eq('user_id', user.id)
+      .eq('checkin_date', todayKey)
+      .maybeSingle(),
+  ]);
 
-  const healthScore = Math.min(
-    100,
-    walkingScore +
-      hydrationScore +
-      moodScore +
-      activityScore +
-      sleepScore +
-      streakScore +
-      checkInScore,
+  if (stepsError) throw stepsError;
+  if (profileError) throw profileError;
+  if (healthError) throw healthError;
+
+  const todaySteps =
+    (stepRows ?? []).find((row) => row.step_date === todayKey)?.steps ?? 0;
+
+  const dailyGoal =
+    typeof profile?.daily_step_goal === 'number' && profile.daily_step_goal > 0
+      ? profile.daily_step_goal
+      : 4000;
+
+  return {
+    signedIn: true,
+    steps: Math.max(0, Number(todaySteps) || 0),
+    goal: dailyGoal,
+    streak: getStreakFromSteps(
+      (stepRows ?? []).map((row) => ({ step_date: row.step_date, steps: row.steps })),
+      todayKey,
+    ),
+    water: healthCheckIn ? Math.max(0, Number(healthCheckIn.water) || 0) : 0,
+    mood: typeof healthCheckIn?.mood === 'string' ? healthCheckIn.mood : '',
+    activity: typeof healthCheckIn?.activity === 'string' ? healthCheckIn.activity : '',
+    sleep: typeof healthCheckIn?.sleep === 'string' ? healthCheckIn.sleep : '',
+    lastCheckInDate: healthCheckIn?.checkin_date ?? '',
+    points: Math.max(0, Number(profile?.points) || 0),
+  };
+}
+
+/**
+ * Canonical Health Score — same model as the Health tab.
+ * Walking 30 · Hydration 20 · Mood 15 · Activity 15 · Sleep 10 · Streak 5 · Check-in 5
+ */
+function computeHealthScore(d: HomeData, stepProgress: number, checkedIn: boolean) {
+  const hydration = Math.round(Math.min(d.water / WATER_TARGET, 1) * 20);
+  const walking = Math.round(stepProgress * 30);
+  const mood =
+    d.mood === 'great' ? 15 : d.mood === 'good' ? 13 : d.mood === 'okay' ? 9 : d.mood === 'care' ? 6 : 0;
+  const activity =
+    d.activity === 'walked' ? 15 : d.activity === 'movement' ? 11 : d.activity === 'not-yet' ? 3 : 0;
+  const sleep =
+    d.sleep === 'good' ? 10 : d.sleep === 'okay' ? 7 : d.sleep === 'not-enough' ? 4 : 0;
+  const streak = Math.min(d.streak, 5);
+  const checkIn = checkedIn ? 5 : 0;
+
+  return Math.min(100, walking + hydration + mood + activity + sleep + streak + checkIn);
+}
+
+const fmt = (n: number) => n.toLocaleString('en-IN');
+
+/* ------------------------------------------------------------------ */
+/* Screen                                                             */
+/* ------------------------------------------------------------------ */
+
+export default function HomeScreen() {
+  const router = useRouter();
+
+  const [data, setData] = useState<HomeData>(EMPTY);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [refreshing, setRefreshing] = useState(false);
+  const hasLoaded = useRef(false);
+
+  const load = useCallback(async () => {
+    try {
+      const next = await fetchHomeData();
+      setData(next);
+      setStatus('ready');
+      hasLoaded.current = true;
+    } catch (error) {
+      console.log('Could not load Chalega home data:', error);
+      // Keep showing the last good data on a background refresh failure.
+      if (!hasLoaded.current) setStatus('error');
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+      const interval = setInterval(load, REFRESH_INTERVAL_MS);
+      return () => clearInterval(interval);
+    }, [load]),
   );
 
-  const missionProgress = missionCompleted
-    ? 100
-    : Math.round(stepProgress * 100);
-
-  const missionMessage = missionCompleted
-    ? '🎉 Mission complete!'
-    : `${remainingSteps.toLocaleString(
-        'en-IN'
-      )} steps remaining`;
-
-  const openMissions = () => {
-    router.push('/missions');
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
   };
 
-  const openWalking = () => {
-    router.push('/walking');
-  };
-
-  const openCompetitions = () => {
-    router.push('/competitions?from=home');
-  };
-
-  const openRewards = () => {
-    router.push('/rewards');
-  };
-
-  const openPointsActivity = () => {
-    router.push('/points-activity');
-  };
-
-  const openHealth = () => {
-    router.push('/explore');
-  };
-
-  const openShop = () => {
-    router.push('/shop');
-  };
-
-  const openGarden = () => {
-    router.push('/garden');
-  };
-
-  const openOrders = () => {
-    router.push('/orders');
-  };
+  const goal = data.goal > 0 ? data.goal : 4000;
+  const stepProgress = Math.min(data.steps / goal, 1);
+  const remaining = Math.max(goal - data.steps, 0);
+  const goalReached = data.steps >= goal;
+  const checkedInToday = data.lastCheckInDate === getLocalDateKey();
+  const healthScore = computeHealthScore(data, stepProgress, checkedInToday);
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
-      >
-
-        {/* HEADER */}
-
-        <View style={styles.header}>
-          <View style={styles.headerText}>
-            <Image
-              source={require("../../assets/images/icon.png")}
-              style={styles.homeLogo}
-              resizeMode="contain"
-            />
-
-            <Text style={styles.greeting}>
-              Good morning 👋
-            </Text>
-
-            <Text style={styles.subtitle}>
-              MOVE PEOPLE • LIVE HEALTHIER
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            style={styles.pointsButton}
-            onPress={openRewards}
-          >
-            <Text style={styles.pointsIcon}>
-              🏆
-            </Text>
-
-            <Text style={styles.pointsNumber}>
-              {points}
-            </Text>
-
-            <Text style={styles.pointsLabel}>
-              COINS
-            </Text>
-          </TouchableOpacity>
+    <Screen refreshing={refreshing} onRefresh={onRefresh}>
+      {/* Header */}
+      <View style={styles.header}>
+        <View style={styles.flex}>
+          <AppText variant="overline" tone="primary">
+            Chalega Kolkata
+          </AppText>
+          <AppText variant="title" accessibilityRole="header" style={styles.mt4}>
+            {getGreeting()}
+          </AppText>
         </View>
 
-        {/* TODAY'S MOVEMENT */}
-
-        <View style={styles.scoreCard}>
-          <View style={styles.scoreLeft}>
-            <Text style={styles.cardEyebrow}>
-              TODAY'S MOVEMENT
-            </Text>
-
-            <Text style={styles.scoreNumber}>
-              {steps.toLocaleString('en-IN')}
-            </Text>
-
-            <Text style={styles.scoreOutOf}>
-              / {safeGoal.toLocaleString('en-IN')} steps
-            </Text>
-
-            <Text style={styles.scoreMessage}>
-              {missionCompleted
-                ? 'Amazing! You reached your daily walking goal.'
-                : `${remainingSteps.toLocaleString('en-IN')} steps to reach today's goal.`}
-            </Text>
-
-            <View style={styles.heroHealthBadge}>
-              <View style={styles.heroHealthDot} />
-              <Text style={styles.heroHealthText}>
-                Health Score {healthScore}/100
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.scoreCircle}>
-            <Text style={styles.scoreCircleText}>
-              {Math.round(stepProgress * 100)}%
-            </Text>
-
-            <Text style={styles.scoreCircleLabel}>
-              GOAL
-            </Text>
-          </View>
-        </View>
-
-        {/* COMPETITION HQ */}
-
-        <TouchableOpacity
-          style={styles.competitionCard}
-          onPress={openCompetitions}
-          activeOpacity={0.9}
+        <Card
+          onPress={() => router.push('/rewards')}
+          accessibilityLabel={`${fmt(data.points)} Chalega Points. Open rewards`}
+          padded={false}
+          style={styles.pointsChip}
         >
-          <View style={styles.competitionIconBox}>
-            <Text style={styles.competitionEmoji}>🏆</Text>
-          </View>
+          <Ionicons name="star" size={16} color={colors.points} />
+          <AppText variant="bodyStrong" style={styles.tabular}>
+            {status === 'ready' ? fmt(data.points) : '—'}
+          </AppText>
+          <AppText variant="caption" tone="muted">
+            pts
+          </AppText>
+        </Card>
+      </View>
 
-          <View style={styles.competitionText}>
-            <Text style={styles.competitionEyebrow}>
-              CHALEGA COMPETITION
-            </Text>
-
-            <Text style={styles.competitionTitle}>
-              Walk. Compete. Win.
-            </Text>
-
-            <Text style={styles.competitionSubtitle}>
-              Your verified steps can put you on today's podium.
-            </Text>
-
-            <View style={styles.competitionMetaRow}>
-              <Text style={styles.competitionMeta}>
-                1st • 2nd • 3rd
-              </Text>
-
-              <Text style={styles.competitionOpen}>
-                OPEN →
-              </Text>
-            </View>
-          </View>
-        </TouchableOpacity>
-
-        {/* GARDENVERSE */}
-        <TouchableOpacity
-          style={styles.gardenVerseCard}
-          onPress={openGarden}
-          activeOpacity={0.9}
-        >
-          <View style={styles.gardenVerseIcon}>
-            <Text style={styles.gardenVerseEmoji}>🌌</Text>
-          </View>
-          <View style={styles.gardenVerseBody}>
-            <Text style={styles.gardenVerseEyebrow}>CHALEGA GARDENVERSE</Text>
-            <Text style={styles.gardenVerseTitle}>Grow your own little universe.</Text>
-            <Text style={styles.gardenVerseText}>Add a plant, care for it and make your home part of a greener Kolkata.</Text>
-          </View>
-          <Text style={styles.gardenVerseArrow}>OPEN →</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={{marginTop:12,padding:15,borderRadius:20,backgroundColor:'#FFF8E8',borderWidth:1,borderColor:'#F1D48D',flexDirection:'row',alignItems:'center'}}
-          onPress={() => router.push('/home-kitchens')}
-          activeOpacity={0.9}
-        >
-          <View style={{width:48,height:48,borderRadius:16,backgroundColor:'#FFFFFF',alignItems:'center',justifyContent:'center',marginRight:12}}>
-            <Text style={{fontSize:25}}>👩‍🍳</Text>
-          </View>
-          <View style={{flex:1}}>
-            <Text style={{fontSize:9,fontWeight:'900',letterSpacing:1,color:'#7A5600'}}>CHALEGA COMMUNITY COMMERCE</Text>
-            <Text style={{marginTop:3,fontSize:18,fontWeight:'900',color:'#182B3D'}}>Home Kitchens</Text>
-            <Text style={{marginTop:2,fontSize:11,lineHeight:16,color:'#775E2A'}}>Discover verified home-cooked food from your neighbourhood.</Text>
-          </View>
-          <Text style={{fontSize:20,fontWeight:'900',color:'#182B3D'}}>→</Text>
-        </TouchableOpacity>
-
-        {/* TODAY'S MISSION */}
-
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            TODAY'S MISSION
-          </Text>
-
-          <TouchableOpacity
-            onPress={openMissions}
-          >
-            <Text style={styles.viewAll}>
-              VIEW ALL →
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <TouchableOpacity
-          style={[
-            styles.missionCard,
-            missionCompleted &&
-              styles.missionCardComplete,
-          ]}
-          onPress={openMissions}
-          activeOpacity={0.9}
-        >
-          <View style={styles.missionTop}>
-            <View
-              style={[
-                styles.missionIcon,
-                missionCompleted &&
-                  styles.missionIconComplete,
-              ]}
-            >
-              <Text style={styles.missionEmoji}>
-                {missionCompleted
-                  ? '🏆'
-                  : '🎯'}
-              </Text>
-            </View>
-
-            <View style={styles.missionText}>
-              <Text style={styles.missionTitle}>
-                {missionCompleted
-                  ? 'Mission complete!'
-                  : `Walk ${safeGoal.toLocaleString(
-                      'en-IN'
-                    )} steps`}
-              </Text>
-
-              <Text style={styles.missionSubtitle}>
-                {missionCompleted
-                  ? 'Amazing work. Keep your streak alive.'
-                  : 'Complete your walking mission today.'}
-              </Text>
-            </View>
-
-            <Text style={styles.missionArrow}>
-              ›
-            </Text>
-          </View>
-
-          <View style={styles.progressBackground}>
-            <View
-              style={[
-                styles.progressFill,
-                missionCompleted &&
-                  styles.progressComplete,
-                {
-                  width: `${missionProgress}%`,
-                },
-              ]}
-            />
-          </View>
-
-          <View style={styles.progressRow}>
-            <Text style={styles.progressText}>
-              {steps.toLocaleString('en-IN')} steps
-            </Text>
-
-            <Text style={styles.progressText}>
-              +40 COINS
-            </Text>
-          </View>
-
-          <View style={styles.missionBottom}>
-            <Text style={styles.remainingText}>
-              {missionMessage}
-            </Text>
-
-            <Text style={styles.openText}>
-              OPEN →
-            </Text>
-          </View>
-        </TouchableOpacity>
-
-        {/* CONNECTION STATUS */}
-
-        <View style={styles.connectedCard}>
-          <View style={styles.connectedDot} />
-
-          <View style={styles.connectedText}>
-            <Text style={styles.connectedTitle}>
-              CHALEGA SYSTEM CONNECTED
-            </Text>
-
-            <Text style={styles.connectedSubtitle}>
-              Walking • Missions • Points • Rewards
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            onPress={openRewards}
-          >
-            <Text style={styles.connectedArrow}>
-              ›
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* QUICK ACTIONS */}
-
-        <Text style={styles.sectionTitle}>
-          QUICK ACTIONS
-        </Text>
-
-        <View style={styles.quickGrid}>
-
-          <TouchableOpacity
-            style={[
-              styles.quickCard,
-              styles.quickWalking,
-            ]}
-            onPress={openWalking}
-          >
-            <Image
-              source={require("../../assets/quick-actions/walking.png")}
-              style={styles.quickImage}
-              resizeMode="contain"
-            />
-
-            <Text style={styles.quickTitle}>
-              Walking
-            </Text>
-
-            <Text style={styles.quickText}>
-              {steps.toLocaleString('en-IN')} steps
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.quickCard,
-              styles.quickMissions,
-            ]}
-            onPress={openMissions}
-          >
-            <Image
-              source={require("../../assets/quick-actions/missions.png")}
-              style={styles.quickImage}
-              resizeMode="contain"
-            />
-
-            <Text style={styles.quickTitle}>
-              Missions
-            </Text>
-
-            <Text style={styles.quickText}>
-              {missionCompleted
-                ? 'Completed today'
-                : '+93 points available'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.quickCard,
-              styles.quickHealth,
-            ]}
-            onPress={openHealth}
-          >
-            <Image
-              source={require("../../assets/quick-actions/health.png")}
-              style={styles.quickImage}
-              resizeMode="contain"
-            />
-
-            <Text style={styles.quickTitle}>
-              Health
-            </Text>
-
-            <Text style={styles.quickText}>
-              Learn & improve
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.quickCard,
-              styles.quickRewards,
-            ]}
-            onPress={openRewards}
-          >
-            <Image
-              source={require("../../assets/quick-actions/rewards.png")}
-              style={styles.quickImage}
-              resizeMode="contain"
-            />
-
-            <Text style={styles.quickTitle}>
-              Rewards
-            </Text>
-
-            <Text style={styles.quickText}>
-              {points} points
-            </Text>
-          </TouchableOpacity>
-
-        </View>
-
-        {/* HYDRATION */}
-
-        <View style={styles.hydrationCard}>
-
-          <View style={styles.hydrationHeader}>
-            <View>
-              <Text style={styles.hydrationEyebrow}>
-                HYDRATION
-              </Text>
-
-              <Text style={styles.hydrationTitle}>
-                Drink more water 💧
-              </Text>
-            </View>
-
-            <Text style={styles.hydrationCount}>
-              {water}/8
-            </Text>
-          </View>
-
-          <View style={styles.waterRow}>
-            {Array.from(
-              { length: 8 },
-              (_, index) => (
-                <View
-                  key={index}
-                  style={[
-                    styles.waterGlass,
-                    index < water &&
-                      styles.waterGlassFilled,
-                  ]}
-                >
-                  <Text style={styles.waterGlassText}>
-                    {index < water
-                      ? '💧'
-                      : '○'}
-                  </Text>
+      {status === 'error' ? (
+        <Card>
+          <ErrorState
+            title="We couldn't load today's progress"
+            message="Check your internet connection, then pull down or tap retry."
+            onRetry={() => {
+              setStatus('loading');
+              load();
+            }}
+          />
+        </Card>
+      ) : (
+        <>
+          {/* Today hero */}
+          <Card variant="hero" style={styles.hero}>
+            <View style={styles.heroTop}>
+              <AppText variant="overline" tone="onDarkMuted">
+                Today’s walk
+              </AppText>
+              {status === 'ready' ? (
+                <View style={styles.scorePill}>
+                  <Ionicons name="heart" size={12} color={palette.tealBright} />
+                  <AppText variant="caption" tone="onDark" style={styles.bold}>
+                    Health score {healthScore}
+                  </AppText>
                 </View>
-              )
+              ) : null}
+            </View>
+
+            {status === 'loading' ? (
+              <View style={styles.heroSkeleton}>
+                <Skeleton height={40} width="55%" style={styles.darkSkeleton} />
+                <Skeleton height={8} style={styles.darkSkeleton} />
+              </View>
+            ) : (
+              <>
+                <View style={styles.stepsRow}>
+                  <AppText variant="metric" tone="onDark" style={styles.tabular}>
+                    {fmt(data.steps)}
+                  </AppText>
+                  <AppText tone="onDarkMuted" style={styles.stepsGoal}>
+                    / {fmt(goal)} steps
+                  </AppText>
+                </View>
+
+                <ProgressBar
+                  value={stepProgress}
+                  color={goalReached ? palette.limeBright : palette.tealBright}
+                  track={palette.midnight3}
+                  height={10}
+                  accessibilityLabel="Daily step goal progress"
+                />
+
+                <AppText tone="onDarkMuted" style={styles.mt12}>
+                  {goalReached
+                    ? 'Daily goal reached. Well walked!'
+                    : `${fmt(remaining)} steps to go today.`}
+                </AppText>
+              </>
             )}
+
+            <Button
+              label={goalReached ? 'View walk' : 'Start walking'}
+              icon="walk"
+              variant="onDark"
+              onPress={() => router.push('/walking')}
+              style={styles.mt16}
+            />
+          </Card>
+
+          {/* Today at a glance */}
+          <View style={styles.statRow}>
+            <Stat
+              label="Streak"
+              icon="flame"
+              tone="streak"
+              value={status === 'loading' ? '—' : `${data.streak} ${data.streak === 1 ? 'day' : 'days'}`}
+              onPress={() => router.push('/missions')}
+            />
+            <Stat
+              label="Check-in"
+              icon={checkedInToday ? 'checkmark-circle' : 'heart-outline'}
+              tone={checkedInToday ? 'success' : 'primary'}
+              value={status === 'loading' ? '—' : checkedInToday ? 'Done' : 'To do'}
+              onPress={() => router.push('/daily-health-checkin')}
+            />
           </View>
 
-          <Text style={styles.hydrationHint}>
-            Hydration contributes to your Health Score.
-          </Text>
+          {/* Hydration */}
+          <Card
+            onPress={() => router.push('/daily-health-checkin')}
+            accessibilityLabel={`Water: ${data.water} of ${WATER_TARGET} glasses. Update in health check-in`}
+            style={styles.mt12}
+          >
+            <View style={styles.rowBetween}>
+              <View style={styles.rowGap}>
+                <Ionicons name="water" size={18} color={colors.info} />
+                <AppText variant="bodyStrong">Water today</AppText>
+              </View>
+              <AppText variant="bodyStrong" style={styles.tabular}>
+                {data.water}/{WATER_TARGET}
+                <AppText variant="caption" tone="muted"> glasses</AppText>
+              </AppText>
+            </View>
+            <View style={styles.mt12}>
+              <SegmentedProgress total={WATER_TARGET} filled={data.water} />
+            </View>
+          </Card>
 
-        </View>
+          {/* Quick actions */}
+          <Card padded={false} style={[styles.mt12, styles.tiles]}>
+            <Tile label="Missions" icon="flag" tone="primary" onPress={() => router.push('/missions')} />
+            <Tile label="Rewards" icon="gift" tone="points" onPress={() => router.push('/rewards')} />
+            <Tile label="Health" icon="heart" tone="danger" onPress={() => router.push('/explore')} />
+            <Tile label="Compete" icon="trophy" tone="streak" onPress={() => router.push('/competitions?from=home')} />
+          </Card>
 
-        {/* STREAK */}
-
-        <TouchableOpacity
-          style={styles.streakCard}
-          onPress={openMissions}
-          activeOpacity={0.9}
-        >
-          <View style={styles.streakIconBox}>
-            <Text style={styles.streakEmoji}>
-              🔥
-            </Text>
-          </View>
-
-          <View style={styles.streakText}>
-            <Text style={styles.streakLabel}>
-              YOUR STREAK
-            </Text>
-
-            <Text style={styles.streakNumber}>
-              {streak} DAYS
-            </Text>
-
-            <Text style={styles.streakMessage}>
-              Keep your healthy habit alive today.
-            </Text>
-          </View>
-
-          <Text style={styles.streakArrow}>
-            ›
-          </Text>
-        </TouchableOpacity>
-
-        {/* COMMUNITY */}
-
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            CHALEGA COMMUNITY
-          </Text>
-
-          <Text style={styles.sectionTitle}>
-            TOGETHER
-          </Text>
-        </View>
-
-        <View style={styles.communityCard}>
-
-          <View style={styles.communityIcon}>
-            <Text style={styles.communityEmoji}>
-              🏙️
-            </Text>
-          </View>
-
-          <View style={styles.communityText}>
-            <Text style={styles.communityTitle}>
-              You're not walking alone.
-            </Text>
-
-            <Text style={styles.communitySubtitle}>
-              1,284 people are moving today.
-            </Text>
-
-            <View
-              style={styles.communityProgress}
-            >
-              <View
-                style={styles.communityProgressFill}
+          {/* Today's mission */}
+          <SectionHeader
+            title="Today’s mission"
+            actionLabel="All missions"
+            onAction={() => router.push('/missions')}
+          />
+          <Card onPress={() => router.push('/missions')} accessibilityLabel="Open daily missions">
+            <View style={styles.rowBetween}>
+              <View style={styles.flex}>
+                <AppText variant="subheading">Walk {fmt(goal)} steps</AppText>
+                <AppText variant="caption" tone="muted" style={styles.mt4}>
+                  Complete your daily goal to earn Chalega Points.
+                </AppText>
+              </View>
+              <StatusPill
+                label={goalReached ? 'Complete' : `${Math.round(stepProgress * 100)}%`}
+                tone={goalReached ? 'success' : 'primary'}
+                icon={goalReached ? 'checkmark' : undefined}
               />
             </View>
-
-            <Text style={styles.communityNumbers}>
-              76,420 / 100,000 community steps
-            </Text>
-          </View>
-
-        </View>
-
-        {/* AD SPACE */}
-
-        <View style={styles.adCard}>
-
-          <Text style={styles.adLabel}>
-            HEALTH PARTNER
-          </Text>
-
-          <View style={styles.adInner}>
-
-            <View style={styles.adIconBox}>
-              <Text style={styles.adIcon}>
-                📢
-              </Text>
+            <View style={styles.mt12}>
+              <ProgressBar
+                value={stepProgress}
+                color={goalReached ? colors.success : colors.primary}
+                accessibilityLabel="Walking mission progress"
+              />
             </View>
+          </Card>
 
-            <View style={styles.adTextBox}>
-              <Text style={styles.adTitle}>
-                YOUR BUSINESS HERE
-              </Text>
+          {/* Community */}
+          <SectionHeader title="In your community" />
+          <Card padded={false}>
+            <ListRow
+              icon="leaf"
+              tone="success"
+              title="GardenVerse"
+              subtitle="Learn to grow and care for plants at home"
+              onPress={() => router.push('/garden')}
+            />
+            <ListRow
+              divider
+              icon="basket"
+              tone="primary"
+              title="Community Market"
+              subtitle="Produce grown by Kolkata residents"
+              onPress={() => router.push('/community-market')}
+            />
+            <ListRow
+              divider
+              icon="restaurant"
+              tone="points"
+              title="Home Kitchens"
+              subtitle="Home-cooked food from your neighbourhood"
+              onPress={() => router.push('/home-kitchens')}
+            />
+            <ListRow
+              divider
+              icon="location"
+              tone="info"
+              title="My KMC Ward"
+              subtitle="Your ward and local activity"
+              onPress={() => router.push('/kmc-ward')}
+            />
+          </Card>
 
-              <Text style={styles.adText}>
-                Sponsor a healthy mission and reach
-                people in your community.
-              </Text>
-            </View>
+          {/* Shop */}
+          <SectionHeader title="Shop" />
+          <Card padded={false}>
+            <ListRow
+              icon="bag-handle"
+              tone="primary"
+              title="Health Shop"
+              subtitle="Everyday products for an active lifestyle"
+              onPress={() => router.push('/shop')}
+            />
+            <ListRow
+              divider
+              icon="receipt"
+              tone="neutral"
+              title="My orders"
+              subtitle="Track and review your orders"
+              onPress={() => router.push('/customer-orders')}
+            />
+          </Card>
 
-            <TouchableOpacity
-              style={styles.adButton}
-              onPress={() => {
-                router.push('/missions');
-              }}
-            >
-              <Text style={styles.adButtonText}>
-                EXPLORE
-              </Text>
-            </TouchableOpacity>
-
-          </View>
-
-        </View>
-
-        {/* SHOP */}
-
-        <TouchableOpacity
-          style={styles.shopPromo}
-          onPress={openShop}
-          activeOpacity={0.9}
-        >
-
-          <View style={styles.shopPromoText}>
-
-            <Text style={styles.shopPromoEyebrow}>
-              CHALEGA KOLKATA HEALTH SHOP
-            </Text>
-
-            <Text style={styles.shopPromoTitle}>
-              Products that support a healthier
-              lifestyle.
-            </Text>
-
-            <Text style={styles.shopPromoButton}>
-              EXPLORE SHOP →
-            </Text>
-
-          </View>
-
-          <Text style={styles.shopPromoEmoji}>
-            🛍️
-          </Text>
-
-        </TouchableOpacity>
-
-        {/* ORDERS */}
-
-        <TouchableOpacity
-          style={styles.ordersButton}
-          onPress={openOrders}
-        >
-
-          <Text style={styles.ordersIcon}>
-            📦
-          </Text>
-
-          <View style={styles.ordersText}>
-            <Text style={styles.ordersTitle}>
-              My Orders
-            </Text>
-
-            <Text style={styles.ordersSubtitle}>
-              Track your Chalega purchases
-            </Text>
-          </View>
-
-          <Text style={styles.ordersArrow}>
-            ›
-          </Text>
-
-        </TouchableOpacity>
-
-        {/* FOOTER */}
-
-        <View style={styles.footer}>
-
-          <Text style={styles.footerBrand}>
-            CHALEGA KOLKATA
-          </Text>
-
-          <Text style={styles.footerTagline}>
-            MOVE PEOPLE • LIVE HEALTHIER
-          </Text>
-
-          <Text style={styles.footerText}>
-            Walk more • Live better • Stay healthy
-          </Text>
-
-        </View>
-
-      </ScrollView>
-    </SafeAreaView>
+          <AppText variant="caption" tone="subtle" align="center" style={styles.footer}>
+            Move people · Healthy communities · A brighter tomorrow
+          </AppText>
+        </>
+      )}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: BRAND.cream,
-  },
-
-  content: {
-    paddingHorizontal: 18,
-    paddingTop: 6,
-    paddingBottom: 58,
-  },
-
+  flex: { flex: 1 },
+  bold: { fontWeight: '700' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  mt4: { marginTop: space.xs },
+  mt12: { marginTop: space.md },
+  mt16: { marginTop: space.lg },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: space.md,
+    marginBottom: space.xl,
+  },
+  pointsChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+  },
+  hero: { padding: space.xl, borderRadius: radius.xl },
+  heroTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
-    paddingTop: 0,
   },
-
-  headerText: {
-    flex: 1,
-  },
-
-  homeLogo: {
-    width: 72,
-    height: 72,
-    marginBottom: 4,
-  },
-
-  brand: {
-    color: BRAND.teal,
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 2.5,
-  },
-
-  greeting: {
-    color: '#102A43',
-    fontSize: 23,
-    fontWeight: '900',
-    marginTop: 0,
-    letterSpacing: -0.6,
-  },
-
-  subtitle: {
-    color: '#6B7280',
-    fontSize: 10.5,
-    fontWeight: '700',
-    marginTop: 1,
-    letterSpacing: 0.15,
-  },
-
-  pointsButton: {
-    width: 76,
-    minHeight: 76,
-    backgroundColor: '#FFFDF8',
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: '#E9E1CF',
-    shadowColor: BRAND.shadow,
-    shadowOpacity: 0.08,
-    shadowRadius: 11,
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    elevation: 3,
-  },
-
-  pointsIcon: {
-    fontSize: 21,
-  },
-
-  pointsNumber: {
-    color: BRAND.ink,
-    fontSize: 16,
-    fontWeight: '900',
-    marginTop: 2,
-  },
-
-  pointsLabel: {
-    color: BRAND.muted,
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 1,
-  },
-
-  gardenVerseCard: {
-    marginTop: 14,
-    padding: 15,
-    borderRadius: 20,
-    backgroundColor: '#EAF7EE',
-    borderWidth: 1,
-    borderColor: '#C9E5D1',
+  scorePill: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: space.sm + 2,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: palette.midnight2,
   },
-
-  gardenVerseIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 15,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 11,
-  },
-
-  gardenVerseEmoji: { fontSize: 24 },
-
-  gardenVerseBody: { flex: 1 },
-
-  gardenVerseEyebrow: {
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1,
-    color: '#24633A',
-  },
-
-  gardenVerseTitle: {
-    marginTop: 2,
-    fontSize: 17,
-    fontWeight: '900',
-    color: '#123C25',
-  },
-
-  gardenVerseText: {
-    marginTop: 2,
-    fontSize: 11,
-    lineHeight: 15,
-    color: '#4C6B57',
-  },
-
-  gardenVerseArrow: {
-    marginLeft: 8,
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#1A7040',
-  },
-
-  scoreCard: {
-    backgroundColor: '#102A43',
-    borderRadius: 28,
-    padding: 18,
-    minHeight: 178,
+  heroSkeleton: { gap: space.md, marginTop: space.md },
+  darkSkeleton: { backgroundColor: palette.midnight3 },
+  stepsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    shadowColor: BRAND.shadow,
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    shadowOffset: {
-      width: 0,
-      height: 7,
-    },
-    elevation: 5,
-  },
-
-  scoreLeft: {
-    flex: 1,
-  },
-
-  cardEyebrow: {
-    color: '#D7F7F1',
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 1.7,
-  },
-
-  scoreNumber: {
-    color: '#FFFFFF',
-    fontSize: 43,
-    fontWeight: '900',
-    marginTop: 3,
-    letterSpacing: -1,
-  },
-
-  scoreOutOf: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: '#D7F7F1',
-  },
-
-  scoreMessage: {
-    color: '#E6FAF6',
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '600',
-    marginTop: 7,
-    maxWidth: 205,
-  },
-
-  heroHealthBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    marginTop: 11,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.10)',
-  },
-
-  heroHealthDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: BRAND.green,
-    marginRight: 6,
-  },
-
-  heroHealthText: {
-    color: '#DCEAFF',
-    fontSize: 9,
-    fontWeight: '800',
-  },
-
-  scoreCircle: {
-    width: 116,
-    height: 116,
-    borderRadius: 58,
-    backgroundColor: '#FFFDF8',
-    borderWidth: 8,
-    borderColor: BRAND.orange,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: BRAND.shadow,
-    shadowOpacity: 0.14,
-    shadowRadius: 13,
-    shadowOffset: {
-      width: 0,
-      height: 5,
-    },
-    elevation: 5,
-  },
-
-  scoreCircleText: {
-    color: '#102A43',
-    fontSize: 28,
-    fontWeight: '900',
-  },
-
-  scoreCircleLabel: {
-    color: '#7A8490',
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 1.4,
-    marginTop: 2,
-  },
-
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    marginTop: 18,
-    marginBottom: 9,
-  },
-
-  sectionTitle: {
-    color: '#102A43',
-    fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: 0.1,
-  },
-
-  viewAll: {
-    color: BRAND.teal,
-    fontSize: 9,
-    fontWeight: '900',
-    marginBottom: 2,
-  },
-
-  competitionCard: {
-    backgroundColor: BRAND.midnight,
-    borderRadius: 23,
-    padding: 18,
-    marginTop: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E9E1CF',
-    shadowColor: BRAND.shadow,
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: {
-      width: 0,
-      height: 5,
-    },
-    elevation: 3,
-  },
-
-  competitionIconBox: {
-    width: 56,
-    height: 56,
-    borderRadius: 19,
-    backgroundColor: '#FFF0DE',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  competitionEmoji: {
-    fontSize: 29,
-  },
-
-  competitionText: {
-    flex: 1,
-    paddingLeft: 14,
-  },
-
-  competitionEyebrow: {
-    color: '#C87819',
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1.4,
-  },
-
-  competitionTitle: {
-    color: '#102A43',
-    fontSize: 17,
-    fontWeight: '900',
-    marginTop: 3,
-  },
-
-  competitionSubtitle: {
-    color: '#D7F7F1',
-    fontSize: 10,
-    lineHeight: 15,
-    marginTop: 3,
-  },
-
-  competitionMetaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 9,
-  },
-
-  competitionMeta: {
-    color: '#102A43',
-    fontSize: 10,
-    fontWeight: '900',
-  },
-
-  competitionOpen: {
-    color: BRAND.green,
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-
-  missionCard: {
-    backgroundColor: BRAND.white,
-    borderRadius: 23,
-    padding: 20,
-    shadowColor: BRAND.shadow,
-    shadowOpacity: 0.05,
-    shadowRadius: 9,
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    elevation: 2,
-  },
-
-  missionCardComplete: {
-    backgroundColor: BRAND.greenLight,
-  },
-
-  missionTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  missionIcon: {
-    width: 54,
-    height: 54,
-    borderRadius: 17,
-    backgroundColor: BRAND.orangeLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  missionIconComplete: {
-    backgroundColor: BRAND.greenLight,
-  },
-
-  missionEmoji: {
-    fontSize: 26,
-  },
-
-  missionText: {
-    flex: 1,
-    paddingLeft: 13,
-  },
-
-  missionTitle: {
-    color: BRAND.ink,
-    fontSize: 16,
-    fontWeight: '900',
-  },
-
-  missionSubtitle: {
-    color: BRAND.muted,
-    fontSize: 11,
-    marginTop: 4,
-    lineHeight: 16,
-  },
-
-  missionArrow: {
-    color: BRAND.teal,
-    fontSize: 30,
-    fontWeight: '300',
-  },
-
-  progressBackground: {
-    height: 10,
-    backgroundColor: '#E7EBEF',
-    borderRadius: 5,
-    marginTop: 20,
-    overflow: 'hidden',
-  },
-
-  progressFill: {
-    height: '100%',
-    backgroundColor: BRAND.blue,
-    borderRadius: 5,
-  },
-
-  progressComplete: {
-    backgroundColor: BRAND.green,
-  },
-
-  progressRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 7,
-  },
-
-  progressText: {
-    color: BRAND.muted,
-    fontSize: 10,
-    fontWeight: '700',
-  },
-
-  missionBottom: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 13,
-    alignItems: 'center',
-  },
-
-  remainingText: {
-    color: BRAND.muted,
-    fontSize: 10,
-    fontWeight: '700',
-  },
-
-  openText: {
-    color: BRAND.teal,
-    fontSize: 10,
-    fontWeight: '900',
-  },
-
-  connectedCard: {
-    backgroundColor: '#EAF8F0',
-    borderRadius: 16,
-    padding: 13,
-    marginTop: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  connectedDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: BRAND.green,
-  },
-
-  connectedText: {
-    flex: 1,
-    paddingLeft: 9,
-  },
-
-  connectedTitle: {
-    color: BRAND.green,
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 0.7,
-  },
-
-  connectedSubtitle: {
-    color: BRAND.muted,
-    fontSize: 9,
-    marginTop: 2,
-  },
-
-  connectedArrow: {
-    color: BRAND.green,
-    fontSize: 25,
-  },
-
-  quickGrid: {
-    flexDirection: 'row',
+    alignItems: 'baseline',
     flexWrap: 'wrap',
+    gap: space.sm,
+    marginTop: space.sm,
+    marginBottom: space.md,
+  },
+  stepsGoal: { fontWeight: '600' },
+  statRow: { flexDirection: 'row', gap: space.md, marginTop: space.md },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    gap: space.md,
   },
-
-  quickCard: {
-    width: '48.2%',
-    backgroundColor: '#FFFDF8',
-    borderRadius: 20,
-    padding: 14,
-    marginBottom: 10,
-    minHeight: 126,
-    borderWidth: 1,
-    borderColor: '#E6E0D4',
-    shadowColor: BRAND.shadow,
-    shadowOpacity: 0.06,
-    shadowRadius: 9,
-    shadowOffset: {
-      width: 0,
-      height: 3,
-    },
-    elevation: 2,
-  },
-
-  quickIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.24)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.34)',
-    shadowColor: BRAND.shadow,
-    shadowOpacity: 0.16,
-    shadowRadius: 7,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-
-  quickWalking: {
-    backgroundColor: '#F3F7FF',
-    borderColor: '#D7E5FF',
-  },
-
-  quickMissions: {
-    backgroundColor: '#FFF5EA',
-    borderColor: '#F7DEC2',
-  },
-
-  quickHealth: {
-    backgroundColor: '#EEF9F1',
-    borderColor: '#D6EEDC',
-  },
-
-  quickRewards: {
-    backgroundColor: '#FFF8E6',
-    borderColor: '#F2E2B5',
-  },
-
-  quickImage: {
-    width: 64,
-    height: 64,
-    marginBottom: -2,
-  },
-
-  quickTitle: {
-    color: BRAND.ink,
-    fontSize: 14,
-    fontWeight: '900',
-    marginTop: 7,
-  },
-
-  quickText: {
-    color: BRAND.muted,
-    fontSize: 10,
-    marginTop: 3,
-  },
-
-  hydrationCard: {
-    backgroundColor: '#FFFDF8',
-    borderRadius: 24,
-    padding: 19,
-    marginTop: 7,
-    borderWidth: 1,
-    borderColor: '#E9E5DC',
-  },
-
-  hydrationHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-
-  hydrationEyebrow: {
-    color: BRAND.teal,
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 1.5,
-  },
-
-  hydrationTitle: {
-    color: BRAND.ink,
-    fontSize: 17,
-    fontWeight: '900',
-    marginTop: 4,
-  },
-
-  hydrationCount: {
-    color: BRAND.teal,
-    fontSize: 23,
-    fontWeight: '900',
-  },
-
-  waterRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 18,
-  },
-
-  waterGlass: {
-    width: 30,
-    height: 38,
-    borderRadius: 9,
-    backgroundColor: '#EEF6F1',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  waterGlassFilled: {
-    backgroundColor: '#DDF3E5',
-  },
-
-  waterGlassText: {
-    fontSize: 17,
-  },
-
-  hydrationHint: {
-    color: '#999999',
-    fontSize: 10,
-    marginTop: 12,
-  },
-
-  streakCard: {
-    backgroundColor: '#FFF1D5',
-    borderRadius: 24,
-    padding: 18,
-    marginTop: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#F2D9A7',
-  },
-
-  streakIconBox: {
-    width: 54,
-    height: 54,
-    borderRadius: 18,
-    backgroundColor: BRAND.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  streakEmoji: {
-    fontSize: 28,
-  },
-
-  streakText: {
-    flex: 1,
-    paddingLeft: 14,
-  },
-
-  streakLabel: {
-    color: '#A06C00',
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1.5,
-  },
-
-  streakNumber: {
-    color: BRAND.ink,
-    fontSize: 21,
-    fontWeight: '900',
-    marginTop: 2,
-  },
-
-  streakMessage: {
-    color: BRAND.muted,
-    fontSize: 11,
-    marginTop: 2,
-  },
-
-  streakArrow: {
-    color: '#A06C00',
-    fontSize: 28,
-  },
-
-  communityCard: {
-    backgroundColor: BRAND.midnight,
-    borderRadius: 23,
-    padding: 20,
-    flexDirection: 'row',
-    shadowColor: BRAND.shadow,
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: {
-      width: 0,
-      height: 5,
-    },
-    elevation: 3,
-  },
-
-  communityIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 17,
-    backgroundColor: '#222222',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  communityEmoji: {
-    fontSize: 25,
-  },
-
-  communityText: {
-    flex: 1,
-    paddingLeft: 14,
-  },
-
-  communityTitle: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '900',
-  },
-
-  communitySubtitle: {
-    color: '#BDBDBD',
-    fontSize: 11,
-    lineHeight: 16,
-    marginTop: 4,
-  },
-
-  communityProgress: {
-    height: 7,
-    backgroundColor: '#333333',
-    borderRadius: 4,
-    marginTop: 12,
-    overflow: 'hidden',
-  },
-
-  communityProgressFill: {
-    width: '76%',
-    height: '100%',
-    backgroundColor: BRAND.white,
-    borderRadius: 4,
-  },
-
-  communityNumbers: {
-    color: '#AAAAAA',
-    fontSize: 9,
-    marginTop: 5,
-  },
-
-  adCard: {
-    marginTop: 20,
-  },
-
-  adLabel: {
-    color: '#999999',
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 1.5,
-    textAlign: 'center',
-    marginBottom: 6,
-  },
-
-  adInner: {
-    backgroundColor: BRAND.white,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#E4E8ED',
-    borderStyle: 'dashed',
-    padding: 15,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  adIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    backgroundColor: BRAND.cream,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  adIcon: {
-    fontSize: 21,
-  },
-
-  adTextBox: {
-    flex: 1,
-    paddingHorizontal: 11,
-  },
-
-  adTitle: {
-    color: '#333333',
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-
-  adText: {
-    color: BRAND.muted,
-    fontSize: 9,
-    lineHeight: 13,
-    marginTop: 3,
-  },
-
-  adButton: {
-    backgroundColor: BRAND.midnight,
-    borderRadius: 9,
-    paddingHorizontal: 9,
-    paddingVertical: 8,
-  },
-
-  adButtonText: {
-    color: '#FFFFFF',
-    fontSize: 8,
-    fontWeight: '900',
-  },
-
-  shopPromo: {
-    backgroundColor: '#2D73E8',
-    borderRadius: 25,
-    padding: 21,
-    marginTop: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    shadowColor: BRAND.shadow,
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: {
-      width: 0,
-      height: 5,
-    },
-    elevation: 3,
-  },
-
-  shopPromoText: {
-    flex: 1,
-  },
-
-  shopPromoEyebrow: {
-    color: '#BFEFE5',
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1.2,
-  },
-
-  shopPromoTitle: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontWeight: '900',
-    lineHeight: 23,
-    marginTop: 6,
-  },
-
-  shopPromoButton: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '900',
-    marginTop: 13,
-  },
-
-  shopPromoEmoji: {
-    fontSize: 48,
-    marginLeft: 8,
-  },
-
-  ordersButton: {
-    backgroundColor: '#FFFDF8',
-    borderRadius: 23,
-    padding: 17,
-    marginTop: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E9E5DC',
-  },
-
-  ordersIcon: {
-    fontSize: 24,
-  },
-
-  ordersText: {
-    flex: 1,
-    paddingLeft: 13,
-  },
-
-  ordersTitle: {
-    color: BRAND.ink,
-    fontSize: 15,
-    fontWeight: '900',
-  },
-
-  ordersSubtitle: {
-    color: BRAND.muted,
-    fontSize: 10,
-    marginTop: 3,
-  },
-
-  ordersArrow: {
-    color: BRAND.teal,
-    fontSize: 28,
-  },
-
-  footer: {
-    alignItems: 'center',
-    marginTop: 35,
-    paddingBottom: 15,
-  },
-
-  footerBrand: {
-    color: BRAND.teal,
-    fontSize: 14,
-    fontWeight: '900',
-    letterSpacing: 3,
-  },
-
-  footerTagline: {
-    color: BRAND.muted,
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 5,
-  },
-
-  footerText: {
-    color: '#AAAAAA',
-    fontSize: 10,
-    marginTop: 5,
-  },
+  rowGap: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  tiles: { flexDirection: 'row', padding: space.xs },
+  footer: { marginTop: space.xxxl },
 });

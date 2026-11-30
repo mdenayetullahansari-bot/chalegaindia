@@ -1,16 +1,21 @@
-import { BRAND } from '@/lib/brand';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Alert,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { supabase } from '@/lib/supabase';
+import {
+  AppText,
+  Button,
+  Card,
+  ErrorState,
+  IconBadge,
+  Screen,
+  ScreenHeader,
+  Stat,
+  colors,
+  radius,
+  space,
+} from '@/ui';
 
 const getLocalDateKey = () => {
   const now = new Date();
@@ -81,6 +86,7 @@ export default function DailyHealthCheckIn() {
   const [completed, setCompleted] = useState(false);
   const [savedScore, setSavedScore] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const todayKey = useMemo(
     () => getLocalDateKey(),
@@ -167,6 +173,7 @@ export default function DailyHealthCheckIn() {
   };
 
   const loadTodayCheckIn = async () => {
+    setLoadFailed(false);
     try {
       const {
         data: { user },
@@ -336,6 +343,7 @@ export default function DailyHealthCheckIn() {
         'Failed to load health check-in:',
         error
       );
+      setLoadFailed(true);
     }
   };
 
@@ -528,713 +536,257 @@ export default function DailyHealthCheckIn() {
     }
   };
 
-  const renderOptions = <
-    T extends string | number
-  >(
+  /* ---------------------------------------------------------------- */
+  /* UI — presentation only. Load, score and save logic is unchanged. */
+  /* ---------------------------------------------------------------- */
+
+  const answered = [mood, water, activity, sleep].filter((v) => v !== null && v !== '').length;
+  const allAnswered = answered === 4;
+
+  const renderChoices = <T extends string | number>(
     options: Option<T>[],
     selected: T | null,
     onSelect: (value: T) => void,
-    disabled = false
+    opts: { showEmoji?: boolean; equal?: boolean } = {},
   ) => (
-    <View style={styles.optionsWrap}>
-      {options.map(option => {
-        const selectedOption =
-          selected === option.value;
-
+    <View style={[styles.choices, opts.equal && styles.choicesEqual]} accessibilityRole="radiogroup">
+      {options.map((option) => {
+        const isSelected = selected === option.value;
         return (
-          <TouchableOpacity
+          <Pressable
             key={String(option.value)}
-            activeOpacity={0.8}
-            disabled={disabled}
-            onPress={() =>
-              onSelect(option.value)
-            }
-            style={[
-              styles.option,
-              selectedOption &&
-                styles.optionSelected,
-              disabled &&
-                styles.optionDisabled,
+            disabled={completed}
+            onPress={() => onSelect(option.value)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: isSelected, disabled: completed }}
+            aria-checked={isSelected}
+            accessibilityLabel={option.label}
+            style={({ pressed }) => [
+              styles.choice,
+              opts.equal && styles.choiceEqual,
+              isSelected && styles.choiceSelected,
+              completed && !isSelected && styles.choiceMuted,
+              pressed && styles.pressed,
             ]}
           >
-            {option.emoji ? (
-              <Text style={styles.optionEmoji}>
-                {option.emoji}
-              </Text>
+            {opts.showEmoji && option.emoji ? (
+              <AppText style={styles.choiceEmoji}>{option.emoji}</AppText>
             ) : null}
-
-            <Text
-              style={[
-                styles.optionText,
-                selectedOption &&
-                  styles.optionTextSelected,
-              ]}
+            <AppText
+              variant="caption"
+              style={[styles.bold, { color: isSelected ? colors.primary : colors.text }]}
             >
               {option.label}
-            </Text>
-
-            {selectedOption ? (
-              <View style={styles.checkCircle}>
-                <Text style={styles.checkText}>
-                  ✓
-                </Text>
-              </View>
+            </AppText>
+            {isSelected && !opts.equal ? (
+              <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
             ) : null}
-          </TouchableOpacity>
+          </Pressable>
         );
       })}
     </View>
   );
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView
-        contentContainerStyle={styles.container}
-        showsVerticalScrollIndicator={false}
+    <Screen
+      edges={['top', 'bottom']}
+      header={<ScreenHeader title="Daily check-in" subtitle="About 30 seconds" fallbackHref="/explore" />}
+      footer={
+        <View style={styles.footerBar}>
+          {completed ? (
+            <Button
+              label="Back to Health"
+              icon="arrow-back"
+              variant="secondary"
+              fullWidth
+              onPress={() => router.replace('/explore')}
+            />
+          ) : (
+            <>
+              <AppText variant="caption" tone="muted" style={styles.answered}>
+                {answered}/4 answered
+              </AppText>
+              <Button
+                label={saving ? 'Saving…' : 'Complete · +10 points'}
+                icon="checkmark"
+                loading={saving}
+                disabled={saving || !allAnswered}
+                onPress={completeCheckIn}
+                style={styles.flex}
+                fullWidth
+              />
+            </>
+          )}
+        </View>
+      }
+    >
+      {loadFailed ? (
+        <View style={styles.mb16}>
+          <ErrorState
+            compact
+            title="Couldn’t load today’s check-in"
+            message="Your answers may already be saved. Check your connection."
+            onRetry={() => loadTodayCheckIn()}
+          />
+        </View>
+      ) : null}
+
+      {completed ? (
+        <Card style={styles.doneCard}>
+          <View style={styles.row}>
+            <IconBadge name="checkmark-circle" tone="success" size="lg" />
+            <View style={styles.flex}>
+              <AppText variant="subheading">Today’s check-in is done</AppText>
+              <AppText variant="caption" tone="muted">
+                Your answers and today’s snapshot are saved.
+              </AppText>
+            </View>
+            {savedScore !== null ? (
+              <View style={styles.scoreBubble}>
+                <AppText variant="metricSm" tone="success" style={styles.tabular}>
+                  {savedScore}
+                </AppText>
+                <AppText variant="caption" tone="muted">
+                  /100
+                </AppText>
+              </View>
+            ) : null}
+          </View>
+        </Card>
+      ) : (
+        <AppText tone="muted" style={styles.mb16}>
+          There are no right or wrong answers. This is a quick daily reflection.
+        </AppText>
+      )}
+
+      <View style={styles.statRow}>
+        <Stat label="Steps" icon="walk" tone="primary" value={steps.toLocaleString('en-IN')} />
+        <Stat label="Goal" icon="flag" tone="neutral" value={goal.toLocaleString('en-IN')} />
+        <Stat label="Streak" icon="flame" tone="streak" value={String(streak)} />
+      </View>
+
+      <Question n={1} title="How are you feeling today?" done={mood !== null}>
+        {renderChoices(moodOptions, mood, setMood, { showEmoji: true })}
+      </Question>
+
+      <Question
+        n={2}
+        title="How much water have you had?"
+        hint="Glasses so far today"
+        done={water !== null}
       >
-        <View style={styles.header}>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => router.back()}
-            style={styles.backButton}
-          >
-            <Text style={styles.backText}>
-              ‹
-            </Text>
-          </TouchableOpacity>
+        {renderChoices(waterOptions, water, setWater, { equal: true })}
+      </Question>
 
-          <View style={styles.headerTextWrap}>
-            <Text style={styles.eyebrow}>
-              CHALEGA KOLKATA • DAILY WELLNESS
-            </Text>
+      <Question n={3} title="How active have you been?" done={activity !== null}>
+        {renderChoices(activityOptions, activity, setActivity)}
+      </Question>
 
-            <Text style={styles.title}>
-              Daily Health Check-in
-            </Text>
+      <Question n={4} title="How was your sleep?" done={sleep !== null}>
+        {renderChoices(sleepOptions, sleep, setSleep)}
+      </Question>
 
-            <Text style={styles.subtitle}>
-              Take 30 seconds to check in with yourself.
-            </Text>
-          </View>
-        </View>
+      <AppText variant="caption" tone="subtle" align="center" style={styles.disclaimer}>
+        This check-in is for everyday wellness tracking and is not a medical diagnosis.
+      </AppText>
+    </Screen>
+  );
+}
 
-        {completed ? (
-          <View style={styles.completedCard}>
-            <View style={styles.completedIcon}>
-              <Text style={styles.completedIconText}>
-                ✓
-              </Text>
-            </View>
-
-            <View style={styles.completedContent}>
-              <Text style={styles.completedTitle}>
-                Today’s check-in is complete
-              </Text>
-
-              <Text style={styles.completedText}>
-                Your wellness answers and today’s health snapshot have been saved.
-              </Text>
-
-              {savedScore !== null ? (
-                <Text style={styles.scoreSnapshot}>
-                  TODAY’S SCORE • {savedScore}/100
-                </Text>
-              ) : null}
-            </View>
-          </View>
-        ) : null}
-
-        <View style={styles.introCard}>
-          <Text style={styles.introEmoji}>
-            ❤️
-          </Text>
-
-          <View style={styles.introContent}>
-            <Text style={styles.introTitle}>
-              How are you doing today?
-            </Text>
-
-            <Text style={styles.introText}>
-              There are no right or wrong answers. This is simply a quick daily reflection.
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.snapshotCard}>
-          <View style={styles.snapshotHeader}>
-            <View>
-              <Text style={styles.snapshotEyebrow}>
-                TODAY’S SNAPSHOT
-              </Text>
-
-              <Text style={styles.snapshotTitle}>
-                Your activity so far
-              </Text>
-            </View>
-
-            <View style={styles.snapshotScore}>
-              <Text style={styles.snapshotScoreText}>
-                {savedScore ?? '—'}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.snapshotRow}>
-            <View style={styles.snapshotItem}>
-              <Text style={styles.snapshotLabel}>
-                STEPS
-              </Text>
-
-              <Text style={styles.snapshotValue}>
-                {steps.toLocaleString('en-IN')}
-              </Text>
-            </View>
-
-            <View style={styles.snapshotDivider} />
-
-            <View style={styles.snapshotItem}>
-              <Text style={styles.snapshotLabel}>
-                GOAL
-              </Text>
-
-              <Text style={styles.snapshotValue}>
-                {goal.toLocaleString('en-IN')}
-              </Text>
-            </View>
-
-            <View style={styles.snapshotDivider} />
-
-            <View style={styles.snapshotItem}>
-              <Text style={styles.snapshotLabel}>
-                STREAK
-              </Text>
-
-              <Text style={styles.snapshotValue}>
-                {streak}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        <View style={styles.questionCard}>
-          <View style={styles.questionNumber}>
-            <Text style={styles.questionNumberText}>
-              1
-            </Text>
-          </View>
-
-          <Text style={styles.question}>
-            How are you feeling today?
-          </Text>
-
-          {renderOptions(
-            moodOptions,
-            mood,
-            setMood,
-            completed
+function Question({
+  n,
+  title,
+  hint,
+  done,
+  children,
+}: {
+  n: number;
+  title: string;
+  hint?: string;
+  done: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Card style={styles.question}>
+      <View style={styles.qHead}>
+        <View style={[styles.qNum, done && styles.qNumDone]}>
+          {done ? (
+            <Ionicons name="checkmark" size={14} color={colors.surface} />
+          ) : (
+            <AppText variant="caption" style={styles.bold}>
+              {n}
+            </AppText>
           )}
         </View>
-
-        <View style={styles.questionCard}>
-          <View style={styles.questionNumber}>
-            <Text style={styles.questionNumberText}>
-              2
-            </Text>
-          </View>
-
-          <Text style={styles.question}>
-            How much water have you had today?
-          </Text>
-
-          <Text style={styles.questionHint}>
-            Choose the number of glasses so far.
-          </Text>
-
-          {renderOptions(
-            waterOptions,
-            water,
-            setWater,
-            completed
-          )}
+        <View style={styles.flex}>
+          <AppText variant="subheading" accessibilityRole="header">
+            {title}
+          </AppText>
+          {hint ? (
+            <AppText variant="caption" tone="muted">
+              {hint}
+            </AppText>
+          ) : null}
         </View>
-
-        <View style={styles.questionCard}>
-          <View style={styles.questionNumber}>
-            <Text style={styles.questionNumberText}>
-              3
-            </Text>
-          </View>
-
-          <Text style={styles.question}>
-            How active have you been today?
-          </Text>
-
-          {renderOptions(
-            activityOptions,
-            activity,
-            setActivity,
-            completed
-          )}
-        </View>
-
-        <View style={styles.questionCard}>
-          <View style={styles.questionNumber}>
-            <Text style={styles.questionNumberText}>
-              4
-            </Text>
-          </View>
-
-          <Text style={styles.question}>
-            How was your sleep?
-          </Text>
-
-          {renderOptions(
-            sleepOptions,
-            sleep,
-            setSleep,
-            completed
-          )}
-        </View>
-
-        {!completed ? (
-          <TouchableOpacity
-            activeOpacity={0.85}
-            disabled={saving}
-            onPress={completeCheckIn}
-            style={[
-              styles.submitButton,
-              saving &&
-                styles.submitButtonDisabled,
-            ]}
-          >
-            <Text style={styles.submitButtonText}>
-              {saving
-                ? 'SAVING...'
-                : 'COMPLETE CHECK-IN • +10 COINS'}
-            </Text>
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.doneButton}>
-            <Text style={styles.doneButtonText}>
-              ✓ CHECK-IN COMPLETED TODAY
-            </Text>
-          </View>
-        )}
-
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() =>
-            router.replace('/explore')
-          }
-          style={styles.dashboardButton}
-        >
-          <Text style={styles.dashboardButtonText}>
-            ← BACK TO HEALTH
-          </Text>
-        </TouchableOpacity>
-
-        <Text style={styles.disclaimer}>
-          This check-in is for everyday wellness tracking and is not a medical diagnosis.
-        </Text>
-      </ScrollView>
-    </SafeAreaView>
+      </View>
+      {children}
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#F7F5F0',
+  flex: { flex: 1 },
+  bold: { fontWeight: '700' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  pressed: { opacity: 0.75 },
+  mb16: { marginBottom: space.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  doneCard: {
+    backgroundColor: colors.successSoft,
+    borderColor: colors.successSoft,
+    marginBottom: space.lg,
   },
-
-  container: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 20,
-  },
-
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: BRAND.white,
+  scoreBubble: { alignItems: 'center' },
+  statRow: { flexDirection: 'row', gap: space.sm, marginBottom: space.lg },
+  question: { marginBottom: space.md },
+  qHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, marginBottom: space.md },
+  qNum: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
-    shadowColor: '#071522',
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    shadowOffset: {
-      width: 0,
-      height: 3,
-    },
-    elevation: 2,
+    marginTop: 1,
   },
-
-  backText: {
-    fontSize: 32,
-    lineHeight: 32,
-    color: '#0B1F33',
-    marginTop: -3,
-  },
-
-  headerTextWrap: {
-    flex: 1,
-  },
-
-  eyebrow: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-    color: BRAND.green,
-    marginBottom: 5,
-  },
-
-  title: {
-    fontSize: 27,
-    fontWeight: '900',
-    color: '#0B1F33',
-    letterSpacing: -0.5,
-  },
-
-  subtitle: {
-    marginTop: 5,
-    fontSize: 14,
-    lineHeight: 20,
-    color: '#6B7785',
-  },
-
-  introCard: {
+  qNumDone: { backgroundColor: colors.success },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  choicesEqual: { flexWrap: 'nowrap' },
+  choice: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0B1F33',
-    borderRadius: 22,
-    padding: 18,
-    marginBottom: 16,
-  },
-
-  introEmoji: {
-    fontSize: 30,
-    marginRight: 14,
-  },
-
-  introContent: {
-    flex: 1,
-  },
-
-  introTitle: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: BRAND.white,
-    marginBottom: 4,
-  },
-
-  introText: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: '#D9E4EF',
-  },
-
-  completedCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EAF7EE',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: '#BDE3C8',
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 16,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
-
-  completedIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    backgroundColor: BRAND.green,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 13,
-  },
-
-  completedIconText: {
-    fontSize: 25,
-    fontWeight: '900',
-    color: BRAND.white,
-  },
-
-  completedContent: {
-    flex: 1,
-  },
-
-  completedTitle: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: '#17662D',
-    marginBottom: 3,
-  },
-
-  completedText: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#39734A',
-  },
-
-  scoreSnapshot: {
-    fontSize: 10,
-    lineHeight: 15,
-    fontWeight: '900',
-    color: BRAND.green,
-    marginTop: 6,
-    letterSpacing: 0.7,
-  },
-
-  snapshotCard: {
-    backgroundColor: BRAND.white,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#E4E8ED',
-    padding: 16,
-    marginBottom: 16,
-  },
-
-  snapshotHeader: {
+  choiceEqual: { flex: 1, justifyContent: 'center', paddingHorizontal: 0 },
+  choiceSelected: { borderColor: colors.primary, borderWidth: 2, backgroundColor: colors.primarySoft },
+  choiceMuted: { opacity: 0.45 },
+  choiceEmoji: { fontSize: 18, lineHeight: 24 },
+  disclaimer: { marginTop: space.lg },
+  footerBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
+    gap: space.md,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
+    backgroundColor: colors.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
-
-  snapshotEyebrow: {
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 1.4,
-    color: BRAND.green,
-  },
-
-  snapshotTitle: {
-    marginTop: 4,
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#0B1F33',
-  },
-
-  snapshotScore: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    backgroundColor: BRAND.teal,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  snapshotScoreText: {
-    color: BRAND.white,
-    fontSize: 17,
-    fontWeight: '900',
-  },
-
-  snapshotRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  snapshotItem: {
-    flex: 1,
-  },
-
-  snapshotLabel: {
-    color: '#7A8793',
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 0.7,
-  },
-
-  snapshotValue: {
-    color: '#0B1F33',
-    fontSize: 17,
-    fontWeight: '900',
-    marginTop: 3,
-  },
-
-  snapshotDivider: {
-    width: 1,
-    height: 32,
-    backgroundColor: '#E4E8ED',
-    marginHorizontal: 12,
-  },
-
-  questionCard: {
-    backgroundColor: BRAND.white,
-    borderRadius: 20,
-    padding: 17,
-    marginBottom: 14,
-    shadowColor: '#071522',
-    shadowOpacity: 0.07,
-    shadowRadius: 10,
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    elevation: 2,
-  },
-
-  questionNumber: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    backgroundColor: '#FFF1E6',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-  },
-
-  questionNumberText: {
-    fontSize: 13,
-    fontWeight: '900',
-    color: '#F47B20',
-  },
-
-  question: {
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: '900',
-    color: '#0B1F33',
-  },
-
-  questionHint: {
-    fontSize: 12,
-    color: '#7A8793',
-    marginTop: 4,
-  },
-
-  optionsWrap: {
-    marginTop: 13,
-    gap: 9,
-  },
-
-  option: {
-    minHeight: 50,
-    borderWidth: 1,
-    borderColor: '#E4E8ED',
-    borderRadius: 15,
-    paddingHorizontal: 13,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: BRAND.white,
-  },
-
-  optionSelected: {
-    borderColor: BRAND.teal,
-    backgroundColor: '#EEF5FF',
-  },
-
-  optionDisabled: {
-    opacity: 0.92,
-  },
-
-  optionEmoji: {
-    fontSize: 21,
-    width: 32,
-  },
-
-  optionText: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#344454',
-  },
-
-  optionTextSelected: {
-    color: '#1559C5',
-    fontWeight: '900',
-  },
-
-  checkCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: BRAND.teal,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  checkText: {
-    color: BRAND.white,
-    fontSize: 15,
-    fontWeight: '900',
-  },
-
-  submitButton: {
-    minHeight: 56,
-    borderRadius: 18,
-    backgroundColor: BRAND.teal,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-    shadowColor: '#071522',
-    shadowOpacity: 0.16,
-    shadowRadius: 10,
-    shadowOffset: {
-      width: 0,
-      height: 5,
-    },
-    elevation: 4,
-  },
-
-  submitButtonDisabled: {
-    opacity: 0.65,
-  },
-
-  submitButtonText: {
-    color: BRAND.white,
-    fontSize: 14,
-    fontWeight: '900',
-    letterSpacing: 0.3,
-  },
-
-  doneButton: {
-    minHeight: 56,
-    borderRadius: 18,
-    backgroundColor: BRAND.green,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-
-  doneButtonText: {
-    color: BRAND.white,
-    fontSize: 14,
-    fontWeight: '900',
-  },
-
-  dashboardButton: {
-    minHeight: 50,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#DCE2E8',
-    backgroundColor: BRAND.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 12,
-  },
-
-  dashboardButtonText: {
-    color: '#0B1F33',
-    fontSize: 13,
-    fontWeight: '900',
-  },
-
-  disclaimer: {
-    textAlign: 'center',
-    fontSize: 11,
-    lineHeight: 16,
-    color: '#89939D',
-    marginTop: 18,
-    paddingHorizontal: 15,
-  },
+  answered: { minWidth: 70 },
 });

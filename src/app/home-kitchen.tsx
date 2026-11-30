@@ -1,18 +1,335 @@
-import {BRAND}from'@/lib/brand';
 import {getApprovedKitchenItems,getHomeKitchenPricing,HomeKitchenItem,kitchenOrderId}from'@/services/homeKitchenService';
 import {supabase}from'@/lib/supabase';
 import {useLocalSearchParams,useRouter}from'expo-router';
 import React,{useEffect,useState}from'react';
-import{Alert,SafeAreaView,ScrollView,StyleSheet,Text,TextInput,TouchableOpacity,View}from'react-native';
+import { Alert, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  QuantityStepper,
+  Screen,
+  ScreenHeader,
+  StatusPill,
+  TextField,
+  colors,
+  palette,
+  radius,
+  space,
+} from '@/ui';
 
+// --- Kitchen load, pricing and order logic (next 5 lines) is unchanged. ---
 export default function HomeKitchen(){
  const router=useRouter();const{kitchenId}=useLocalSearchParams<{kitchenId?:string}>();const[k,setK]=useState<any>(null);const[items,setItems]=useState<HomeKitchenItem[]>([]);const[feeRate,setFeeRate]=useState(0);const[completedOrders,setCompletedOrders]=useState(0);const[selected,setSelected]=useState<HomeKitchenItem|null>(null);const[qty,setQty]=useState('1');const[name,setName]=useState('');const[phone,setPhone]=useState('');const[address,setAddress]=useState('');const[area,setArea]=useState('');const[pin,setPin]=useState('');const[saving,setSaving]=useState(false);const[orderError,setOrderError]=useState('');
  useEffect(()=>{(async()=>{if(!kitchenId)return;const[a,b]=await Promise.all([supabase.from('chalega_home_kitchens').select('*').eq('id',kitchenId).eq('status','approved').eq('accepting_orders',true).maybeSingle(),getApprovedKitchenItems(kitchenId)]);if(a.error||!a.data){Alert.alert('Home Kitchen','This kitchen is not available right now.');router.back();return;}setK(a.data);setItems(b);try{const p=await getHomeKitchenPricing(kitchenId);setFeeRate(p.feeRate);setCompletedOrders(p.completedOrders)}catch{setFeeRate(0);setCompletedOrders(0)}})()},[kitchenId]);
  const n=Math.max(1,Math.min(50,Number.parseInt(qty,10)||1));const subtotal=selected?Number(selected.price)*n:0;const platformFee=Math.round(subtotal*feeRate)/100;const delivery=subtotal>=499?0:subtotal>=299?29:49;const customerTotal=subtotal+platformFee+delivery;
  const order=async()=>{if(!selected)return;setOrderError('');if(!name.trim()||!phone.trim()||!address.trim()){setOrderError('Name, phone and full delivery address are required.');return;}if(phone.replace(/\D/g,'').length!==10){setOrderError('Please enter a valid 10-digit mobile number.');return;}if(pin.trim()&&pin.trim().length!==6){setOrderError('Please enter a valid 6-digit PIN code.');return;}setSaving(true);try{const{data:{session}}=await supabase.auth.getSession();if(!session){throw new Error('Your Chalega session has expired. Please sign in again before placing this order.');}const publicOrderId=kitchenOrderId();const{data,error}=await supabase.rpc('create_chalega_home_kitchen_order',{p_order_id:publicOrderId,p_item_id:selected.id,p_quantity:n,p_customer_name:name.trim(),p_customer_phone:phone.trim(),p_delivery_address:address.trim(),p_delivery_area:area.trim(),p_delivery_pin:pin.trim()||null});if(error){console.error('Home Kitchen order RPC error:',error);throw new Error(error.message||'The Home Kitchen order could not be created.');}if(!data||!Array.isArray(data)||!data[0]?.order_id){console.error('Home Kitchen order RPC returned unexpected data:',data);throw new Error('The server did not return a valid order confirmation. No order was confirmed.');}const o=data[0];setSelected(null);router.replace({pathname:'/order-confirmed',params:{orderId:o.order_id,name:name.trim(),total:String(o.total)}})}catch(e:any){const message=e?.message||'Please try again.';console.error('Home Kitchen checkout failed:',e);setOrderError(message);}finally{setSaving(false)}};
- if(!k)return <SafeAreaView style={s.c}><View style={s.center}><Text style={s.muted}>Loading kitchen...</Text></View></SafeAreaView>;
- return <SafeAreaView style={s.c}><ScrollView contentContainerStyle={s.content}><View style={s.hero}><TouchableOpacity style={s.back} onPress={()=>router.back()}><Text style={s.backText}>‹</Text></TouchableOpacity><Text style={s.eye}>CHALEGA HOME KITCHEN</Text><Text style={s.title}>{k.kitchen_name}</Text><Text style={s.sub}>📍 {k.locality||'Kolkata'} · {k.cuisine_types?.join(' · ')||'Home Food'}</Text><Text style={s.story}>{k.bio||'Fresh home-cooked food for the community.'}</Text><View style={s.badges}><Text style={s.badge}>🟢 VERIFIED</Text>{k.women_led?<Text style={s.badge}>👩 WOMEN-LED</Text>:null}<Text style={s.badge}>🛡️ FSSAI {k.fssai_status}</Text></View></View><Text style={s.section}>TODAY'S MENU</Text>{items.map(i=><View style={s.item} key={i.id}><Text style={s.itemEmoji}>{i.emoji}</Text><View style={s.itemBody}><Text style={s.category}>{i.category}</Text><Text style={s.itemTitle}>{i.title}</Text>{i.description?<Text style={s.desc}>{i.description}</Text>:null}<Text style={s.price}>₹{Number(i.price).toLocaleString('en-IN')} / {i.unit}</Text><Text style={s.meta}>{i.order_mode==='preorder'?'📅 PRE-ORDER':'🔥 MADE TODAY'} · {i.quantity_available} available</Text><TouchableOpacity style={s.orderButton} onPress={()=>{setSelected(i);setQty('1')}}><Text style={s.orderText}>ORDER THIS →</Text></TouchableOpacity></View></View>)}{items.length===0?<View style={s.empty}><Text style={s.emptyTitle}>Menu is being prepared.</Text><Text style={s.muted}>Please check again later.</Text></View>:null}
- {selected?<View style={s.modal}><View style={s.modalCard}><Text style={s.modalEye}>ORDER FROM {k.kitchen_name.toUpperCase()}</Text><Text style={s.modalTitle}>{selected.emoji} {selected.title}</Text><Text style={s.modalPrice}>₹{Number(selected.price).toLocaleString('en-IN')} × quantity</Text><TextInput value={qty} onChangeText={setQty} keyboardType="number-pad" style={s.input} placeholder="Quantity" placeholderTextColor="#8794A0"/><TextInput value={name} onChangeText={setName} style={s.input} placeholder="Full name" placeholderTextColor="#8794A0"/><TextInput value={phone} onChangeText={setPhone} style={s.input} placeholder="Phone number" keyboardType="phone-pad" placeholderTextColor="#8794A0"/><TextInput value={address} onChangeText={setAddress} style={[s.input,s.area]} placeholder="Full delivery address" multiline placeholderTextColor="#8794A0"/><TextInput value={area} onChangeText={setArea} style={s.input} placeholder="Area / locality" placeholderTextColor="#8794A0"/><TextInput value={pin} onChangeText={setPin} style={s.input} placeholder="PIN code" keyboardType="number-pad" placeholderTextColor="#8794A0"/><View style={s.pricing}><View style={s.priceRow}><Text style={s.priceLabel}>Kitchen food price</Text><Text>₹{subtotal.toLocaleString('en-IN')}</Text></View><View style={s.priceRow}><Text style={s.priceLabel}>Chalega marketplace fee ({feeRate}%)</Text><Text>₹{platformFee.toLocaleString('en-IN')}</Text></View><View style={s.priceRow}><Text style={s.priceLabel}>Delivery</Text><Text>₹{delivery.toLocaleString('en-IN')}</Text></View><View style={s.total}><Text>YOU PAY</Text><Text style={s.totalValue}>₹{customerTotal.toLocaleString('en-IN')}</Text></View><Text style={s.feeNote}>{feeRate===0?'Launch benefit: 0% Chalega fee for the first 30 completed kitchen orders.':feeRate===5?'Growth tier: 5% Chalega fee until 100 completed kitchen orders.':'Standard tier: 8% Chalega Community Marketplace Fee.'}</Text><Text style={s.earnNote}>The kitchen keeps its listed food price: ₹{subtotal.toLocaleString('en-IN')}.</Text></View>{orderError?<View style={s.errorBox}><Text style={s.errorTitle}>ORDER COULD NOT BE PLACED</Text><Text style={s.errorText}>{orderError}</Text><Text style={s.errorHint}>Your order was not confirmed. Please correct the details and try again.</Text></View>:null}<TouchableOpacity style={s.place} onPress={order} disabled={saving}><Text style={s.placeText}>{saving?'PLACING...':'PLACE COD ORDER'}</Text></TouchableOpacity><TouchableOpacity style={s.cancel} onPress={()=>setSelected(null)}><Text style={s.cancelText}>CANCEL</Text></TouchableOpacity></View></View>:null}
- </ScrollView></SafeAreaView>
+
+  /* ---------------------------------------------------------------- */
+  /* UI — presentation only.                                          */
+  /* ---------------------------------------------------------------- */
+
+  const rupees = (v: number) => `₹${v.toLocaleString('en-IN')}`;
+
+  if (!kitchenId) {
+    return (
+      <Screen edges={['top', 'bottom']} header={<ScreenHeader title="Home Kitchen" fallbackHref="/home-kitchens" />}>
+        <Card>
+          <EmptyState
+            icon="restaurant-outline"
+            title="No kitchen selected"
+            message="Choose a kitchen from Home Kitchens to see its menu."
+            actionLabel="Browse Home Kitchens"
+            onAction={() => router.replace('/home-kitchens')}
+          />
+        </Card>
+      </Screen>
+    );
+  }
+
+  if (!k) {
+    return (
+      <Screen edges={['top', 'bottom']} header={<ScreenHeader title="Home Kitchen" fallbackHref="/home-kitchens" />} scroll={false}>
+        <LoadingState label="Loading kitchen…" />
+      </Screen>
+    );
+  }
+
+  /* ---------------- Order form ---------------- */
+  if (selected) {
+    const maxQty = Math.max(1, Math.min(50, Number(selected.quantity_available) || 50));
+    return (
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <Screen
+          edges={['top', 'bottom']}
+          header={<ScreenHeader title="Your order" subtitle={k.kitchen_name} onBack={() => setSelected(null)} />}
+          footer={
+            <View style={styles.footerBar}>
+              <View style={styles.flex}>
+                <AppText variant="caption" tone="muted">
+                  You pay on delivery
+                </AppText>
+                <AppText variant="heading" style={styles.tabular}>
+                  {rupees(customerTotal)}
+                </AppText>
+              </View>
+              <Button
+                label={saving ? 'Placing…' : 'Place order'}
+                icon="checkmark"
+                loading={saving}
+                disabled={saving}
+                onPress={order}
+              />
+            </View>
+          }
+        >
+          <Card>
+            <View style={styles.row}>
+              <View style={styles.art}>
+                <AppText style={styles.emoji}>{selected.emoji}</AppText>
+              </View>
+              <View style={styles.flex}>
+                <AppText variant="subheading">{selected.title}</AppText>
+                <AppText variant="caption" tone="muted">
+                  {rupees(Number(selected.price))} / {selected.unit}
+                </AppText>
+              </View>
+            </View>
+            <View style={styles.qtyRow}>
+              <AppText variant="bodyStrong" style={styles.flex}>
+                Quantity
+              </AppText>
+              <QuantityStepper
+                value={n}
+                min={1}
+                disabled={saving}
+                onDecrement={() => setQty(String(Math.max(1, n - 1)))}
+                onIncrement={() => setQty(String(Math.min(maxQty, n + 1)))}
+                label={selected.title}
+              />
+            </View>
+          </Card>
+
+          <AppText variant="heading" accessibilityRole="header" style={styles.section}>
+            Delivery details
+          </AppText>
+          <Card>
+            <TextField label="Full name" value={name} onChangeText={setName} placeholder="Your full name" autoComplete="name" editable={!saving} />
+            <TextField label="Mobile number" value={phone} onChangeText={setPhone} placeholder="10-digit mobile number" keyboardType="phone-pad" autoComplete="tel" editable={!saving} />
+            <TextField label="Delivery address" value={address} onChangeText={setAddress} placeholder="House / flat / street" multiline editable={!saving} />
+            <View style={styles.twoCol}>
+              <View style={styles.flex}>
+                <TextField label="Area / locality" value={area} onChangeText={setArea} placeholder="Area" editable={!saving} />
+              </View>
+              <View style={styles.pinCol}>
+                <TextField label="PIN (optional)" value={pin} onChangeText={setPin} placeholder="6 digits" keyboardType="number-pad" maxLength={6} editable={!saving} />
+              </View>
+            </View>
+          </Card>
+
+          <AppText variant="heading" accessibilityRole="header" style={styles.section}>
+            Price breakdown
+          </AppText>
+          <Card>
+            <PriceRow label="Food price" value={rupees(subtotal)} />
+            <PriceRow label={`Chalega marketplace fee (${feeRate}%)`} value={rupees(platformFee)} />
+            <PriceRow label="Delivery" value={rupees(delivery)} />
+            <View style={styles.divider} />
+            <PriceRow label="You pay" value={rupees(customerTotal)} strong />
+            <AppText variant="caption" tone="muted" style={styles.mt8}>
+              {feeRate === 0
+                ? 'Launch benefit: 0% Chalega fee for this kitchen’s first 30 completed orders.'
+                : feeRate === 5
+                  ? 'Growth tier: 5% Chalega fee until this kitchen completes 100 orders.'
+                  : 'Standard tier: 8% Chalega community marketplace fee.'}{' '}
+              The kitchen keeps its full food price of {rupees(subtotal)}.
+            </AppText>
+            <AppText variant="caption" tone="subtle" style={styles.mt4}>
+              The final amount is confirmed by our server when your order is created.
+            </AppText>
+          </Card>
+
+          {orderError ? (
+            <View style={styles.mt16}>
+              <ErrorState
+                compact
+                title="Order not placed"
+                message={`${orderError} Your order was not confirmed.`}
+              />
+            </View>
+          ) : null}
+        </Screen>
+      </KeyboardAvoidingView>
+    );
+  }
+
+  /* ---------------- Menu ---------------- */
+  return (
+    <Screen edges={['top', 'bottom']} header={<ScreenHeader title={k.kitchen_name} subtitle="Home Kitchen" fallbackHref="/home-kitchens" />}>
+      <Card variant="hero" style={styles.hero}>
+        <AppText variant="title" tone="onDark">
+          {k.kitchen_name}
+        </AppText>
+        <AppText variant="caption" tone="onDarkMuted" style={styles.mt4}>
+          {k.locality || 'Kolkata'} · {k.cuisine_types?.join(' · ') || 'Home food'}
+        </AppText>
+        <AppText tone="onDarkMuted" style={styles.mt8}>
+          {k.bio || 'Fresh home-cooked food for the community.'}
+        </AppText>
+        <View style={styles.badges}>
+          <Badge icon="checkmark-circle" label="Verified" />
+          {k.women_led ? <Badge icon="woman" label="Women-led" /> : null}
+          <Badge icon="shield-checkmark" label={`FSSAI ${String(k.fssai_status).replace(/_/g, ' ')}`} />
+        </View>
+      </Card>
+
+      <AppText variant="heading" accessibilityRole="header" style={styles.section}>
+        Today’s menu
+      </AppText>
+
+      {items.length === 0 ? (
+        <Card>
+          <EmptyState icon="time-outline" title="The menu is being prepared" message="Please check again later." />
+        </Card>
+      ) : (
+        <View style={styles.list}>
+          {items.map((i) => (
+            <Card key={i.id}>
+              <View style={styles.row}>
+                <View style={styles.art}>
+                  <AppText style={styles.emoji}>{i.emoji}</AppText>
+                </View>
+                <View style={styles.flex}>
+                  <AppText variant="overline" tone="muted">
+                    {i.category}
+                  </AppText>
+                  <AppText variant="subheading">{i.title}</AppText>
+                  {i.description ? (
+                    <AppText variant="caption" tone="muted" numberOfLines={2}>
+                      {i.description}
+                    </AppText>
+                  ) : null}
+                </View>
+              </View>
+              <View style={styles.itemFoot}>
+                <View style={styles.flex}>
+                  <AppText variant="bodyStrong" tone="primary" style={styles.tabular}>
+                    {rupees(Number(i.price))}
+                    <AppText variant="caption" tone="muted"> / {i.unit}</AppText>
+                  </AppText>
+                  <View style={styles.mt4}>
+                    <StatusPill
+                      label={`${i.order_mode === 'preorder' ? 'Pre-order' : 'Made today'} · ${i.quantity_available} left`}
+                      tone={i.order_mode === 'preorder' ? 'info' : 'points'}
+                    />
+                  </View>
+                </View>
+                <Button
+                  label="Order"
+                  size="sm"
+                  icon="arrow-forward"
+                  iconPosition="right"
+                  onPress={() => {
+                    setSelected(i);
+                    setQty('1');
+                  }}
+                />
+              </View>
+            </Card>
+          ))}
+        </View>
+      )}
+    </Screen>
+  );
 }
-const s=StyleSheet.create({c:{flex:1,backgroundColor:BRAND.cream},content:{paddingBottom:70},hero:{backgroundColor:BRAND.midnight,padding:20,paddingTop:12,borderBottomLeftRadius:30,borderBottomRightRadius:30},back:{width:42,height:42,borderRadius:21,backgroundColor:'#FFFFFF22',alignItems:'center',justifyContent:'center'},backText:{color:'#FFF',fontSize:32},eye:{marginTop:15,color:BRAND.green,fontSize:10,fontWeight:'900',letterSpacing:1},title:{marginTop:5,color:'#FFF',fontSize:28,fontWeight:'900'},sub:{marginTop:5,color:'#DCEBFA',fontSize:12,fontWeight:'700'},story:{marginTop:8,color:'#DCEBFA',fontSize:12,lineHeight:18},badges:{marginTop:13,flexDirection:'row',flexWrap:'wrap',gap:7},badge:{paddingHorizontal:8,paddingVertical:5,borderRadius:9,backgroundColor:'#FFFFFF16',color:'#FFF',fontSize:8,fontWeight:'900'},section:{margin:18,marginBottom:10,color:BRAND.ink,fontSize:21,fontWeight:'900'},item:{marginHorizontal:18,marginBottom:12,padding:14,borderRadius:20,backgroundColor:'#FFF',borderWidth:1,borderColor:BRAND.line,flexDirection:'row'},itemEmoji:{width:58,fontSize:35},itemBody:{flex:1},category:{color:'#6B7C8C',fontSize:8,fontWeight:'900'},itemTitle:{marginTop:3,color:BRAND.ink,fontSize:17,fontWeight:'900'},desc:{marginTop:4,color:BRAND.muted,fontSize:11,lineHeight:16},price:{marginTop:7,color:BRAND.midnight,fontSize:16,fontWeight:'900'},meta:{marginTop:4,color:'#477057',fontSize:9,fontWeight:'800'},orderButton:{marginTop:9,alignSelf:'flex-start',paddingHorizontal:12,paddingVertical:9,borderRadius:11,backgroundColor:BRAND.midnight},orderText:{color:'#FFF',fontSize:9,fontWeight:'900'},empty:{margin:18,padding:25,borderRadius:20,backgroundColor:'#FFF',alignItems:'center'},emptyTitle:{color:BRAND.ink,fontSize:17,fontWeight:'900'},muted:{color:BRAND.muted,fontSize:12},center:{flex:1,alignItems:'center',justifyContent:'center'},modal:{position:'absolute',left:0,right:0,top:0,bottom:0,backgroundColor:'#07111ACC',justifyContent:'flex-end'},modalCard:{backgroundColor:'#FFF',padding:20,borderTopLeftRadius:28,borderTopRightRadius:28},modalEye:{color:'#24633A',fontSize:9,fontWeight:'900',letterSpacing:.7},modalTitle:{marginTop:5,color:BRAND.ink,fontSize:21,fontWeight:'900'},modalPrice:{marginTop:4,color:BRAND.midnight,fontSize:12,fontWeight:'800'},input:{marginTop:9,borderWidth:1,borderColor:BRAND.line,borderRadius:12,paddingHorizontal:12,paddingVertical:10,color:BRAND.ink,fontSize:13},area:{minHeight:65,textAlignVertical:'top'},pricing:{marginTop:12,padding:12,borderRadius:13,backgroundColor:'#F5F8F6',borderWidth:1,borderColor:BRAND.line},priceRow:{paddingVertical:4,flexDirection:'row',justifyContent:'space-between',alignItems:'center',fontSize:12},priceLabel:{color:BRAND.muted,fontSize:11},total:{marginTop:7,paddingTop:9,borderTopWidth:1,borderTopColor:BRAND.line,flexDirection:'row',justifyContent:'space-between',alignItems:'center',fontSize:12,fontWeight:'900'},totalValue:{fontSize:17,fontWeight:'900',color:BRAND.midnight},place:{marginTop:10,minHeight:48,borderRadius:14,backgroundColor:BRAND.midnight,alignItems:'center',justifyContent:'center'},placeText:{color:'#FFF',fontSize:11,fontWeight:'900'},cancel:{marginTop:7,alignItems:'center',padding:10},feeNote:{marginTop:8,color:'#477057',fontSize:9,lineHeight:13,fontWeight:'800'},earnNote:{marginTop:5,color:BRAND.muted,fontSize:9,lineHeight:13},cancelText:{color:'#7B1E27',fontSize:10,fontWeight:'900'},errorBox:{marginTop:10,padding:12,borderRadius:13,backgroundColor:'#FFF3F3',borderWidth:1,borderColor:'#F0B8B8'},errorTitle:{color:'#9B1C1C',fontSize:10,fontWeight:'900'},errorText:{marginTop:4,color:'#7A1E1E',fontSize:11,lineHeight:16,fontWeight:'700'},errorHint:{marginTop:4,color:'#8A6262',fontSize:9,lineHeight:13}});
+
+function Badge({ icon, label }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string }) {
+  return (
+    <View style={styles.badge}>
+      <Ionicons name={icon} size={13} color={palette.limeBright} />
+      <AppText variant="caption" tone="onDark" style={styles.bold}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+function PriceRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <View style={styles.priceRow}>
+      <AppText variant={strong ? 'subheading' : 'body'} tone={strong ? 'default' : 'muted'} style={styles.flex}>
+        {label}
+      </AppText>
+      <AppText variant={strong ? 'heading' : 'bodyStrong'} style={styles.tabular}>
+        {value}
+      </AppText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  bold: { fontWeight: '700' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  mt4: { marginTop: space.xs },
+  mt8: { marginTop: space.sm },
+  mt16: { marginTop: space.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  hero: { padding: space.xl, borderRadius: radius.xl },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.lg },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: space.sm + 2,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: palette.midnight2,
+  },
+  section: { marginTop: space.xxl, marginBottom: space.md },
+  list: { gap: space.md },
+  art: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.md,
+    backgroundColor: colors.pointsSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emoji: { fontSize: 28, lineHeight: 34 },
+  itemFoot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    marginTop: space.md,
+    paddingTop: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  qtyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: space.lg,
+    paddingTop: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  twoCol: { flexDirection: 'row', gap: space.md },
+  pinCol: { width: 130 },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.xs },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: space.sm },
+  footerBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
+    backgroundColor: colors.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+});

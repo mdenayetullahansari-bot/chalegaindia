@@ -1,20 +1,15 @@
-import { BRAND } from '@/lib/brand';
 import React, { useEffect, useState } from 'react';
 
 import {
-  ActivityIndicator,
-  Image,
   Alert,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
-  ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 import * as Linking from 'expo-linking';
 
@@ -29,6 +24,19 @@ import {
   captureReferralCode,
   savePendingReferralCode,
 } from '@/services/referralService';
+import {
+  AppText,
+  Button,
+  Card,
+  Screen,
+  TextField,
+  colors,
+  radius,
+  space,
+  tones,
+} from '@/ui';
+
+// --- Auth logic below (state → handleUpdatePassword) is unchanged. ---
 
 export default function AuthScreen() {
   const router = useRouter();
@@ -516,540 +524,276 @@ export default function AuthScreen() {
     }
   }
 
+  /* ---------------------------------------------------------------- */
+  /* UI — presentation only.                                          */
+  /* ---------------------------------------------------------------- */
+
+  const banner =
+    message !== '' ? (
+      <View
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+        style={[
+          styles.banner,
+          { backgroundColor: messageType === 'success' ? tones.success.bg : tones.danger.bg },
+        ]}
+      >
+        <Ionicons
+          name={messageType === 'success' ? 'checkmark-circle' : 'alert-circle'}
+          size={20}
+          color={messageType === 'success' ? tones.success.fg : tones.danger.fg}
+        />
+        <AppText
+          variant="caption"
+          tone={messageType === 'success' ? 'success' : 'danger'}
+          style={styles.bannerText}
+        >
+          {message}
+        </AppText>
+      </View>
+    ) : null;
+
+  const brandBlock = (title: string, subtitle: string) => (
+    <View style={styles.brandBlock}>
+      <Image
+        source={require('../../assets/images/icon.png')}
+        style={styles.logo}
+        resizeMode="contain"
+        accessibilityIgnoresInvertColors
+        accessibilityLabel="Chalega Kolkata"
+      />
+      <AppText variant="overline" tone="primary" style={styles.mt12}>
+        Chalega Kolkata
+      </AppText>
+      <AppText variant="title" align="center" accessibilityRole="header" style={styles.mt4}>
+        {title}
+      </AppText>
+      <AppText tone="muted" align="center" style={styles.mt4}>
+        {subtitle}
+      </AppText>
+    </View>
+  );
+
   if (isRecovery) {
     return (
-      <SafeAreaView style={styles.safe}>
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={
-            Platform.OS === 'ios'
-              ? 'padding'
-              : undefined
-          }
-        >
-          <ScrollView
-            contentContainerStyle={styles.container}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View style={styles.logoCircle}>
-              <Image source={require("../../assets/images/icon.png")} style={styles.logoImage} resizeMode="contain" />
-            </View>
-
-            <Text style={styles.brand}>
-              CHALEGA KOLKATA
-            </Text>
-
-            <Text style={styles.title}>
-              Set a new password
-            </Text>
-
-            <Text style={styles.subtitle}>
-              Choose a new password for your Chalega account.
-            </Text>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>
-                NEW PASSWORD
-              </Text>
-
-              <TextInput
-                value={newPassword}
-                onChangeText={setNewPassword}
-                placeholder="Minimum 6 characters"
-                placeholderTextColor="#999"
-                style={styles.input}
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-            </View>
-
-            {message !== '' && (
-              <View
-                style={[
-                  styles.messageBox,
-                  messageType === 'success'
-                    ? styles.successBox
-                    : styles.errorBox,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.messageText,
-                    messageType === 'success'
-                      ? styles.successText
-                      : styles.errorText,
-                  ]}
-                >
-                  {message}
-                </Text>
-              </View>
-            )}
-
-            <Pressable
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed && styles.pressed,
-                loading && styles.disabled,
-              ]}
-              onPress={handleUpdatePassword}
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <Screen edges={['top', 'bottom']} contentStyle={styles.content}>
+          {brandBlock('Set a new password', 'Choose a new password for your Chalega account.')}
+          <Card>
+            <TextField
+              label="New password"
+              value={newPassword}
+              onChangeText={setNewPassword}
+              placeholder="At least 6 characters"
+              password
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="new-password"
+              textContentType="newPassword"
+            />
+            {banner}
+            <Button
+              label={loading ? 'Please wait…' : 'Change password'}
+              loading={loading}
               disabled={loading}
-            >
-              {loading ? (
-                <View style={styles.loadingRow}>
-                  <ActivityIndicator
-                    color="#FFFFFF"
-                  />
-
-                  <Text style={styles.loadingText}>
-                    PLEASE WAIT...
-                  </Text>
-                </View>
-              ) : (
-                <Text style={styles.primaryButtonText}>
-                  CHANGE PASSWORD
-                </Text>
-              )}
-            </Pressable>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+              fullWidth
+              onPress={handleUpdatePassword}
+            />
+          </Card>
+        </Screen>
+      </KeyboardAvoidingView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={
-          Platform.OS === 'ios'
-            ? 'padding'
-            : undefined
-        }
-      >
-        <ScrollView
-          contentContainerStyle={styles.container}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.logoCircle}>
-            <Image source={require("../../assets/images/icon.png")} style={styles.logoImage} resizeMode="contain" />
-          </View>
+    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Screen edges={['top', 'bottom']} contentStyle={styles.content}>
+        {brandBlock(
+          isLogin ? 'Welcome back' : 'Join Chalega',
+          isLogin
+            ? 'Sign in and continue your healthy journey.'
+            : 'Walk more. Live better. Grow together in Kolkata.',
+        )}
 
-          <Text style={styles.brand}>
-            CHALEGA KOLKATA
-          </Text>
+        {/* Mode switch */}
+        <View style={styles.segment} accessibilityRole="tablist">
+          {[
+            { key: false, label: 'Create account' },
+            { key: true, label: 'Sign in' },
+          ].map((tab) => {
+            const selected = isLogin === tab.key;
+            return (
+              <Pressable
+                key={tab.label}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  if (selected) return;
+                  setIsLogin(tab.key);
+                  setPassword('');
+                  setReferralCode('');
+                  setMessage('');
+                  setMessageType('');
+                }}
+                style={[styles.segmentItem, selected && styles.segmentSelected]}
+              >
+                <AppText
+                  variant="caption"
+                  style={[styles.bold, { color: selected ? colors.text : colors.textMuted }]}
+                >
+                  {tab.label}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </View>
 
-          <Text style={styles.title}>
-            {isLogin
-              ? 'Welcome back 👋'
-              : 'Join Chalega'}
-          </Text>
+        <Card>
+          {!isLogin ? (
+            <TextField
+              label="Your name"
+              value={name}
+              onChangeText={setName}
+              placeholder="Full name"
+              autoCapitalize="words"
+              autoComplete="name"
+              textContentType="name"
+            />
+          ) : null}
 
-          <Text style={styles.subtitle}>
-            {isLogin
-              ? 'Sign in and continue your healthy journey.'
-              : 'Walk more • Live better • Stay healthy'}
-          </Text>
+          <TextField
+            label="Email"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="you@example.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            textContentType="emailAddress"
+          />
 
-          {!isLogin && (
-            <View style={styles.field}>
-              <Text style={styles.label}>
-                YOUR NAME
-              </Text>
+          <TextField
+            label="Password"
+            value={password}
+            onChangeText={setPassword}
+            placeholder="At least 6 characters"
+            password
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete={isLogin ? 'current-password' : 'new-password'}
+            textContentType={isLogin ? 'password' : 'newPassword'}
+          />
 
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="Enter your name"
-                placeholderTextColor="#999"
-                style={styles.input}
-                autoCapitalize="words"
-              />
-            </View>
-          )}
-
-          {!isLogin && (
-            <View style={styles.field}>
-              <Text style={styles.label}>
-                REFERRAL CODE (OPTIONAL)
-              </Text>
-
-              <TextInput
-                value={referralCode}
-                onChangeText={setReferralCode}
-                placeholder="Enter referral code"
-                placeholderTextColor="#999"
-                style={styles.input}
-                autoCapitalize="characters"
-                autoCorrect={false}
-              />
-            </View>
-          )}
-
-          <View style={styles.field}>
-            <Text style={styles.label}>
-              EMAIL
-            </Text>
-
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder="you@example.com"
-              placeholderTextColor="#999"
-              style={styles.input}
-              keyboardType="email-address"
-              autoCapitalize="none"
+          {!isLogin ? (
+            <TextField
+              label="Referral code (optional)"
+              value={referralCode}
+              onChangeText={setReferralCode}
+              placeholder="e.g. CHALEGA123"
+              autoCapitalize="characters"
               autoCorrect={false}
             />
-          </View>
+          ) : null}
 
-          <View style={styles.field}>
-            <Text style={styles.label}>
-              PASSWORD
-            </Text>
-
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Minimum 6 characters"
-              placeholderTextColor="#999"
-              style={styles.input}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </View>
-
-          {isLogin && (
+          {isLogin ? (
             <Pressable
               onPress={handleForgotPassword}
               disabled={loading}
-              style={styles.forgotButton}
+              accessibilityRole="button"
+              hitSlop={8}
+              style={styles.forgot}
             >
-              <Text style={styles.forgotText}>
+              <AppText variant="caption" tone="primary" style={styles.bold}>
                 Forgot password?
-              </Text>
+              </AppText>
             </Pressable>
-          )}
+          ) : null}
 
-          {message !== '' && (
-            <View
-              style={[
-                styles.messageBox,
-                messageType === 'success'
-                  ? styles.successBox
-                  : styles.errorBox,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.messageText,
-                  messageType === 'success'
-                    ? styles.successText
-                    : styles.errorText,
-                ]}
-              >
-                {message}
-              </Text>
-            </View>
-          )}
+          {banner}
 
-          <Pressable
-            style={({ pressed }) => [
-              styles.primaryButton,
-              pressed && styles.pressed,
-              loading && styles.disabled,
-            ]}
-            onPress={handleAuth}
+          <Button
+            label={loading ? 'Please wait…' : isLogin ? 'Sign in' : 'Create account'}
+            loading={loading}
             disabled={loading}
-          >
-            {loading ? (
-              <View style={styles.loadingRow}>
-                <ActivityIndicator
-                  color="#FFFFFF"
-                />
+            fullWidth
+            onPress={handleAuth}
+          />
+        </Card>
 
-                <Text style={styles.loadingText}>
-                  PLEASE WAIT...
-                </Text>
-              </View>
-            ) : (
-              <Text style={styles.primaryButtonText}>
-                {isLogin
-                  ? 'LOGIN'
-                  : 'CREATE ACCOUNT'}
-              </Text>
-            )}
-          </Pressable>
-
-          <View style={styles.switchRow}>
-            <Text style={styles.switchText}>
-              {isLogin
-                ? "Don't have a Chalega account?"
-                : 'Already have an account?'}
-            </Text>
-
-            <Pressable
-              onPress={() => {
-                setIsLogin(
-                  (value) => !value
-                );
-                setPassword('');
-                setReferralCode('');
-                setMessage('');
-                setMessageType('');
-              }}
-            >
-              <Text style={styles.switchButton}>
-                {isLogin
-                  ? ' Sign up'
-                  : ' Login'}
-              </Text>
-            </Pressable>
-          </View>
-
-          {!isLogin && (
-            <Pressable
-              onPress={handleGuestSession}
+        {!isLogin ? (
+          <>
+            <View style={styles.orRow}>
+              <View style={styles.orLine} />
+              <AppText variant="caption" tone="subtle">
+                or
+              </AppText>
+              <View style={styles.orLine} />
+            </View>
+            <Button
+              label="Explore the app first"
+              variant="secondary"
+              icon="compass-outline"
+              fullWidth
               disabled={loading}
-              style={({ pressed }) => [
-                styles.guestButton,
-                pressed && styles.pressed,
-                loading && styles.disabled,
-              ]}
-            >
-              <Text style={styles.guestButtonText}>
-                EXPLORE THE APP FIRST
-              </Text>
-              <Text style={styles.guestButtonHint}>
-                No account needed — your progress stays on this device.
-              </Text>
-            </Pressable>
-          )}
+              onPress={handleGuestSession}
+            />
+            <AppText variant="caption" tone="subtle" align="center" style={styles.mt8}>
+              No account needed. You can create one later.
+            </AppText>
+          </>
+        ) : null}
 
-          <Text style={styles.footer}>
-            Your Chalega profile, steps, points
-            and achievements will stay connected
-            to your account.
-          </Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        <AppText variant="caption" tone="subtle" align="center" style={styles.footer}>
+          Your profile, steps, points and achievements stay connected to your account.
+        </AppText>
+      </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: BRAND.cream,
-  },
-
-  flex: {
-    flex: 1,
-  },
-
-  container: {
-    flexGrow: 1,
-    paddingHorizontal: 28,
-    paddingTop: 45,
-    paddingBottom: 40,
-  },
-
-  logoImage: {
-    width: 280,
-    height: 180,
-    marginBottom: 8,
-  },
-
-  logoCircle: {
-    alignSelf: 'center',
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: BRAND.teal,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-
-  logoText: {
-    color: BRAND.white,
-    fontSize: 42,
-    fontWeight: '800',
-  },
-
-  brand: {
-    textAlign: 'center',
-    color: BRAND.teal,
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: 5,
-    marginBottom: 32,
-  },
-
-  title: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: BRAND.ink,
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-
-  subtitle: {
-    fontSize: 16,
-    lineHeight: 23,
-    color: '#777777',
-    textAlign: 'center',
-    marginBottom: 35,
-  },
-
-  field: {
-    marginBottom: 20,
-  },
-
-  label: {
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-    color: '#555555',
-    marginBottom: 8,
-  },
-
-  input: {
-    height: 54,
-    backgroundColor: BRAND.white,
-    borderWidth: 1,
-    borderColor: '#E1E5EB',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    fontSize: 16,
-    color: BRAND.ink,
-  },
-
-  forgotButton: {
-    alignSelf: 'flex-end',
-    marginTop: -8,
-    marginBottom: 8,
-    paddingVertical: 6,
-  },
-
-  forgotText: {
-    color: BRAND.teal,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-
-  primaryButton: {
-    height: 56,
-    backgroundColor: BRAND.teal,
-    borderRadius: 15,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 8,
-    elevation: 3,
-  },
-
-  primaryButtonText: {
-    color: BRAND.white,
-    fontSize: 16,
-    fontWeight: '800',
-  },
-
-  loadingRow: {
+  flex: { flex: 1 },
+  bold: { fontWeight: '700' },
+  mt4: { marginTop: space.xs },
+  mt8: { marginTop: space.sm },
+  mt12: { marginTop: space.md },
+  content: { paddingTop: space.xxl },
+  brandBlock: { alignItems: 'center', marginBottom: space.xl },
+  logo: { width: 72, height: 72, borderRadius: radius.xl },
+  segment: {
     flexDirection: 'row',
+    padding: 4,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+    marginBottom: space.lg,
+  },
+  segmentItem: {
+    flex: 1,
+    minHeight: 40,
     alignItems: 'center',
-    gap: 10,
-  },
-
-  loadingText: {
-    color: BRAND.white,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-
-  pressed: {
-    opacity: 0.75,
-  },
-
-  disabled: {
-    opacity: 0.6,
-  },
-
-  messageBox: {
-    borderRadius: 12,
-    paddingHorizontal: 15,
-    paddingVertical: 13,
-    marginBottom: 15,
-    borderWidth: 1,
-  },
-
-  successBox: {
-    backgroundColor: '#E9F8EF',
-    borderColor: '#A8DDBA',
-  },
-
-  errorBox: {
-    backgroundColor: '#FFF0F0',
-    borderColor: '#F0B5B5',
-  },
-
-  messageText: {
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: 'center',
-  },
-
-  successText: {
-    color: '#19733A',
-  },
-
-  errorText: {
-    color: '#B42318',
-  },
-
-  switchRow: {
-    flexDirection: 'row',
     justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 25,
+    borderRadius: radius.sm,
   },
-
-  switchText: {
-    color: '#777777',
-    fontSize: 14,
+  segmentSelected: {
+    backgroundColor: colors.surface,
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
   },
-
-  switchButton: {
-    color: BRAND.teal,
-    fontSize: 14,
-    fontWeight: '800',
+  forgot: { alignSelf: 'flex-end', marginTop: -space.sm, marginBottom: space.lg, minHeight: 32, justifyContent: 'center' },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space.sm,
+    padding: space.md,
+    borderRadius: radius.md,
+    marginBottom: space.lg,
   },
-
-  guestButton: {
-    alignItems: 'center',
-    marginTop: 22,
-    paddingVertical: 12,
-  },
-
-  guestButtonText: {
-    color: BRAND.teal,
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-  },
-
-  guestButtonHint: {
-    color: '#788492',
-    fontSize: 12,
-    marginTop: 5,
-    textAlign: 'center',
-  },
-
-  footer: {
-    textAlign: 'center',
-    color: '#999999',
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 35,
-  },
+  bannerText: { flex: 1 },
+  orRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginVertical: space.xl },
+  orLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.borderStrong },
+  footer: { marginTop: space.xxl },
 });

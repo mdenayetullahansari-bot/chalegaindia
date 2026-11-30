@@ -1,4 +1,3 @@
-import { BRAND } from '@/lib/brand';
 import React, {
   useCallback,
   useEffect,
@@ -6,16 +5,7 @@ import React, {
   useState,
 } from 'react';
 
-import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
 
@@ -24,8 +14,24 @@ import {
   useRouter,
 } from 'expo-router';
 
-
 import { supabase } from '../lib/supabase';
+import {
+  AppText,
+  Button,
+  Card,
+  ErrorState,
+  IconBadge,
+  ListRow,
+  LoadingState,
+  ProgressBar,
+  Screen,
+  ScreenHeader,
+  StatusPill,
+  colors,
+  palette,
+  radius,
+  space,
+} from '@/ui';
 
 async function hasServerTransaction(
   transactionType: string,
@@ -135,6 +141,9 @@ export default function MissionsScreen() {
   const [completingMission, setCompletingMission] =
     useState<string | null>(null);
 
+  const [loadError, setLoadError] =
+    useState(false);
+
 /*
  * ----------------------------------------------------
  * TODAY
@@ -162,6 +171,7 @@ const getTodayKey = useCallback(() => {
 const loadMissions = useCallback(async () => {
   try {
     setLoading(true);
+    setLoadError(false);
 
     const todayKey = getTodayKey();
 
@@ -338,6 +348,7 @@ const loadMissions = useCallback(async () => {
       '[MISSIONS] Could not load missions:',
       error
     );
+    setLoadError(true);
   } finally {
     setLoading(false);
   }
@@ -764,1575 +775,239 @@ const saveMissionState = useCallback(
     completedCount ===
       missions.length;
 
-  /*
-   * ----------------------------------------------------
-   * LOADING
-   * ----------------------------------------------------
-   */
+  /* ---------------------------------------------------------------- */
+  /* UI — presentation only. Mission load, sync and reward logic      */
+  /* above is unchanged.                                              */
+  /* ---------------------------------------------------------------- */
+
+  const header = <ScreenHeader title="Daily missions" fallbackHref="/" />;
+
+  const actionLabel = (mission: Mission) => {
+    switch (mission.id) {
+      case '4':
+        return 'Open Walk';
+      case '5':
+        return 'Mark done';
+      case '6':
+        return 'Open check-in';
+      case '7':
+        return 'Claim streak';
+      default:
+        return mission.action
+          .toLowerCase()
+          .replace(/^\w/, (c) => c.toUpperCase());
+    }
+  };
+
+  const requirement = (mission: Mission) => {
+    switch (mission.id) {
+      case '5':
+        return 'Needs 6+ glasses logged in today’s check-in';
+      case '7':
+        return 'Unlocks after the walking mission';
+      default:
+        return null;
+    }
+  };
 
   if (loading) {
     return (
-      <SafeAreaView
-        style={
-          styles.container
-        }
-      >
-        <View
-          style={
-            styles.loading
-          }
-        >
-          <View
-            style={
-              styles.loadingIcon
-            }
-          >
-            <Ionicons
-              name="flag-outline"
-              size={30}
-              color={BRAND.blue}
-            />
-          </View>
-
-          <Text
-            style={
-              styles.loadingTitle
-            }
-          >
-            Loading your missions
-          </Text>
-
-          <Text
-            style={
-              styles.loadingText
-            }
-          >
-            Getting today's challenges ready...
-          </Text>
-        </View>
-      </SafeAreaView>
+      <Screen edges={['top', 'bottom']} header={header} scroll={false}>
+        <LoadingState label="Getting today’s missions ready…" />
+      </Screen>
     );
   }
 
-  /*
-   * ----------------------------------------------------
-   * UI
-   * ----------------------------------------------------
-   */
+  if (loadError) {
+    return (
+      <Screen edges={['top', 'bottom']} header={header}>
+        <Card>
+          <ErrorState
+            title="We couldn’t load today’s missions"
+            message="Your progress is saved on our server. Check your connection and try again."
+            onRetry={loadMissions}
+          />
+        </Card>
+      </Screen>
+    );
+  }
 
   return (
-    <SafeAreaView
-      style={
-        styles.container
-      }
-      edges={[
-        'top',
-        'left',
-        'right',
-      ]}
-    >
-      <ScrollView
-        showsVerticalScrollIndicator={
-          false
-        }
-        contentContainerStyle={
-          styles.content
-        }
-      >
-        {/* ---------------------------------------------
-         * HEADER
-         * --------------------------------------------- */}
-
-        <View
-          style={
-            styles.header
-          }
-        >
-          <TouchableOpacity
-            style={
-              styles.backButton
-            }
-            onPress={() =>
-              router.back()
-            }
-            activeOpacity={0.8}
-          >
-            <Ionicons
-              name="chevron-back"
-              size={30}
-              color={BRAND.ink}
-            />
-          </TouchableOpacity>
-
-          <View
-            style={
-              styles.headerText
-            }
-          >
-            <Text
-              style={
-                styles.brand
-              }
-            >
-              CHALEGA KOLKATA
-            </Text>
-
-            <Text
-              style={
-                styles.title
-              }
-            >
-              Daily Missions
-            </Text>
+    <Screen edges={['top', 'bottom']} header={header}>
+      {/* Today */}
+      <Card variant="hero" style={styles.hero}>
+        <View style={styles.rowBetween}>
+          <AppText variant="overline" tone="onDarkMuted">
+            {allComplete ? 'Day complete' : 'Today'}
+          </AppText>
+          <View style={styles.balance}>
+            <Ionicons name="star" size={13} color={palette.orangeBright} />
+            <AppText variant="caption" tone="onDark" style={styles.bold}>
+              {points.toLocaleString('en-IN')} pts
+            </AppText>
           </View>
         </View>
 
-        {/* ---------------------------------------------
-         * DAILY HERO
-         * --------------------------------------------- */}
-
-        <View
-          style={
-            styles.hero
-          }
-        >
-          <View
-            style={
-              styles.heroTop
-            }
-          >
-            <View
-              style={
-                styles.heroIcon
-              }
-            >
-              <Ionicons
-                name={
-                  allComplete
-                    ? 'checkmark-circle'
-                    : 'flag'
-                }
-                size={30}
-                color={
-                  BRAND.white
-                }
-              />
-            </View>
-
-            <View
-              style={
-                styles.heroBadge
-              }
-            >
-              <Text
-                style={
-                  styles.heroBadgeText
-                }
-              >
-                {allComplete
-                  ? 'DAY COMPLETE'
-                  : 'TODAY'}
-              </Text>
-            </View>
-          </View>
-
-          <Text
-            style={
-              styles.heroLabel
-            }
-          >
-            TODAY'S CHALEGA
-          </Text>
-
-          <Text
-            style={
-              styles.heroTitle
-            }
-          >
-            Small actions.
-          </Text>
-
-          <Text
-            style={
-              styles.heroTitle
-            }
-          >
-            Real progress.
-          </Text>
-
-          <Text
-            style={
-              styles.heroSubtitle
-            }
-          >
-            Complete healthy actions today and earn Chalega Coins.
-          </Text>
-
-          {/* HERO STATS */}
-
-          <View
-            style={
-              styles.heroStats
-            }
-          >
-            <View
-              style={
-                styles.heroStat
-              }
-            >
-              <Text
-                style={
-                  styles.heroStatNumber
-                }
-              >
-                {earnedToday}
-              </Text>
-
-              <Text
-                style={
-                  styles.heroStatLabel
-                }
-              >
-                EARNED TODAY
-              </Text>
-            </View>
-
-            <View
-              style={
-                styles.heroDivider
-              }
-            />
-
-            <View
-              style={
-                styles.heroStat
-              }
-            >
-              <Text
-                style={
-                  styles.heroStatNumber
-                }
-              >
-                {points.toLocaleString(
-                  'en-IN'
-                )}
-              </Text>
-
-              <Text
-                style={
-                  styles.heroStatLabel
-                }
-              >
-                TOTAL COINS
-              </Text>
-            </View>
-          </View>
+        <View style={styles.countRow}>
+          <AppText variant="metric" tone="onDark" style={styles.tabular}>
+            {completedCount}
+          </AppText>
+          <AppText tone="onDarkMuted" style={styles.semibold}>
+            / {missions.length} missions done
+          </AppText>
         </View>
 
-        {/* ---------------------------------------------
-         * DAILY PROGRESS
-         * --------------------------------------------- */}
+        <ProgressBar
+          value={progress}
+          color={allComplete ? palette.limeBright : palette.tealBright}
+          track={palette.midnight3}
+          height={10}
+          accessibilityLabel="Daily mission points progress"
+        />
 
-        <View
-          style={
-            styles.progressCard
-          }
-        >
-          <View
-            style={
-              styles.progressHeader
-            }
-          >
-            <View>
-              <Text
-                style={
-                  styles.progressEyebrow
-                }
-              >
-                DAILY CHALLENGE
-              </Text>
-
-              <Text
-                style={
-                  styles.progressTitle
-                }
-              >
-                Your progress
-              </Text>
-            </View>
-
-            <View
-              style={
-                styles.progressCountBox
-              }
-            >
-              <Text
-                style={
-                  styles.progressCount
-                }
-              >
-                {completedCount}
-              </Text>
-
-              <Text
-                style={
-                  styles.progressCountSlash
-                }
-              >
-                /
-              </Text>
-
-              <Text
-                style={
-                  styles.progressCountTotal
-                }
-              >
-                {missions.length}
-              </Text>
-            </View>
-          </View>
-
-          <View
-            style={
-              styles.progressTrack
-            }
-          >
-            <View
-              style={[
-                styles.progressFill,
-                {
-                  width: `${Math.min(
-                    100,
-                    Math.max(
-                      0,
-                      progressPercent
-                    )
-                  )}%`,
-                },
-              ]}
-            />
-          </View>
-
-          <View
-            style={
-              styles.progressBottom
-            }
-          >
-            <Text
-              style={
-                styles.progressPercent
-              }
-            >
-              {progressPercent}% complete
-            </Text>
-
-            <Text
-              style={
-                styles.progressRemaining
-              }
-            >
-              {allComplete
-                ? 'All rewards unlocked'
-                : `${remainingPoints} points left`}
-            </Text>
-          </View>
+        <View style={[styles.rowBetween, styles.mt12]}>
+          <AppText tone="onDarkMuted">
+            +{earnedToday} earned today
+          </AppText>
+          <AppText variant="caption" tone="onDarkAccent" style={styles.bold}>
+            {allComplete ? 'All rewards unlocked' : `${remainingPoints} pts left`}
+          </AppText>
         </View>
+      </Card>
 
-        {/* ---------------------------------------------
-         * MISSION SECTION HEADER
-         * --------------------------------------------- */}
+      {/* Missions */}
+      <View style={styles.sectionRow}>
+        <AppText variant="heading" accessibilityRole="header">
+          Your missions
+        </AppText>
+        <StatusPill tone="points" icon="star" label={`Up to +${totalPossible}`} />
+      </View>
 
-        <View
-          style={
-            styles.sectionHeader
-          }
-        >
-          <View>
-            <Text
-              style={
-                styles.sectionEyebrow
-              }
-            >
-              TODAY
-            </Text>
+      <View style={styles.list}>
+        {missions.map((mission) => {
+          const isCompleting = completingMission === mission.id;
+          const req = requirement(mission);
 
-            <Text
-              style={
-                styles.sectionTitle
-              }
-            >
-              Your missions
-            </Text>
-          </View>
-
-          <View
-            style={
-              styles.availableBadge
-            }
-          >
-            <Ionicons
-              name="star"
-              size={14}
-              color={BRAND.orange}
-            />
-
-            <Text
-              style={
-                styles.availableBadgeText
-              }
-            >
-              +{totalPossible}
-            </Text>
-          </View>
-        </View>
-
-        {/* ---------------------------------------------
-         * MISSION CARDS
-         * --------------------------------------------- */}
-
-        {missions.map(
-          mission => {
-            const isCompleting =
-              completingMission ===
-              mission.id;
-
-            return (
-              <View
-                key={
-                  mission.id
-                }
-                style={[
-                  styles.missionCard,
-                  mission.completed &&
-                    styles.missionCardCompleted,
-                ]}
-              >
-                <View
-                  style={
-                    styles.missionTop
-                  }
-                >
-                  <View
-                    style={[
-                      styles.iconBox,
-                      mission.completed &&
-                        styles.iconBoxCompleted,
-                    ]}
-                  >
-                    <Ionicons
-                      name={
-                        mission.icon
-                      }
-                      size={31}
-                      color={
-                        mission.completed
-                          ? BRAND.green
-                          : BRAND.blue
-                      }
-                    />
-                  </View>
-
-                  <View
-                    style={
-                      styles.missionInfo
-                    }
-                  >
-                    <View
-                      style={
-                        styles.missionTitleRow
-                      }
-                    >
-                      <Text
-                        style={[
-                          styles.missionTitle,
-                          mission.completed &&
-                            styles.missionTitleCompleted,
-                        ]}
-                      >
-                        {
-                          mission.title
-                        }
-                      </Text>
-
-                      <View
-                        style={
-                          styles.pointsBadge
-                        }
-                      >
-                        <Text
-                          style={
-                            styles.pointsBadgeText
-                          }
-                        >
-                          +{mission.points}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <Text
-                      style={
-                        styles.missionDescription
-                      }
-                    >
-                      {
-                        mission.description
-                      }
-                    </Text>
-                  </View>
+          return (
+            <Card key={mission.id} style={mission.completed ? styles.doneCard : undefined}>
+              <View style={styles.row}>
+                <IconBadge
+                  name={mission.completed ? 'checkmark' : mission.icon}
+                  tone={mission.completed ? 'success' : 'primary'}
+                />
+                <View style={styles.flex}>
+                  <AppText variant="subheading">{mission.title}</AppText>
+                  <AppText variant="caption" tone="muted">
+                    {mission.description}
+                  </AppText>
                 </View>
-
-                <TouchableOpacity
-                  style={[
-                    styles.missionButton,
-                    mission.completed &&
-                      styles.completedButton,
-                    isCompleting &&
-                      styles.completingButton,
-                  ]}
-                  onPress={() =>
-                    handleMission(
-                      mission
-                    )
-                  }
-                  disabled={
-                    mission.completed ||
-                    completingMission !==
-                      null
-                  }
-                  activeOpacity={0.85}
-                >
-                  {mission.completed ? (
-                    <>
-                      <Ionicons
-                        name="checkmark-circle"
-                        size={19}
-                        color={
-                          BRAND.green
-                        }
-                      />
-
-                      <Text
-                        style={
-                          styles.completedButtonText
-                        }
-                      >
-                        COMPLETED
-                      </Text>
-                    </>
-                  ) : isCompleting ? (
-                    <>
-                      <Ionicons
-                        name="sync-outline"
-                        size={18}
-                        color={
-                          BRAND.white
-                        }
-                      />
-
-                      <Text
-                        style={
-                          styles.missionButtonText
-                        }
-                      >
-                        SAVING...
-                      </Text>
-                    </>
-                  ) : (
-                    <>
-                      <Text
-                        style={
-                          styles.missionButtonText
-                        }
-                      >
-                        {
-                          mission.action
-                        }
-                      </Text>
-
-                      <Ionicons
-                        name="arrow-forward"
-                        size={18}
-                        color={
-                          BRAND.white
-                        }
-                      />
-                    </>
-                  )}
-                </TouchableOpacity>
+                <StatusPill
+                  tone={mission.completed ? 'success' : 'points'}
+                  label={`+${mission.points}`}
+                />
               </View>
-            );
-          }
-        )}
 
-        {/* ---------------------------------------------
-         * ALL COMPLETE
-         * --------------------------------------------- */}
+              {mission.completed ? (
+                <View style={[styles.row, styles.mt12]}>
+                  <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+                  <AppText variant="caption" tone="success" style={styles.bold}>
+                    Completed today
+                  </AppText>
+                </View>
+              ) : (
+                <>
+                  {req ? (
+                    <AppText variant="caption" tone="subtle" style={styles.mt12}>
+                      {req}
+                    </AppText>
+                  ) : null}
+                  <Button
+                    label={isCompleting ? 'Saving…' : actionLabel(mission)}
+                    icon="arrow-forward"
+                    iconPosition="right"
+                    variant={mission.id === '4' || mission.id === '6' ? 'secondary' : 'primary'}
+                    loading={isCompleting}
+                    disabled={completingMission !== null}
+                    fullWidth
+                    onPress={() => handleMission(mission)}
+                    style={styles.mt12}
+                  />
+                </>
+              )}
+            </Card>
+          );
+        })}
+      </View>
 
-        {allComplete && (
-          <View
-            style={
-              styles.completeCard
-            }
-          >
-            <View
-              style={
-                styles.completeIcon
-              }
-            >
-              <Ionicons
-                name="trophy"
-                size={38}
-                color={
-                  BRAND.gold
-                }
-              />
+      {allComplete ? (
+        <Card style={styles.allDone}>
+          <View style={styles.row}>
+            <IconBadge name="trophy" tone="streak" size="lg" />
+            <View style={styles.flex}>
+              <AppText variant="subheading">Every mission done today</AppText>
+              <AppText variant="caption" tone="muted">
+                You earned all {totalPossible} available points.
+              </AppText>
             </View>
-
-            <Text
-              style={
-                styles.completeLabel
-              }
-            >
-              DAILY CHALLENGE COMPLETE
-            </Text>
-
-            <Text
-              style={
-                styles.completeTitle
-              }
-            >
-              You did it.
-            </Text>
-
-            <Text
-              style={
-                styles.completeText
-              }
-            >
-              You completed every mission today and earned all {totalPossible} available Chalega Coins.
-            </Text>
-
-            <View
-              style={
-                styles.completePoints
-              }
-            >
-              <Text
-                style={
-                  styles.completePointsNumber
-                }
-              >
-                +{totalPossible}
-              </Text>
-
-              <Text
-                style={
-                  styles.completePointsLabel
-                }
-              >
-                COINS TODAY
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              style={
-                styles.completeButton
-              }
-              onPress={() =>
-                router.push(
-                  '/rewards'
-                )
-              }
-              activeOpacity={0.85}
-            >
-              <Text
-                style={
-                  styles.completeButtonText
-                }
-              >
-                VIEW MY REWARDS
-              </Text>
-
-              <Ionicons
-                name="arrow-forward"
-                size={18}
-                color={
-                  BRAND.ink
-                }
-              />
-            </TouchableOpacity>
           </View>
-        )}
+          <Button
+            label="View my rewards"
+            variant="secondary"
+            icon="gift"
+            fullWidth
+            onPress={() => router.push('/rewards')}
+            style={styles.mt12}
+          />
+        </Card>
+      ) : null}
 
-        {/* ---------------------------------------------
-         * PARTNER CARD
-         * --------------------------------------------- */}
-
-        <View
-          style={
-            styles.partnerCard
-          }
-        >
-          <View
-            style={
-              styles.partnerIcon
-            }
-          >
-            <Ionicons
-              name="megaphone-outline"
-              size={25}
-              color={
-                BRAND.blue
-              }
-            />
-          </View>
-
-          <Text
-            style={
-              styles.partnerEyebrow
-            }
-          >
-            HEALTH PARTNER
-          </Text>
-
-          <Text
-            style={
-              styles.partnerTitle
-            }
-          >
-            Your brand could power tomorrow's healthy mission.
-          </Text>
-
-          <Text
-            style={
-              styles.partnerText
-            }
-          >
-            Local businesses can sponsor challenges, rewards and healthy community campaigns.
-          </Text>
-
-          <TouchableOpacity
-            style={
-              styles.partnerButton
-            }
-            onPress={() =>
-              Alert.alert(
-                'Chalega Health Partners',
-                'Partner opportunities will be available soon.'
-              )
-            }
-            activeOpacity={0.85}
-          >
-            <Text
-              style={
-                styles.partnerButtonText
-              }
-            >
-              BECOME A PARTNER
-            </Text>
-
-            <Ionicons
-              name="arrow-forward"
-              size={17}
-              color={
-                BRAND.white
-              }
-            />
-          </TouchableOpacity>
-        </View>
-
-        {/* ---------------------------------------------
-         * MOTIVATION
-         * --------------------------------------------- */}
-
-        <View
-          style={
-            styles.motivationCard
-          }
-        >
-          <View
-            style={
-              styles.motivationIcon
-            }
-          >
-            <Ionicons
-              name="flame"
-              size={34}
-              color={
-                BRAND.orange
-              }
-            />
-          </View>
-
-          <Text
-            style={
-              styles.motivationTitle
-            }
-          >
-            Don't break the chain.
-          </Text>
-
-          <Text
-            style={
-              styles.motivationText
-            }
-          >
-            Every healthy day builds your streak, your Coins and your progress.
-          </Text>
-        </View>
-
-        {/* ---------------------------------------------
-         * FOOTER
-         * --------------------------------------------- */}
-
-        <View
-          style={
-            styles.footer
-          }
-        >
-          <Text
-            style={
-              styles.footerBrand
-            }
-          >
-            CHALEGA KOLKATA
-          </Text>
-
-          <Text
-            style={
-              styles.footerText
-            }
-          >
-            WALK • EARN • IMPROVE • REPEAT
-          </Text>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+      <Card padded={false} style={styles.partner}>
+        <ListRow
+          icon="megaphone"
+          tone="info"
+          title="Sponsor a healthy mission"
+          subtitle="Local businesses can power community challenges"
+          onPress={() => router.push('/partner')}
+        />
+      </Card>
+    </Screen>
   );
 }
 
-/*
- * ======================================================
- * STYLES
- * ======================================================
- */
-
-const styles =
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor:
-        BRAND.cream,
-    },
-
-    content: {
-      paddingHorizontal: 20,
-      paddingTop: 12,
-      paddingBottom: 70,
-    },
-
-    loading: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent:
-        'center',
-      paddingHorizontal: 30,
-    },
-
-    loadingIcon: {
-      width: 66,
-      height: 66,
-      borderRadius: 22,
-      backgroundColor:
-        BRAND.blue + '14',
-      alignItems: 'center',
-      justifyContent:
-        'center',
-      marginBottom: 18,
-    },
-
-    loadingTitle: {
-      color: BRAND.ink,
-      fontSize: 21,
-      fontWeight: '900',
-    },
-
-    loadingText: {
-      color: BRAND.muted,
-      fontSize: 14,
-      fontWeight: '600',
-      marginTop: 7,
-    },
-
-    /*
-     * HEADER
-     */
-
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginBottom: 22,
-    },
-
-    backButton: {
-      width: 62,
-      height: 62,
-      borderRadius: 31,
-      backgroundColor:
-        BRAND.white,
-      alignItems: 'center',
-      justifyContent:
-        'center',
-      marginRight: 14,
-      shadowColor:
-        BRAND.shadow,
-      shadowOpacity: 0.06,
-      shadowRadius: 10,
-      shadowOffset: {
-        width: 0,
-        height: 4,
-      },
-      elevation: 2,
-    },
-
-    headerText: {
-      flex: 1,
-    },
-
-    brand: {
-      color: BRAND.blue,
-      fontSize: 13,
-      fontWeight: '900',
-      letterSpacing: 4.5,
-      marginBottom: 3,
-    },
-
-    title: {
-      color: BRAND.ink,
-      fontSize: 34,
-      lineHeight: 38,
-      fontWeight: '900',
-      letterSpacing: -1,
-    },
-
-    /*
-     * HERO
-     */
-
-    hero: {
-      backgroundColor:
-        BRAND.blue,
-      borderRadius: 32,
-      padding: 25,
-      marginBottom: 16,
-      overflow: 'hidden',
-    },
-
-    heroTop: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent:
-        'space-between',
-      marginBottom: 19,
-    },
-
-    heroIcon: {
-      width: 54,
-      height: 54,
-      borderRadius: 18,
-      backgroundColor:
-        'rgba(255,255,255,0.16)',
-      alignItems: 'center',
-      justifyContent:
-        'center',
-    },
-
-    heroBadge: {
-      paddingHorizontal: 13,
-      paddingVertical: 8,
-      borderRadius: 20,
-      backgroundColor:
-        'rgba(255,255,255,0.14)',
-    },
-
-    heroBadgeText: {
-      color: BRAND.white,
-      fontSize: 10,
-      fontWeight: '900',
-      letterSpacing: 1.5,
-    },
-
-    heroLabel: {
-      color: '#DCEAFF',
-      fontSize: 12,
-      fontWeight: '900',
-      letterSpacing: 3.2,
-      marginBottom: 9,
-    },
-
-    heroTitle: {
-      color: BRAND.white,
-      fontSize: 36,
-      lineHeight: 39,
-      fontWeight: '900',
-      letterSpacing: -1.1,
-    },
-
-    heroSubtitle: {
-      color: BRAND.white,
-      fontSize: 16,
-      lineHeight: 23,
-      fontWeight: '600',
-      marginTop: 13,
-      maxWidth: 330,
-    },
-
-    heroStats: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor:
-        'rgba(255,255,255,0.13)',
-      borderRadius: 22,
-      marginTop: 22,
-      paddingVertical: 17,
-      paddingHorizontal: 15,
-    },
-
-    heroStat: {
-      flex: 1,
-    },
-
-    heroStatNumber: {
-      color: BRAND.white,
-      fontSize: 28,
-      lineHeight: 32,
-      fontWeight: '900',
-    },
-
-    heroStatLabel: {
-      color: '#DCEAFF',
-      fontSize: 9,
-      fontWeight: '900',
-      letterSpacing: 1.2,
-      marginTop: 4,
-    },
-
-    heroDivider: {
-      width: 1,
-      height: 44,
-      backgroundColor:
-        'rgba(255,255,255,0.32)',
-      marginHorizontal: 14,
-    },
-
-    /*
-     * PROGRESS
-     */
-
-    progressCard: {
-      backgroundColor:
-        BRAND.white,
-      borderRadius: 27,
-      padding: 22,
-      marginBottom: 28,
-      shadowColor:
-        BRAND.shadow,
-      shadowOpacity: 0.04,
-      shadowRadius: 10,
-      shadowOffset: {
-        width: 0,
-        height: 4,
-      },
-      elevation: 1,
-    },
-
-    progressHeader: {
-      flexDirection: 'row',
-      justifyContent:
-        'space-between',
-      alignItems: 'center',
-      marginBottom: 17,
-    },
-
-    progressEyebrow: {
-      color: BRAND.blue,
-      fontSize: 10,
-      fontWeight: '900',
-      letterSpacing: 2.2,
-      marginBottom: 4,
-    },
-
-    progressTitle: {
-      color: BRAND.ink,
-      fontSize: 22,
-      fontWeight: '900',
-    },
-
-    progressCountBox: {
-      flexDirection: 'row',
-      alignItems: 'baseline',
-    },
-
-    progressCount: {
-      color: BRAND.blue,
-      fontSize: 29,
-      fontWeight: '900',
-    },
-
-    progressCountSlash: {
-      color: BRAND.muted,
-      fontSize: 19,
-      fontWeight: '700',
-      marginHorizontal: 2,
-    },
-
-    progressCountTotal: {
-      color: BRAND.muted,
-      fontSize: 18,
-      fontWeight: '800',
-    },
-
-    progressTrack: {
-      height: 13,
-      borderRadius: 10,
-      backgroundColor:
-        '#E5EAF1',
-      overflow: 'hidden',
-    },
-
-    progressFill: {
-      height: '100%',
-      borderRadius: 10,
-      backgroundColor:
-        BRAND.blue,
-    },
-
-    progressBottom: {
-      flexDirection: 'row',
-      justifyContent:
-        'space-between',
-      alignItems: 'center',
-      marginTop: 11,
-    },
-
-    progressPercent: {
-      color: BRAND.ink,
-      fontSize: 13,
-      fontWeight: '800',
-    },
-
-    progressRemaining: {
-      color: BRAND.muted,
-      fontSize: 13,
-      fontWeight: '700',
-    },
-
-    /*
-     * SECTION
-     */
-
-    sectionHeader: {
-      flexDirection: 'row',
-      alignItems: 'flex-end',
-      justifyContent:
-        'space-between',
-      marginBottom: 14,
-    },
-
-    sectionEyebrow: {
-      color: BRAND.blue,
-      fontSize: 11,
-      fontWeight: '900',
-      letterSpacing: 2.5,
-      marginBottom: 3,
-    },
-
-    sectionTitle: {
-      color: BRAND.ink,
-      fontSize: 28,
-      fontWeight: '900',
-      letterSpacing: -0.6,
-    },
-
-    availableBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor:
-        BRAND.orangeLight,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 18,
-      marginBottom: 3,
-    },
-
-    availableBadgeText: {
-      color: BRAND.orange,
-      fontSize: 14,
-      fontWeight: '900',
-      marginLeft: 4,
-    },
-
-    /*
-     * MISSION CARD
-     */
-
-    missionCard: {
-      backgroundColor:
-        BRAND.white,
-      borderRadius: 28,
-      padding: 19,
-      marginBottom: 14,
-      shadowColor:
-        BRAND.shadow,
-      shadowOpacity: 0.035,
-      shadowRadius: 9,
-      shadowOffset: {
-        width: 0,
-        height: 4,
-      },
-      elevation: 1,
-    },
-
-    missionCardCompleted: {
-      backgroundColor:
-        '#FBFDFB',
-      borderWidth: 1,
-      borderColor:
-        '#D9EFDF',
-    },
-
-    missionTop: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-    },
-
-    iconBox: {
-      width: 70,
-      height: 70,
-      borderRadius: 22,
-      backgroundColor:
-        '#EDF4FF',
-      alignItems: 'center',
-      justifyContent:
-        'center',
-      marginRight: 15,
-    },
-
-    iconBoxCompleted: {
-      backgroundColor:
-        BRAND.greenLight,
-    },
-
-    missionInfo: {
-      flex: 1,
-      minWidth: 0,
-    },
-
-    missionTitleRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-    },
-
-    missionTitle: {
-      flex: 1,
-      color: BRAND.ink,
-      fontSize: 19,
-      lineHeight: 23,
-      fontWeight: '900',
-      paddingRight: 7,
-    },
-
-    missionTitleCompleted: {
-      color: '#31563B',
-    },
-
-    pointsBadge: {
-      backgroundColor:
-        BRAND.orangeLight,
-      borderRadius: 14,
-      paddingHorizontal: 9,
-      paddingVertical: 5,
-      marginLeft: 4,
-    },
-
-    pointsBadgeText: {
-      color: BRAND.orange,
-      fontSize: 14,
-      fontWeight: '900',
-    },
-
-    missionDescription: {
-      color: BRAND.muted,
-      fontSize: 14,
-      lineHeight: 20,
-      fontWeight: '600',
-      marginTop: 7,
-    },
-
-    missionButton: {
-      height: 52,
-      borderRadius: 26,
-      backgroundColor:
-        BRAND.ink,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent:
-        'center',
-      marginTop: 18,
-    },
-
-    missionButtonText: {
-      color: BRAND.white,
-      fontSize: 13,
-      fontWeight: '900',
-      letterSpacing: 1.2,
-      marginRight: 8,
-    },
-
-    completingButton: {
-      opacity: 0.62,
-    },
-
-    completedButton: {
-      backgroundColor:
-        BRAND.greenLight,
-    },
-
-    completedButtonText: {
-      color: BRAND.green,
-      fontSize: 13,
-      fontWeight: '900',
-      letterSpacing: 1.2,
-      marginLeft: 7,
-    },
-
-    /*
-     * COMPLETE CARD
-     */
-
-    completeCard: {
-      backgroundColor:
-        BRAND.navy,
-      borderRadius: 30,
-      padding: 26,
-      marginTop: 4,
-      marginBottom: 18,
-      alignItems: 'center',
-    },
-
-    completeIcon: {
-      width: 70,
-      height: 70,
-      borderRadius: 25,
-      backgroundColor:
-        'rgba(242,184,75,0.15)',
-      alignItems: 'center',
-      justifyContent:
-        'center',
-      marginBottom: 16,
-    },
-
-    completeLabel: {
-      color: BRAND.gold,
-      fontSize: 10,
-      fontWeight: '900',
-      letterSpacing: 2.1,
-    },
-
-    completeTitle: {
-      color: BRAND.white,
-      fontSize: 34,
-      fontWeight: '900',
-      marginTop: 7,
-    },
-
-    completeText: {
-      color: '#DCE5ED',
-      fontSize: 15,
-      lineHeight: 22,
-      fontWeight: '600',
-      textAlign: 'center',
-      marginTop: 9,
-    },
-
-    completePoints: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor:
-        'rgba(255,255,255,0.08)',
-      borderRadius: 18,
-      paddingHorizontal: 18,
-      paddingVertical: 11,
-      marginTop: 19,
-    },
-
-    completePointsNumber: {
-      color: BRAND.gold,
-      fontSize: 22,
-      fontWeight: '900',
-    },
-
-    completePointsLabel: {
-      color: '#DCE5ED',
-      fontSize: 10,
-      fontWeight: '900',
-      letterSpacing: 1.2,
-      marginLeft: 8,
-    },
-
-    completeButton: {
-      width: '100%',
-      height: 52,
-      borderRadius: 26,
-      backgroundColor:
-        BRAND.white,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent:
-        'center',
-      marginTop: 20,
-    },
-
-    completeButtonText: {
-      color: BRAND.ink,
-      fontSize: 12,
-      fontWeight: '900',
-      letterSpacing: 1.1,
-      marginRight: 8,
-    },
-
-    /*
-     * PARTNER
-     */
-
-    partnerCard: {
-      backgroundColor:
-        BRAND.greenLight,
-      borderRadius: 30,
-      padding: 25,
-      marginTop: 2,
-      marginBottom: 18,
-    },
-
-    partnerIcon: {
-      width: 52,
-      height: 52,
-      borderRadius: 18,
-      backgroundColor:
-        BRAND.white,
-      alignItems: 'center',
-      justifyContent:
-        'center',
-      marginBottom: 16,
-    },
-
-    partnerEyebrow: {
-      color: BRAND.blue,
-      fontSize: 10,
-      fontWeight: '900',
-      letterSpacing: 2.8,
-      marginBottom: 9,
-    },
-
-    partnerTitle: {
-      color: BRAND.ink,
-      fontSize: 25,
-      lineHeight: 30,
-      fontWeight: '900',
-    },
-
-    partnerText: {
-      color: BRAND.muted,
-      fontSize: 15,
-      lineHeight: 22,
-      fontWeight: '600',
-      marginTop: 10,
-    },
-
-    partnerButton: {
-      height: 52,
-      borderRadius: 26,
-      backgroundColor:
-        BRAND.ink,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent:
-        'center',
-      marginTop: 20,
-    },
-
-    partnerButtonText: {
-      color: BRAND.white,
-      fontSize: 12,
-      fontWeight: '900',
-      letterSpacing: 1.1,
-      marginRight: 8,
-    },
-
-    /*
-     * MOTIVATION
-     */
-
-    motivationCard: {
-      backgroundColor:
-        BRAND.goldLight,
-      borderRadius: 29,
-      padding: 26,
-      alignItems: 'center',
-      marginBottom: 10,
-    },
-
-    motivationIcon: {
-      width: 58,
-      height: 58,
-      borderRadius: 20,
-      backgroundColor:
-        BRAND.white,
-      alignItems: 'center',
-      justifyContent:
-        'center',
-      marginBottom: 12,
-    },
-
-    motivationTitle: {
-      color: BRAND.ink,
-      fontSize: 23,
-      fontWeight: '900',
-      textAlign: 'center',
-    },
-
-    motivationText: {
-      color: BRAND.muted,
-      fontSize: 15,
-      lineHeight: 22,
-      fontWeight: '600',
-      textAlign: 'center',
-      marginTop: 7,
-      maxWidth: 330,
-    },
-
-    /*
-     * FOOTER
-     */
-
-    footer: {
-      alignItems: 'center',
-      paddingTop: 28,
-      paddingBottom: 20,
-    },
-
-    footerBrand: {
-      color: BRAND.blue,
-      fontSize: 17,
-      fontWeight: '900',
-      letterSpacing: 5.5,
-    },
-
-    footerText: {
-      color: BRAND.muted,
-      fontSize: 12,
-      fontWeight: '800',
-      letterSpacing: 1,
-      marginTop: 8,
-    },
-  });
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  bold: { fontWeight: '700' },
+  semibold: { fontWeight: '600' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  mt12: { marginTop: space.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
+  hero: { padding: space.xl, borderRadius: radius.xl },
+  balance: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: space.sm + 2,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: palette.midnight2,
+  },
+  countRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: space.sm,
+    marginTop: space.sm,
+    marginBottom: space.md,
+  },
+  sectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: space.xxl,
+    marginBottom: space.md,
+  },
+  list: { gap: space.md },
+  doneCard: { backgroundColor: colors.successSoft, borderColor: colors.successSoft },
+  allDone: { marginTop: space.lg },
+  partner: { marginTop: space.lg },
+});

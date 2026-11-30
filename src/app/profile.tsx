@@ -1,20 +1,26 @@
-import { BRAND } from '@/lib/brand';
 import React, { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Image, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
-
+import {
+  AppText,
+  Card,
+  EmptyState,
+  ErrorState,
+  ListRow,
+  LoadingState,
+  ProgressBar,
+  Screen,
+  ScreenHeader,
+  SectionHeader,
+  Stat,
+  StatusPill,
+  colors,
+  palette,
+  radius,
+  space,
+} from '@/ui';
 
 type Profile = {
   full_name: string | null;
@@ -26,47 +32,33 @@ type Profile = {
   ward_id: number | null;
 };
 
-type WalkingData = {
-  steps?: number;
-  streak?: number;
-  points?: number;
-  goal?: number;
-};
+const DEFAULT_GOAL = 4000;
 
-const WALKING_DATA_KEY = 'chalega_walking_data';
+const toDateKey = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export default function ProfileScreen() {
   const router = useRouter();
 
-  const [profile, setProfile] =
-    useState<Profile | null>(null);
-
-  const [walking, setWalking] =
-    useState<WalkingData>({});
-
-  const [loading, setLoading] =
-    useState(true);
-
-  const [signedIn, setSignedIn] =
-    useState(false);
-
-  const [points, setPoints] =
-    useState(0);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const [points, setPoints] = useState(0);
+  const [steps, setSteps] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [wardNumber, setWardNumber] = useState<number | null>(null);
 
   const loadProfile = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError(false);
 
-      /*
-       * SUPABASE SESSION
-       */
       const {
         data: { session },
-      } =
-        await supabase.auth.getSession();
+      } = await supabase.auth.getSession();
 
-      const user =
-        session?.user ?? null;
+      const user = session?.user ?? null;
 
       if (!user) {
         setSignedIn(false);
@@ -76,1217 +68,285 @@ export default function ProfileScreen() {
 
       setSignedIn(true);
 
-      /*
-       * SUPABASE PROFILE
-       */
-      const {
-        data,
-        error,
-      } = await supabase
-        .from('profiles')
-        .select(
-          'full_name, username, avatar_url, area, daily_step_goal, points, ward_id'
-        )
-        .eq('id', user.id)
-        .maybeSingle();
+      const today = new Date();
+      const start = new Date();
+      start.setDate(today.getDate() - 31);
 
-      if (error) {
-        console.warn(
-          '[PROFILE] Supabase profile error:',
-          error.message
-        );
-      }
+      const [{ data, error }, { data: stepRows, error: stepsError }] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('full_name, username, avatar_url, area, daily_step_goal, points, ward_id')
+          .eq('id', user.id)
+          .maybeSingle(),
+        // Same source and streak rule as Home and Walk.
+        supabase
+          .from('daily_steps')
+          .select('step_date, steps')
+          .eq('user_id', user.id)
+          .gte('step_date', toDateKey(start))
+          .lte('step_date', toDateKey(today)),
+      ]);
+
+      if (error) throw error;
+      if (stepsError) throw stepsError;
 
       if (data) {
         setProfile(data);
+        setPoints(Math.max(0, Math.round(Number(data.points) || 0)));
 
-        const currentPoints = Math.max(
-          0,
-          Math.round(Number(data.points) || 0)
-        );
-
-        setPoints(currentPoints);
+        // profiles.ward_id references kmc_wards.ward_id (the table key);
+        // show the official ward_number rather than assuming they match.
+        setWardNumber(null);
+        if (data.ward_id) {
+          const { data: ward, error: wardError } = await supabase
+            .from('kmc_wards')
+            .select('ward_number')
+            .eq('ward_id', data.ward_id)
+            .maybeSingle();
+          if (wardError) {
+            console.warn('[PROFILE] Ward lookup error:', wardError.message);
+          } else if (typeof ward?.ward_number === 'number') {
+            setWardNumber(ward.ward_number);
+          }
+        }
       } else {
         setProfile({
-          full_name:
-            user.user_metadata?.full_name ??
-            null,
-
+          full_name: user.user_metadata?.full_name ?? null,
           username: null,
-
-          avatar_url:
-            user.user_metadata?.avatar_url ??
-            null,
-
+          avatar_url: user.user_metadata?.avatar_url ?? null,
           area: null,
-
-          daily_step_goal: 8000,
-
+          daily_step_goal: null,
           points: 0,
-
           ward_id: null,
         });
+        setPoints(0);
       }
 
-      /*
-       * WALKING DATA
-       */
-      try {
-        const AsyncStorage = (
-          await import(
-            '@react-native-async-storage/async-storage'
-          )
-        ).default;
-
-        const savedWalking =
-          await AsyncStorage.getItem(
-            WALKING_DATA_KEY
-          );
-
-        if (savedWalking) {
-          const parsedWalking =
-            JSON.parse(savedWalking);
-
-          if (
-            parsedWalking &&
-            typeof parsedWalking === 'object'
-          ) {
-            setWalking(parsedWalking);
-          } else {
-            setWalking({});
-          }
-        } else {
-          setWalking({});
-        }
-      } catch (walkingError) {
-        console.warn(
-          '[PROFILE] Walking data error:',
-          walkingError
-        );
-
-        setWalking({});
+      const byDate = new Map<string, number>();
+      for (const row of stepRows ?? []) {
+        byDate.set(row.step_date, Math.max(0, Number(row.steps) || 0));
       }
+      setSteps(byDate.get(toDateKey(today)) ?? 0);
+
+      let run = 0;
+      const cursor = new Date();
+      while ((byDate.get(toDateKey(cursor)) ?? 0) > 0) {
+        run += 1;
+        cursor.setDate(cursor.getDate() - 1);
+      }
+      setStreak(run);
     } catch (error) {
-      console.warn(
-        '[PROFILE] Profile load error:',
-        error
-      );
+      console.warn('[PROFILE] Profile load error:', error);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
   }, []);
 
-  /*
-   * Reload whenever Profile becomes active.
-   */
   useFocusEffect(
     useCallback(() => {
       loadProfile();
-    }, [loadProfile])
+    }, [loadProfile]),
   );
 
-  const displayName =
-    profile?.full_name?.trim() ||
-    profile?.username?.trim() ||
-    'Chalega Member';
+  const displayName = profile?.full_name?.trim() || profile?.username?.trim() || 'Chalega Member';
+  const username = profile?.username ? `@${profile.username.replace(/^@/, '')}` : null;
+  // Fall back to ward_id if the lookup failed (they are seeded equal today).
+  const wardLabel = profile?.ward_id ? `KMC Ward ${wardNumber ?? profile.ward_id}` : null;
+  const goal = profile?.daily_step_goal && profile.daily_step_goal > 0 ? profile.daily_step_goal : DEFAULT_GOAL;
+  const progress = Math.min(1, steps / Math.max(goal, 1));
 
-  const username = profile?.username
-    ? `@${profile.username.replace(
-        /^@/,
-        ''
-      )}`
-    : '@chalega_member';
+  const header = (
+    <ScreenHeader
+      title="My profile"
+      fallbackHref="/more"
+      right={
+        signedIn ? (
+          <Card
+            onPress={() => router.push('/profile-settings')}
+            accessibilityLabel="Edit profile"
+            padded={false}
+            style={styles.editBtn}
+          >
+            <Ionicons name="create-outline" size={20} color={colors.text} />
+          </Card>
+        ) : null
+      }
+    />
+  );
 
-  const wardLabel = profile?.ward_id
-    ? `KMC Ward ${profile.ward_id}`
-    : 'Ward not assigned';
-
-  const steps = walking.steps ?? 0;
-
-  const streak = walking.streak ?? 0;
-
-  /*
-   * Keep existing walking goal priority:
-   * walking data -> Supabase profile -> 8000.
-   */
-  const goal =
-    walking.goal ??
-    profile?.daily_step_goal ??
-    8000;
-
-  const progressPercent =
-    Math.min(
-      100,
-      Math.round(
-        (steps /
-          Math.max(goal, 1)) *
-          100
-      )
-    );
-
-  if (loading) {
+  if (loading && !profile) {
     return (
-      <SafeAreaView
-        style={styles.loadingScreen}
-      >
-        <ActivityIndicator
-          size="large"
-          color="#00D1A7"
-        />
-
-        <Text style={styles.loadingText}>
-          Loading your profile...
-        </Text>
-      </SafeAreaView>
+      <Screen edges={['top', 'bottom']} header={header} scroll={false}>
+        <LoadingState label="Loading your profile…" />
+      </Screen>
     );
   }
 
-  /*
-   * SIGNED-OUT PROFILE
-   */
   if (!signedIn) {
     return (
-      <SafeAreaView
-        style={styles.container}
-      >
-        <View style={styles.emptyState}>
-          <View style={styles.emptyIcon}>
-            <Ionicons
-              name="person-outline"
-              size={38}
-              color="#00D1A7"
-            />
-          </View>
+      <Screen edges={['top', 'bottom']} header={header}>
+        <Card>
+          <EmptyState
+            icon="person-outline"
+            title="Create your Chalega profile"
+            message="Join Chalega to save your progress, choose your KMC ward and build your healthy journey."
+            actionLabel="Create free account"
+            onAction={() => router.replace('/auth')}
+          />
+        </Card>
+      </Screen>
+    );
+  }
 
-          <Text style={styles.emptyTitle}>
-            Create your Chalega profile
-          </Text>
-
-          <Text style={styles.emptyText}>
-            Join Chalega to save your
-            progress, choose your KMC ward
-            and build your healthy journey.
-          </Text>
-
-          <TouchableOpacity
-            style={styles.primaryButton}
-            onPress={() =>
-              router.replace('/auth')
-            }
-            activeOpacity={0.85}
-          >
-            <Text
-              style={
-                styles.primaryButtonText
-              }
-            >
-              CREATE FREE ACCOUNT
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
+  if (loadError) {
+    return (
+      <Screen edges={['top', 'bottom']} header={header}>
+        <Card>
+          <ErrorState
+            title="We couldn’t load your profile"
+            message="Check your connection and try again."
+            onRetry={loadProfile}
+          />
+        </Card>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView
-      style={styles.container}
-    >
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={
-          styles.content
-        }
-      >
-        {/* TOP BAR */}
-
-        <View style={styles.topBar}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() =>
-              router.back()
-            }
-            activeOpacity={0.8}
-          >
-            <Ionicons
-              name="arrow-back"
-              size={21}
-              color="#0B1F33"
-            />
-          </TouchableOpacity>
-
-          <Text
-            style={styles.topTitle}
-          >
-            MY PROFILE
-          </Text>
-
-          <TouchableOpacity
-            style={styles.settingsButton}
-            onPress={() =>
-              router.push(
-                '/profile-settings'
-              )
-            }
-            activeOpacity={0.8}
-          >
-            <Ionicons
-              name="ellipsis-horizontal"
-              size={21}
-              color="#6B7785"
-            />
-          </TouchableOpacity>
-        </View>
-
-        {/* PROFILE HEADER */}
-
-        <View
-          style={styles.profileHeader}
-        >
-          <View
-            style={styles.avatarRing}
-          >
-            {profile?.avatar_url ? (
-              <Image
-                source={{
-                  uri: profile.avatar_url,
-                }}
-                style={
-                  styles.avatarImage
-                }
-              />
-            ) : (
-              <View
-                style={
-                  styles.avatarFallback
-                }
-              >
-                <Text
-                  style={
-                    styles.avatarLetter
-                  }
-                >
-                  {displayName
-                    .charAt(0)
-                    .toUpperCase()}
-                </Text>
-              </View>
-            )}
+    <Screen edges={['top', 'bottom']} header={header}>
+      {/* Identity */}
+      <View style={styles.identity}>
+        {profile?.avatar_url ? (
+          <Image source={{ uri: profile.avatar_url }} style={styles.avatar} accessibilityLabel={displayName} />
+        ) : (
+          <View style={[styles.avatar, styles.avatarFallback]}>
+            <AppText variant="title" tone="onDark">
+              {displayName.charAt(0).toUpperCase()}
+            </AppText>
           </View>
-
-          <Text style={styles.name}>
-            {displayName}
-          </Text>
-
-          <Text
-            style={styles.username}
-          >
+        )}
+        <AppText variant="title" align="center" style={styles.mt12} accessibilityRole="header">
+          {displayName}
+        </AppText>
+        {username ? (
+          <AppText tone="muted" align="center">
             {username}
-          </Text>
-
-          <View
-            style={styles.wardBadge}
-          >
-            <Ionicons
-              name="location-outline"
-              size={14}
-              color="#247A3A"
-              style={
-                styles.wardPin
-              }
-            />
-
-            <Text
-              style={styles.wardText}
-            >
-              {wardLabel}
-            </Text>
-          </View>
-
-          <Text style={styles.bio}>
-            Walking towards a healthier
-            India.
-          </Text>
-        </View>
-
-        {/* STATS */}
-
-        <View style={styles.statsCard}>
-          <View style={styles.statItem}>
-            <Text
-              style={styles.statValue}
-            >
-              {points.toLocaleString(
-                'en-IN'
-              )}
-            </Text>
-
-            <Text
-              style={styles.statLabel}
-            >
-              COINS
-            </Text>
-          </View>
-
-          <View
-            style={styles.statDivider}
+          </AppText>
+        ) : null}
+        <View style={styles.pills}>
+          <StatusPill
+            icon="location-outline"
+            tone={wardLabel ? 'success' : 'neutral'}
+            label={wardLabel ?? 'Ward not set'}
           />
-
-          <View style={styles.statItem}>
-            <Text
-              style={styles.statValue}
-            >
-              {streak}
-            </Text>
-
-            <Text
-              style={styles.statLabel}
-            >
-              DAY STREAK
-            </Text>
-          </View>
-
-          <View
-            style={styles.statDivider}
-          />
-
-          <View style={styles.statItem}>
-            <Text
-              style={styles.statValue}
-            >
-              {steps.toLocaleString(
-                'en-IN'
-              )}
-            </Text>
-
-            <Text
-              style={styles.statLabel}
-            >
-              STEPS
-            </Text>
-          </View>
+          {profile?.area ? <StatusPill icon="home-outline" label={profile.area} /> : null}
         </View>
+      </View>
 
-        {/* COMMUNITY */}
+      {/* Stats */}
+      <View style={styles.statRow}>
+        <Stat
+          label="Points"
+          icon="star"
+          tone="points"
+          value={points.toLocaleString('en-IN')}
+          onPress={() => router.push('/rewards')}
+        />
+        <Stat label="Streak" icon="flame" tone="streak" value={String(streak)} hint={streak === 1 ? 'day' : 'days'} />
+        <Stat
+          label="Steps"
+          icon="walk"
+          tone="primary"
+          value={steps.toLocaleString('en-IN')}
+          hint="today"
+          onPress={() => router.push('/walking')}
+        />
+      </View>
 
-        <Text
-          style={styles.sectionTitle}
-        >
-          YOUR COMMUNITY
-        </Text>
-
-        <TouchableOpacity
-          style={styles.wardCard}
-          onPress={() => router.push('/kmc-ward')}
-          activeOpacity={0.85}
-        >
-          <View
-            style={styles.wardIcon}
-          >
-            <Ionicons
-              name="business-outline"
-              size={28}
-              color="#7EB1FF"
-            />
+      {/* Today's goal */}
+      <Card style={styles.mt12} onPress={() => router.push('/walking')} accessibilityLabel="Open Walk">
+        <View style={styles.rowBetween}>
+          <View>
+            <AppText variant="overline" tone="muted">
+              Today’s walking goal
+            </AppText>
+            <AppText variant="subheading" style={styles.tabular}>
+              {steps.toLocaleString('en-IN')} / {goal.toLocaleString('en-IN')} steps
+            </AppText>
           </View>
-
-          <View
-            style={styles.wardContent}
-          >
-            <Text
-              style={
-                styles.wardCardEyebrow
-              }
-            >
-              KOLKATA MUNICIPAL CORPORATION
-            </Text>
-
-            <Text
-              style={
-                styles.wardCardTitle
-              }
-            >
-              {wardLabel}
-            </Text>
-
-            <Text
-              style={
-                styles.wardCardText
-              }
-            >
-              Your ward will connect you
-              with local Chalega
-              community activity and
-              impact.
-            </Text>
-          </View>
-
-          <Ionicons
-            name="chevron-forward"
-            size={21}
-            color="#FFFFFF"
-            style={styles.chevron}
-          />
-        </TouchableOpacity>
-
-        {/* JOURNEY */}
-
-        <Text
-          style={styles.sectionTitle}
-        >
-          MY JOURNEY
-        </Text>
-
-        <View
-          style={styles.journeyGrid}
-        >
-          {/* WALKING */}
-
-          <TouchableOpacity
-            style={styles.journeyTile}
-            onPress={() =>
-              router.push('/walking')
-            }
-            activeOpacity={0.85}
-          >
-            <View
-              style={[
-                styles.tileIcon,
-                styles.blueTile,
-              ]}
-            >
-              <Ionicons
-                name="footsteps-outline"
-                size={24}
-                color="#00D1A7"
-              />
-            </View>
-
-            <Text
-              style={styles.tileTitle}
-            >
-              Walking
-            </Text>
-
-            <Text
-              style={styles.tileText}
-            >
-              {steps.toLocaleString(
-                'en-IN'
-              )}{' '}
-              steps
-            </Text>
-          </TouchableOpacity>
-
-          {/* HEALTH */}
-
-          <TouchableOpacity
-            style={styles.journeyTile}
-            onPress={() =>
-              router.push('/explore')
-            }
-            activeOpacity={0.85}
-          >
-            <View
-              style={[
-                styles.tileIcon,
-                styles.greenTile,
-              ]}
-            >
-              <Ionicons
-                name="heart-outline"
-                size={24}
-                color="#247A3A"
-              />
-            </View>
-
-            <Text
-              style={styles.tileTitle}
-            >
-              Health
-            </Text>
-
-            <Text
-              style={styles.tileText}
-            >
-              Your daily wellness
-            </Text>
-          </TouchableOpacity>
-
-          {/* MISSIONS */}
-
-          <TouchableOpacity
-            style={styles.journeyTile}
-            onPress={() =>
-              router.push('/missions')
-            }
-            activeOpacity={0.85}
-          >
-            <View
-              style={[
-                styles.tileIcon,
-                styles.orangeTile,
-              ]}
-            >
-              <Ionicons
-                name="checkmark-circle-outline"
-                size={24}
-                color="#C05C0C"
-              />
-            </View>
-
-            <Text
-              style={styles.tileTitle}
-            >
-              Missions
-            </Text>
-
-            <Text
-              style={styles.tileText}
-            >
-              Build better habits
-            </Text>
-          </TouchableOpacity>
-
-          {/* REWARDS */}
-
-          <TouchableOpacity
-            style={styles.journeyTile}
-            onPress={() =>
-              router.push('/rewards')
-            }
-            activeOpacity={0.85}
-          >
-            <View
-              style={[
-                styles.tileIcon,
-                styles.goldTile,
-              ]}
-            >
-              <Ionicons
-                name="gift-outline"
-                size={24}
-                color="#B37A00"
-              />
-            </View>
-
-            <Text
-              style={styles.tileTitle}
-            >
-              Rewards
-            </Text>
-
-            <Text
-              style={styles.tileText}
-            >
-              Use your points
-            </Text>
-          </TouchableOpacity>
+          <AppText variant="bodyStrong" tone="primary">
+            {Math.round(progress * 100)}%
+          </AppText>
         </View>
-
-        {/* DAILY GOAL */}
-
-        <View style={styles.goalCard}>
-          <View
-            style={styles.goalHeader}
-          >
-            <View>
-              <Text
-                style={
-                  styles.goalEyebrow
-                }
-              >
-                TODAY'S WALKING GOAL
-              </Text>
-
-              <Text
-                style={styles.goalTitle}
-              >
-                {steps.toLocaleString(
-                  'en-IN'
-                )}{' '}
-                /{' '}
-                {goal.toLocaleString(
-                  'en-IN'
-                )}
-              </Text>
-            </View>
-
-            <Text
-              style={styles.goalPercent}
-            >
-              {progressPercent}%
-            </Text>
-          </View>
-
-          <View
-            style={styles.progressTrack}
-          >
-            <View
-              style={[
-                styles.progressFill,
-                {
-                  width: `${progressPercent}%`,
-                },
-              ]}
-            />
-          </View>
+        <View style={styles.mt12}>
+          <ProgressBar value={progress} color={progress >= 1 ? colors.success : colors.primary} />
         </View>
+      </Card>
 
-        {/* CHALEGA CIRCLE */}
-
-        <View style={styles.nextCard}>
-          <Text
-            style={styles.nextEyebrow}
-          >
-            COMING NEXT
-          </Text>
-
-          <Text
-            style={styles.nextTitle}
-          >
-            CHALEGA CIRCLE
-          </Text>
-
-          <Text
-            style={styles.nextText}
-          >
-            Invite friends, grow your
-            community and earn Shop Credit
-            from eligible purchases made by
-            people you directly refer.
-          </Text>
-
-          <View style={styles.nextRow}>
-            <Ionicons
-              name="checkmark-circle"
-              size={15}
-              color="#F47B20"
-              style={styles.nextDot}
-            />
-
-            <Text
-              style={styles.nextRowText}
-            >
-              Direct referrals
-            </Text>
+      {/* Community */}
+      <SectionHeader title="Your community" />
+      <Card variant="hero" onPress={() => router.push('/kmc-ward')} accessibilityLabel="Open My KMC Ward">
+        <View style={styles.row}>
+          <View style={styles.wardIcon}>
+            <Ionicons name="business" size={22} color={palette.midnight} />
           </View>
-
-          <View style={styles.nextRow}>
-            <Ionicons
-              name="checkmark-circle"
-              size={15}
-              color="#F47B20"
-              style={styles.nextDot}
-            />
-
-            <Text
-              style={styles.nextRowText}
-            >
-              2% eligible Shop Credit
-            </Text>
+          <View style={styles.flex}>
+            <AppText variant="overline" tone="onDarkMuted">
+              Kolkata Municipal Corporation
+            </AppText>
+            <AppText variant="subheading" tone="onDark">
+              {wardLabel ?? 'Find your ward'}
+            </AppText>
+            <AppText variant="caption" tone="onDarkMuted">
+              Connect with local activity in your ward.
+            </AppText>
           </View>
-
-          <View style={styles.nextRow}>
-            <Ionicons
-              name="checkmark-circle"
-              size={15}
-              color="#F47B20"
-              style={styles.nextDot}
-            />
-
-            <Text
-              style={styles.nextRowText}
-            >
-              Use credit in Chalega Shop
-            </Text>
-          </View>
+          <Ionicons name="chevron-forward" size={18} color={palette.onDark2} />
         </View>
+      </Card>
 
-        {/* FOOTER */}
+      {/* Journey */}
+      <SectionHeader title="My journey" />
+      <Card padded={false}>
+        <ListRow icon="walk" tone="primary" title="Walking" subtitle={`${steps.toLocaleString('en-IN')} steps today`} onPress={() => router.push('/walking')} />
+        <ListRow divider icon="heart" tone="danger" title="Health" subtitle="Your daily wellness" onPress={() => router.push('/explore')} />
+        <ListRow divider icon="flag" tone="primary" title="Missions" subtitle="Build better habits" onPress={() => router.push('/missions')} />
+        <ListRow divider icon="gift" tone="points" title="Rewards" subtitle="Use your points" onPress={() => router.push('/rewards')} />
+        <ListRow divider icon="people" tone="success" title="Refer & grow" subtitle="Invite friends and family to join" onPress={() => router.push('/referral')} />
+      </Card>
 
-        <View style={styles.footer}>
-          <Text
-            style={styles.footerBrand}
-          >
-            CHALEGA KOLKATA™
-          </Text>
-
-          <Text
-            style={styles.footerTagline}
-          >
-            WALK • EARN • IMPROVE • REPEAT
-          </Text>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+      <Card padded={false} style={styles.mt12}>
+        <ListRow
+          icon="settings-outline"
+          tone="neutral"
+          title="Profile settings"
+          subtitle="Name, username, age, area and daily goal"
+          onPress={() => router.push('/profile-settings')}
+        />
+      </Card>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F7F5F0',
-  },
-
-  loadingScreen: {
-    flex: 1,
-    backgroundColor: '#F7F5F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  loadingText: {
-    marginTop: 12,
-    color: '#6B7785',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 50,
-  },
-
-  topBar: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: BRAND.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  backText: {
-    color: '#0B1F33',
-    fontSize: 32,
-    lineHeight: 35,
-    fontWeight: '400',
-  },
-
-  topTitle: {
-    color: '#0B1F33',
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 2,
-  },
-
-  settingsButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: BRAND.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  settingsText: {
-    color: '#6B7785',
-    fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: 1,
-  },
-
-  profileHeader: {
-    alignItems: 'center',
-    paddingTop: 18,
-    paddingBottom: 20,
-  },
-
-  avatarRing: {
-    width: 104,
-    height: 104,
-    borderRadius: 52,
-    backgroundColor: BRAND.teal,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 4,
-  },
-
-  avatarImage: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: BRAND.white,
-  },
-
-  avatarFallback: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: BRAND.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  avatarLetter: {
-    color: BRAND.teal,
-    fontSize: 38,
-    fontWeight: '900',
-  },
-
-  name: {
-    color: '#0B1F33',
-    fontSize: 25,
-    fontWeight: '900',
-    marginTop: 13,
-  },
-
-  username: {
-    color: '#6B7785',
-    fontSize: 13,
-    fontWeight: '700',
-    marginTop: 3,
-  },
-
-  wardBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EAF7EE',
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    marginTop: 11,
-  },
-
-  wardPin: {
-    marginRight: 5,
-  },
-
-  wardText: {
-    color: '#247A3A',
-    fontSize: 11,
-    fontWeight: '900',
-  },
-
-  bio: {
-    color: '#6B7785',
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 10,
-  },
-
-  statsCard: {
-    backgroundColor: BRAND.white,
-    borderRadius: 22,
-    paddingVertical: 19,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    marginBottom: 24,
-  },
-
-  statItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-
-  statValue: {
-    color: '#0B1F33',
-    fontSize: 20,
-    fontWeight: '900',
-  },
-
-  statLabel: {
-    color: '#8A95A0',
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-    marginTop: 4,
-  },
-
-  statDivider: {
-    width: 1,
-    height: 34,
-    backgroundColor: '#E4E8ED',
-  },
-
-  sectionTitle: {
-    color: '#0B1F33',
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 1,
-    marginBottom: 10,
-  },
-
-  wardCard: {
-    backgroundColor: '#0B1F33',
-    borderRadius: 23,
-    padding: 17,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-
+  flex: { flex: 1 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  mt12: { marginTop: space.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
+  editBtn: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  identity: { alignItems: 'center', paddingVertical: space.lg },
+  avatar: { width: 88, height: 88, borderRadius: 44 },
+  avatarFallback: { backgroundColor: colors.hero, alignItems: 'center', justifyContent: 'center' },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm, marginTop: space.md },
+  statRow: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
   wardIcon: {
-    width: 54,
-    height: 54,
-    borderRadius: 17,
-    backgroundColor: '#12395A',
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: palette.limeBright,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-
-  wardIconText: {
-    fontSize: 25,
-  },
-
-  wardContent: {
-    flex: 1,
-    paddingLeft: 13,
-  },
-
-  wardCardEyebrow: {
-    color: '#7EB1FF',
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-  },
-
-  wardCardTitle: {
-    color: BRAND.white,
-    fontSize: 17,
-    fontWeight: '900',
-    marginTop: 3,
-  },
-
-  wardCardText: {
-    color: '#B9C9D8',
-    fontSize: 10,
-    lineHeight: 15,
-    marginTop: 4,
-  },
-
-  chevron: {
-    marginLeft: 5,
-  },
-
-  journeyGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-
-  journeyTile: {
-    width: '48%',
-    backgroundColor: BRAND.white,
-    borderRadius: 20,
-    padding: 15,
-    marginBottom: 10,
-    minHeight: 130,
-  },
-
-  tileIcon: {
-    width: 45,
-    height: 45,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  blueTile: {
-    backgroundColor: BRAND.greenLight,
-  },
-
-  greenTile: {
-    backgroundColor: '#EAF7EE',
-  },
-
-  orangeTile: {
-    backgroundColor: '#FFF1E6',
-  },
-
-  goldTile: {
-    backgroundColor: '#FFF7E3',
-  },
-
-  tileEmoji: {
-    fontSize: 22,
-  },
-
-  tileTitle: {
-    color: '#0B1F33',
-    fontSize: 14,
-    fontWeight: '900',
-    marginTop: 9,
-  },
-
-  tileText: {
-    color: '#7A8691',
-    fontSize: 9,
-    fontWeight: '600',
-    marginTop: 3,
-  },
-
-  goalCard: {
-    backgroundColor: BRAND.white,
-    borderRadius: 22,
-    padding: 18,
-    marginTop: 14,
-    marginBottom: 12,
-  },
-
-  goalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-
-  goalEyebrow: {
-    color: BRAND.teal,
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 1,
-  },
-
-  goalTitle: {
-    color: '#0B1F33',
-    fontSize: 19,
-    fontWeight: '900',
-    marginTop: 4,
-  },
-
-  goalPercent: {
-    color: BRAND.teal,
-    fontSize: 20,
-    fontWeight: '900',
-  },
-
-  progressTrack: {
-    height: 9,
-    backgroundColor: '#E8EDF2',
-    borderRadius: 10,
-    overflow: 'hidden',
-    marginTop: 14,
-  },
-
-  progressFill: {
-    height: '100%',
-    backgroundColor: BRAND.teal,
-    borderRadius: 10,
-  },
-
-  nextCard: {
-    backgroundColor: '#FFF1E6',
-    borderRadius: 22,
-    padding: 19,
-    marginTop: 10,
-  },
-
-  nextEyebrow: {
-    color: '#C05C0C',
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 1.2,
-  },
-
-  nextTitle: {
-    color: '#0B1F33',
-    fontSize: 20,
-    fontWeight: '900',
-    marginTop: 5,
-  },
-
-  nextText: {
-    color: '#6C5849',
-    fontSize: 11,
-    lineHeight: 17,
-    marginTop: 6,
-  },
-
-  nextRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 9,
-  },
-
-  nextDot: {
-    width: 20,
-  },
-
-  nextRowText: {
-    color: '#4F4036',
-    fontSize: 10,
-    fontWeight: '800',
-  },
-
-  footer: {
-    alignItems: 'center',
-    marginTop: 28,
-  },
-
-  footerBrand: {
-    color: BRAND.teal,
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 2,
-  },
-
-  footerTagline: {
-    color: '#8A95A0',
-    fontSize: 8,
-    fontWeight: '800',
-    letterSpacing: 1,
-    marginTop: 5,
-  },
-
-  emptyState: {
-    flex: 1,
-    paddingHorizontal: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  emptyIcon: {
-    width: 82,
-    height: 82,
-    borderRadius: 28,
-    backgroundColor: BRAND.greenLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  emptyEmoji: {
-    fontSize: 36,
-  },
-
-  emptyTitle: {
-    color: '#0B1F33',
-    fontSize: 23,
-    fontWeight: '900',
-    textAlign: 'center',
-    marginTop: 18,
-  },
-
-  emptyText: {
-    color: '#6B7785',
-    fontSize: 13,
-    lineHeight: 20,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginTop: 9,
-  },
-
-  primaryButton: {
-    backgroundColor: BRAND.teal,
-    borderRadius: 14,
-    paddingHorizontal: 22,
-    paddingVertical: 14,
-    marginTop: 22,
-  },
-
-  primaryButtonText: {
-    color: BRAND.white,
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.5,
   },
 });

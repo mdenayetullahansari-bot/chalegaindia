@@ -1,11 +1,150 @@
-import {BRAND}from'@/lib/brand';
-import {getMyCustomerHomeKitchenOrders}from'@/services/homeKitchenService';
-import {useRouter}from'expo-router';
-import React,{useEffect,useState}from'react';
-import{RefreshControl,SafeAreaView,ScrollView,StyleSheet,Text,TouchableOpacity,View}from'react-native';
-export default function HomeKitchenOrders(){
- const router=useRouter();const[orders,setOrders]=useState<any[]>([]);const[loading,setLoading]=useState(true);const load=async()=>{try{setOrders(await getMyCustomerHomeKitchenOrders())}catch(e){console.log(e)}finally{setLoading(false)}};
- useEffect(()=>{load()},[]);
- return <SafeAreaView style={s.c}><ScrollView refreshControl={<RefreshControl refreshing={loading} onRefresh={load}/>} contentContainerStyle={s.content}><TouchableOpacity onPress={()=>router.back()}><Text style={s.back}>‹ BACK</Text></TouchableOpacity><Text style={s.eye}>CHALEGA COMMUNITY</Text><Text style={s.title}>MY FOOD ORDERS</Text><Text style={s.sub}>Orders from neighbourhood Home Kitchens.</Text>{loading?<Text style={s.muted}>Loading...</Text>:orders.length===0?<View style={s.empty}><Text style={s.emoji}>🍲</Text><Text style={s.emptyTitle}>No Home Kitchen orders yet.</Text><TouchableOpacity style={s.primary} onPress={()=>router.push('/home-kitchens')}><Text style={s.white}>DISCOVER HOME KITCHENS</Text></TouchableOpacity></View>:orders.map(o=><View style={s.card} key={o.order_id}><Text style={s.id}>#{o.order_id}</Text><Text style={s.total}>₹{Number(o.total).toLocaleString('en-IN')}</Text><Text style={s.meta}>{o.quantity} item{o.quantity===1?'':'s'} · {o.delivery_area||'Kolkata'} · COD</Text><Text style={s.breakdown}>Food ₹{Number(o.food_total??0).toLocaleString('en-IN')} · Chalega fee ₹{Number(o.platform_fee??0).toLocaleString('en-IN')} · Delivery ₹{Number(o.delivery_fee??0).toLocaleString('en-IN')}</Text><Text style={s.status}>{o.status.replaceAll('_',' ').toUpperCase()}</Text><TouchableOpacity style={s.track} onPress={()=>router.push({pathname:'/track-order',params:{orderId:o.order_id}})}><Text style={s.trackText}>TRACK ORDER →</Text></TouchableOpacity></View>)}</ScrollView></SafeAreaView>
+import { getMyCustomerHomeKitchenOrders } from '@/services/homeKitchenService';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Screen,
+  ScreenHeader,
+  StatusPill,
+  colors,
+  radius,
+  space,
+} from '@/ui';
+import type { Tone } from '@/ui';
+
+const statusTone = (s: string): Tone =>
+  s === 'cancelled' || s === 'rejected'
+    ? 'danger'
+    : s === 'delivered' || s === 'completed'
+      ? 'success'
+      : 'primary';
+
+export default function HomeKitchenOrders() {
+  const router = useRouter();
+  const [orders, setOrders] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+
+  const load = async () => {
+    setLoadError(false);
+    try {
+      setOrders(await getMyCustomerHomeKitchenOrders());
+    } catch (e) {
+      console.log(e);
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const header = <ScreenHeader title="My food orders" subtitle="Home Kitchens" fallbackHref="/home-kitchens" />;
+  const rupees = (n: unknown) => `₹${Number(n ?? 0).toLocaleString('en-IN')}`;
+
+  if (loading) {
+    return (
+      <Screen edges={['top', 'bottom']} header={header} scroll={false}>
+        <LoadingState label="Loading your food orders…" />
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen edges={['top', 'bottom']} header={header} refreshing={false} onRefresh={load}>
+      {loadError ? (
+        <Card>
+          <ErrorState
+            title="We couldn’t load your food orders"
+            message="Your orders are safe. Check your connection and try again."
+            onRetry={load}
+          />
+        </Card>
+      ) : orders.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon="restaurant-outline"
+            title="No Home Kitchen orders yet"
+            message="Order home-cooked food from verified kitchens in your neighbourhood."
+            actionLabel="Discover Home Kitchens"
+            onAction={() => router.push('/home-kitchens')}
+          />
+        </Card>
+      ) : (
+        <View style={styles.list}>
+          {orders.map((o) => (
+            <Card key={o.order_id}>
+              <View style={styles.head}>
+                <View style={styles.flex}>
+                  <AppText variant="bodyStrong" selectable numberOfLines={1}>
+                    {o.order_id}
+                  </AppText>
+                  <AppText variant="caption" tone="muted">
+                    {o.quantity} item{o.quantity === 1 ? '' : 's'} · {o.delivery_area || 'Kolkata'} · Cash on delivery
+                  </AppText>
+                </View>
+                <StatusPill label={String(o.status).replaceAll('_', ' ')} tone={statusTone(String(o.status))} />
+              </View>
+
+              <View style={styles.breakdown}>
+                <Row label="Food" value={rupees(o.food_total)} />
+                <Row label="Chalega fee" value={rupees(o.platform_fee)} />
+                <Row label="Delivery" value={rupees(o.delivery_fee)} />
+                <View style={styles.divider} />
+                <Row label="Total" value={rupees(o.total)} strong />
+              </View>
+
+              <Button
+                label="Track order"
+                variant="secondary"
+                size="sm"
+                icon="navigate"
+                onPress={() => router.push({ pathname: '/track-order', params: { orderId: o.order_id } })}
+                style={styles.track}
+              />
+            </Card>
+          ))}
+        </View>
+      )}
+    </Screen>
+  );
 }
-const s=StyleSheet.create({c:{flex:1,backgroundColor:BRAND.cream},content:{padding:20,paddingBottom:60},back:{color:BRAND.teal,fontWeight:'900',marginBottom:25},eye:{fontSize:10,fontWeight:'900',letterSpacing:1.5,color:BRAND.teal},title:{fontSize:29,fontWeight:'900',color:BRAND.midnight,marginTop:5},sub:{fontSize:12,lineHeight:18,color:BRAND.muted,marginTop:6,marginBottom:20},card:{backgroundColor:'#FFF',borderRadius:18,padding:15,marginBottom:10,borderWidth:1,borderColor:BRAND.line},id:{fontSize:12,fontWeight:'900',color:BRAND.midnight},total:{marginTop:4,fontSize:20,fontWeight:'900',color:BRAND.teal},meta:{marginTop:4,fontSize:10,color:BRAND.muted},breakdown:{marginTop:5,fontSize:9,color:'#5D6B76'},status:{marginTop:8,alignSelf:'flex-start',paddingHorizontal:8,paddingVertical:5,borderRadius:8,backgroundColor:'#EAF7EE',color:'#1C6337',fontSize:8,fontWeight:'900'},empty:{marginTop:40,padding:25,borderRadius:20,backgroundColor:'#FFF',alignItems:'center'},emoji:{fontSize:45},emptyTitle:{marginTop:10,color:BRAND.ink,fontSize:18,fontWeight:'900'},primary:{marginTop:16,minHeight:46,paddingHorizontal:16,borderRadius:14,backgroundColor:BRAND.midnight,alignItems:'center',justifyContent:'center'},white:{color:'#FFF',fontSize:10,fontWeight:'900'},track:{marginTop:10,paddingVertical:10,borderRadius:11,backgroundColor:BRAND.midnight,alignItems:'center'},trackText:{color:'#FFF',fontSize:9,fontWeight:'900'},muted:{color:BRAND.muted}});
+
+function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <View style={styles.row}>
+      <AppText variant={strong ? 'bodyStrong' : 'caption'} tone={strong ? 'default' : 'muted'}>
+        {label}
+      </AppText>
+      <AppText variant={strong ? 'subheading' : 'caption'} style={styles.tabular}>
+        {value}
+      </AppText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  list: { gap: space.md },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
+  breakdown: {
+    marginTop: space.md,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+    gap: space.xs,
+  },
+  row: { flexDirection: 'row', justifyContent: 'space-between' },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.borderStrong, marginVertical: space.xs },
+  track: { marginTop: space.md },
+});
