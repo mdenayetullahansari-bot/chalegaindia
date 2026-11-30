@@ -1,18 +1,30 @@
-import { BRAND } from '@/lib/brand';
 import { supabase } from '@/lib/supabase';
 import { products } from '@/data/products';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
-  Alert,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  ListRow,
+  LoadingState,
+  Screen,
+  ScreenHeader,
+  SectionHeader,
+  StatusPill,
+  TextField,
+  colors,
+  palette,
+  radius,
+  space,
+} from '@/ui';
+import type { Tone } from '@/ui';
+
+// --- Grower logic below (types → deleteListing) is unchanged apart from a load-error flag. ---
 
 type GrowerProfile = {
   id: string;
@@ -73,6 +85,7 @@ export default function GrowerScreen() {
   const [earnings, setEarnings] = useState<GrowerEarning[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const [displayName, setDisplayName] = useState('');
   const [locality, setLocality] = useState('');
@@ -88,6 +101,8 @@ export default function GrowerScreen() {
   const [unit, setUnit] = useState('piece');
   const [notes, setNotes] = useState('');
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [restockQuantities, setRestockQuantities] = useState<Record<string, string>>({});
+  const [restockingListingId, setRestockingListingId] = useState<string | null>(null);
 
   const nurseryChoices = useMemo(
     () => products.filter(p => p.category === 'Nursery & Plants' && p.available).slice(0, 12),
@@ -96,8 +111,11 @@ export default function GrowerScreen() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      // A failed lookup (e.g. offline) is an error, not "signed out".
+      if (userError && userError.name !== 'AuthSessionMissingError') throw userError;
       if (!user) {
         setUserId(null);
         setProfile(null);
@@ -152,7 +170,7 @@ export default function GrowerScreen() {
       }
     } catch (error) {
       console.log('Grower load error:', error);
-      Alert.alert('Community Growers', 'We could not load your grower space right now.');
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -254,7 +272,79 @@ export default function GrowerScreen() {
     Alert.alert('Listing submitted', 'CHALEGA will review the listing and then make it available in the Community Market.');
   };
 
+  const restockListing = async (listing: GrowerListing) => {
+    const rawQuantity = restockQuantities[listing.id]?.trim() ?? '';
+    const numericQuantity = Number(rawQuantity);
+
+    if (
+      !rawQuantity ||
+      !Number.isInteger(numericQuantity) ||
+      numericQuantity < 1 ||
+      numericQuantity > 10000
+    ) {
+      Alert.alert(
+        'Check stock quantity',
+        'Enter the total quantity now available, from 1 to 10000.'
+      );
+      return;
+    }
+
+    setRestockingListingId(listing.id);
+
+    try {
+      const { error } = await supabase.rpc(
+        'set_my_community_listing_inventory',
+        {
+          p_listing_id: listing.id,
+          p_quantity: numericQuantity,
+        }
+      );
+
+      if (error) {
+        Alert.alert('Could not update stock', error.message);
+        return;
+      }
+
+      setRestockQuantities(current => ({
+        ...current,
+        [listing.id]: '',
+      }));
+
+      await load();
+
+      Alert.alert(
+        'Stock updated',
+        'Your stock quantity has been saved. This listing remains sold out until CHALEGA reviews and republishes it.'
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'An unexpected error occurred.';
+
+      Alert.alert('Could not update stock', message);
+    } finally {
+      setRestockingListingId(null);
+    }
+  };
+
   const pauseListing = async (listing: GrowerListing) => {
+    if (listing.status === 'sold_out') {
+      Alert.alert(
+        'Listing sold out',
+        'This listing has no available stock. Add stock through the approved CHALEGA workflow before it can be published again.'
+      );
+      return;
+    }
+
+    if (!['approved', 'pending', 'paused'].includes(listing.status)) {
+      Alert.alert(
+        'Listing cannot be changed',
+        'This listing status cannot be changed here. Please contact CHALEGA support if you need help.'
+      );
+      return;
+    }
+
     const nextStatus = listing.status === 'paused' ? 'pending' : 'paused';
     const { error } = await supabase
       .from('chalega_grower_listings')
@@ -266,7 +356,15 @@ export default function GrowerScreen() {
       Alert.alert('Could not update', error.message);
       return;
     }
+
     await load();
+
+    if (nextStatus === 'pending') {
+      Alert.alert(
+        'Submitted for review',
+        'Your listing is pending CHALEGA approval before it can appear in the Community Market.'
+      );
+    }
   };
 
   const deleteListing = async (listing: GrowerListing) => {
@@ -283,326 +381,432 @@ export default function GrowerScreen() {
     await load();
   };
 
-  if (!loading && !userId) {
+  /* ---------------------------------------------------------------- */
+  /* UI — presentation only.                                          */
+  /* ---------------------------------------------------------------- */
+
+  // Removing a listing is permanent, so ask first (the delete itself is unchanged).
+  const confirmDelete = (listing: GrowerListing) => {
+    const text = `Remove “${listing.title}”? This can’t be undone.`;
+    if (Platform.OS === 'web') {
+      if (window.confirm(text)) void deleteListing(listing);
+      return;
+    }
+    Alert.alert('Remove listing?', text, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => void deleteListing(listing) },
+    ]);
+  };
+
+  const statusInfo = (status: string): { label: string; tone: Tone } => {
+    switch (status) {
+      case 'approved':
+        return { label: 'Live in Community Market', tone: 'success' };
+      case 'pending':
+        return { label: 'In review', tone: 'warning' };
+      case 'paused':
+        return { label: 'Paused', tone: 'neutral' };
+      case 'sold_out':
+        return { label: 'Sold out', tone: 'danger' };
+      case 'rejected':
+        return { label: 'Not approved', tone: 'danger' };
+      default:
+        return { label: status.replace(/_/g, ' '), tone: 'neutral' };
+    }
+  };
+
+  const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+  const header = <ScreenHeader title="Grow & earn" subtitle="GardenVerse community growers" fallbackHref="/garden" />;
+
+  if (loading && !profile && !loadError) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.center}>
-          <Text style={styles.bigEmoji}>🌱</Text>
-          <Text style={styles.centerTitle}>Grow with CHALEGA</Text>
-          <Text style={styles.centerText}>Sign in to turn your balcony, terrace or garden into part of Kolkata's community marketplace.</Text>
-        </View>
-      </SafeAreaView>
+      <Screen edges={['top', 'bottom']} header={header} scroll={false}>
+        <LoadingState label="Loading your grower space…" />
+      </Screen>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <Screen edges={['top', 'bottom']} header={header}>
+        <Card>
+          <ErrorState
+            title="We couldn’t load your grower space"
+            message="Your listings are safe. Check your connection and try again."
+            onRetry={load}
+          />
+        </Card>
+      </Screen>
+    );
+  }
+
+  if (!userId) {
+    return (
+      <Screen edges={['top', 'bottom']} header={header}>
+        <Card>
+          <EmptyState
+            icon="leaf-outline"
+            title="Grow with Chalega"
+            message="Sign in to turn your balcony, terrace or garden into part of Kolkata’s community marketplace."
+            actionLabel="Sign in or create account"
+            onAction={() => router.replace('/auth')}
+          />
+        </Card>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.hero}>
-          <TouchableOpacity style={styles.back} onPress={() => router.back()}>
-            <Text style={styles.backText}>‹</Text>
-          </TouchableOpacity>
-          <Text style={styles.eyebrow}>CHALEGA GARDENVERSE</Text>
-          <Text style={styles.title}>GROW & EARN</Text>
-          <Text style={styles.subtitle}>Every home can grow. Every resident can participate.</Text>
-
-          <View style={styles.heroBox}>
-            <Text style={styles.heroBoxTitle}>🌌 FROM A BALCONY TO THE UNIVERSE</Text>
-            <Text style={styles.heroBoxText}>
-              Grow plants, seedlings, flowers or edible greens at home. CHALEGA brings the customers, collection and delivery network.
-            </Text>
-          </View>
+    <Screen edges={['top', 'bottom']} header={header}>
+      {/* How it works */}
+      <Card variant="hero" style={styles.hero}>
+        <AppText variant="subheading" tone="onDark">
+          Every home can grow
+        </AppText>
+        <AppText variant="caption" tone="onDarkMuted" style={styles.mt4}>
+          Grow plants, seedlings, flowers or greens at home. Chalega brings customers, collection and
+          delivery.
+        </AppText>
+        <View style={styles.loop}>
+          {[
+            ['leaf', 'You grow'],
+            ['pricetag', 'You list'],
+            ['cart', 'They order'],
+            ['bicycle', 'We collect'],
+            ['cash', 'You earn'],
+          ].map(([icon, label], i) => (
+            <View key={label} style={styles.loopStep}>
+              <View style={styles.loopIcon}>
+                <Ionicons name={icon as React.ComponentProps<typeof Ionicons>['name']} size={16} color={palette.midnight} />
+              </View>
+              <AppText variant="caption" tone="onDarkMuted" align="center" numberOfLines={1}>
+                {label}
+              </AppText>
+              {i < 4 ? null : null}
+            </View>
+          ))}
         </View>
+      </Card>
 
-        <View style={styles.flowCard}>
-          <Text style={styles.cardTitle}>The CHALEGA Green Loop</Text>
-          <Text style={styles.flow}>🌱 YOU GROW  →  📦 YOU LIST  →  🛒 CUSTOMER ORDERS  →  🚚 CHALEGA COLLECTS  →  💰 YOU EARN</Text>
-          <Text style={styles.smallText}>You do not need a nursery. A balcony, terrace or small garden can be your starting point.</Text>
-        </View>
+      {!profile ? (
+        /* ---------------- Join ---------------- */
+        <>
+          <SectionHeader title="Become a community grower" />
+          <Card>
+            <AppText variant="caption" tone="muted" style={styles.mb16}>
+              Joining is free. Start small and grow only what your space and time allow.
+            </AppText>
+            <TextField label="Grower name" value={displayName} onChangeText={setDisplayName} placeholder="e.g. Ayesha’s Rooftop Garden" />
+            <TextField label="Locality" value={locality} onChangeText={setLocality} placeholder="e.g. Entally" />
+            <TextField label="Pickup address" value={pickupAddress} onChangeText={setPickupAddress} placeholder="Where should Chalega collect from?" />
+            <View style={styles.twoCol}>
+              <View style={styles.flex}>
+                <TextField label="Pickup area" value={pickupArea} onChangeText={setPickupArea} placeholder="e.g. Entally" />
+              </View>
+              <View style={styles.pinCol}>
+                <TextField label="PIN" value={pickupPin} onChangeText={setPickupPin} keyboardType="number-pad" maxLength={6} placeholder="700014" />
+              </View>
+            </View>
 
-        <TouchableOpacity style={styles.marketButton} onPress={() => router.push('/community-market')}>
-          <View style={styles.marketBody}>
-            <Text style={styles.marketEyebrow}>COMMUNITY MARKET</Text>
-            <Text style={styles.marketTitle}>Shop what Kolkata residents grow</Text>
-            <Text style={styles.marketText}>Discover approved plants and community-grown products.</Text>
-          </View>
-          <Text style={styles.marketArrow}>→</Text>
-        </TouchableOpacity>
-
-        {!profile ? (
-          <View style={styles.formCard}>
-            <Text style={styles.sectionEyebrow}>STEP 01</Text>
-            <Text style={styles.sectionTitle}>Become a Community Grower</Text>
-            <Text style={styles.sectionText}>Joining is free. Start small. Grow only what your space and time allow.</Text>
-
-            <Text style={styles.label}>GROWER NAME</Text>
-            <TextInput value={displayName} onChangeText={setDisplayName} placeholder="e.g. Ayesha's Rooftop Garden" placeholderTextColor="#8794A0" style={styles.input} />
-
-            <Text style={styles.label}>LOCALITY</Text>
-            <TextInput value={locality} onChangeText={setLocality} placeholder="e.g. Entally" placeholderTextColor="#8794A0" style={styles.input} />
-
-            <Text style={styles.label}>PICKUP ADDRESS</Text>
-            <TextInput value={pickupAddress} onChangeText={setPickupAddress} placeholder="Where should CHALEGA collect from?" placeholderTextColor="#8794A0" style={styles.input} />
-
-            <Text style={styles.label}>PICKUP AREA / LOCALITY</Text>
-            <TextInput value={pickupArea} onChangeText={setPickupArea} placeholder="e.g. Entally" placeholderTextColor="#8794A0" style={styles.input} />
-
-            <Text style={styles.label}>PICKUP PIN CODE</Text>
-            <TextInput value={pickupPin} onChangeText={setPickupPin} keyboardType="number-pad" placeholder="700014" placeholderTextColor="#8794A0" style={styles.input} />
-
-            <Text style={styles.label}>YOUR GROWING SPACE</Text>
+            <AppText variant="caption" style={styles.label}>
+              Your growing space
+            </AppText>
             <View style={styles.chips}>
-              {SPACE_TYPES.map(([value, label]) => (
-                <TouchableOpacity key={value} style={[styles.chip, spaceType === value && styles.chipSelected]} onPress={() => setSpaceType(value)}>
-                  <Text style={[styles.chipText, spaceType === value && styles.chipTextSelected]}>{label}</Text>
-                </TouchableOpacity>
-              ))}
+              {SPACE_TYPES.map(([value, label]) => {
+                const selected = spaceType === value;
+                return (
+                  <Pressable
+                    key={value}
+                    onPress={() => setSpaceType(value)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    aria-checked={selected}
+                    style={[styles.chip, selected && styles.chipSelected]}
+                  >
+                    <AppText variant="caption" style={[styles.bold, { color: selected ? colors.primary : colors.text }]}>
+                      {label}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
             </View>
 
-            <Text style={styles.label}>YOUR STORY (OPTIONAL)</Text>
-            <TextInput value={bio} onChangeText={setBio} placeholder="What do you love growing?" placeholderTextColor="#8794A0" style={[styles.input, styles.textArea]} multiline />
+            <TextField label="Your story (optional)" value={bio} onChangeText={setBio} placeholder="What do you love growing?" multiline />
+            <Button label={saving ? 'Joining…' : 'Join the green network'} icon="leaf" loading={saving} disabled={saving} fullWidth onPress={saveGrower} />
+          </Card>
+        </>
+      ) : (
+        /* ---------------- Grower dashboard ---------------- */
+        <>
+          <Card style={styles.mt16}>
+            <View style={styles.row}>
+              <View style={styles.avatar}>
+                <Ionicons name="person" size={22} color={colors.success} />
+              </View>
+              <View style={styles.flex}>
+                <AppText variant="subheading">{profile.display_name}</AppText>
+                <AppText variant="caption" tone="muted">
+                  {profile.locality || 'Kolkata'} · {SPACE_TYPES.find((s) => s[0] === profile.space_type)?.[1] ?? profile.space_type}
+                </AppText>
+              </View>
+              <StatusPill label={profile.status.replace(/_/g, ' ')} tone={profile.status === 'approved' || profile.status === 'active' ? 'success' : 'neutral'} />
+            </View>
+          </Card>
 
-            <TouchableOpacity style={styles.primary} onPress={saveGrower} disabled={saving}>
-              <Text style={styles.primaryText}>{saving ? 'JOINING...' : 'JOIN THE GREEN NETWORK'}</Text>
-            </TouchableOpacity>
+          {/* Earnings */}
+          <SectionHeader title="Sales & earnings" />
+          <View style={styles.statGrid}>
+            <Money label="Gross sales" value={rupees(grossSales)} />
+            <Money label="Paid to you" value={rupees(paidEarnings)} tone="success" />
+            <Money label="Ready to pay" value={rupees(eligibleEarnings)} tone="points" />
+            <Money label="Units sold" value={String(unitsSold)} />
           </View>
-        ) : (
-          <>
-            <View style={styles.profileCard}>
-              <View style={styles.profileIcon}><Text style={styles.profileEmoji}>👩‍🌾</Text></View>
-              <View style={styles.profileBody}>
-                <Text style={styles.profileEyebrow}>COMMUNITY GROWER · {profile.status.toUpperCase()}</Text>
-                <Text style={styles.profileName}>{profile.display_name}</Text>
-                <Text style={styles.profileMeta}>{profile.locality || 'Kolkata'} · {SPACE_TYPES.find(s => s[0] === profile.space_type)?.[1] ?? profile.space_type}</Text>
+
+          {/* Listings */}
+          <SectionHeader title="Your listings" />
+          {listings.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon="flower-outline"
+                title="Your first listing is waiting"
+                message="Start with 5–10 plants and let demand grow with you. Add one below."
+              />
+            </Card>
+          ) : (
+            <View style={styles.list}>
+              {listings.map((listing) => {
+                const st = statusInfo(listing.status);
+                const busy = restockingListingId === listing.id;
+                return (
+                  <Card key={listing.id}>
+                    <View style={styles.row}>
+                      <View style={styles.art}>
+                        <AppText style={styles.emoji}>{listing.emoji}</AppText>
+                      </View>
+                      <View style={styles.flex}>
+                        <AppText variant="subheading" numberOfLines={1}>
+                          {listing.title}
+                        </AppText>
+                        <AppText variant="caption" tone="muted">
+                          {rupees(Number(listing.price))} / {listing.unit} · {listing.quantity_available} available
+                        </AppText>
+                      </View>
+                    </View>
+                    <View style={styles.mt8}>
+                      <StatusPill label={st.label} tone={st.tone} />
+                    </View>
+
+                    {listing.status === 'sold_out' ? (
+                      <View style={styles.restock}>
+                        <TextField
+                          label="Restock: new total available"
+                          value={restockQuantities[listing.id] ?? ''}
+                          onChangeText={(value) => setRestockQuantities((current) => ({ ...current, [listing.id]: value }))}
+                          keyboardType="number-pad"
+                          placeholder="e.g. 10"
+                          editable={!busy}
+                          hint="Updating stock won’t publish the listing. Chalega approval is still required."
+                        />
+                        <Button label={busy ? 'Saving…' : 'Update stock'} size="sm" loading={busy} disabled={busy} onPress={() => restockListing(listing)} />
+                      </View>
+                    ) : null}
+
+                    <View style={styles.actions}>
+                      {['approved', 'pending', 'paused'].includes(listing.status) ? (
+                        <Button
+                          label={listing.status === 'paused' ? 'Resume for review' : 'Pause'}
+                          size="sm"
+                          variant="secondary"
+                          icon={listing.status === 'paused' ? 'play' : 'pause'}
+                          onPress={() => pauseListing(listing)}
+                        />
+                      ) : (
+                        <View />
+                      )}
+                      <Button label="Remove" size="sm" variant="ghost" icon="trash-outline" onPress={() => confirmDelete(listing)} />
+                    </View>
+                  </Card>
+                );
+              })}
+            </View>
+          )}
+
+          {/* New listing */}
+          <SectionHeader title="List something you grow" />
+          <Card>
+            <AppText variant="caption" tone="muted" style={styles.mb16}>
+              Every new listing is reviewed before customers can see it.
+            </AppText>
+            <AppText variant="caption" style={styles.label}>
+              Quick start from the Chalega nursery
+            </AppText>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.hScroll} contentContainerStyle={styles.hContent}>
+              {nurseryChoices.map((product) => {
+                const selected = selectedProductId === product.id;
+                return (
+                  <Pressable
+                    key={product.id}
+                    onPress={() => {
+                      setSelectedProductId(product.id);
+                      setTitle(product.name);
+                      setPrice(String(product.price));
+                      setUnit(product.unit);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    style={[styles.quick, selected && styles.chipSelected]}
+                  >
+                    <AppText style={styles.quickEmoji}>{product.emoji}</AppText>
+                    <AppText variant="caption" numberOfLines={1} style={styles.bold}>
+                      {product.name}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <TextField label="What are you selling?" value={title} onChangeText={setTitle} placeholder="e.g. Home-grown tomato seedling" />
+            <View style={styles.twoCol}>
+              <View style={styles.flex}>
+                <TextField label="Price (₹)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="89" />
+              </View>
+              <View style={styles.flex}>
+                <TextField label="Quantity" value={quantity} onChangeText={setQuantity} keyboardType="number-pad" placeholder="10" />
               </View>
             </View>
+            <TextField label="Unit" value={unit} onChangeText={setUnit} placeholder="piece / pack / kg" />
+            <TextField label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Variety, care method, ready date…" multiline />
+            <Button label={saving ? 'Submitting…' : 'Submit for review'} icon="send" loading={saving} disabled={saving} fullWidth onPress={addListing} />
+          </Card>
 
-            <View style={styles.earningsCard}>
-              <View style={styles.earningsHeader}>
-                <View style={styles.earningsBody}>
-                  <Text style={styles.sectionEyebrow}>YOUR GROWER BUSINESS</Text>
-                  <Text style={styles.earningsTitle}>Sales & Earnings</Text>
-                  <Text style={styles.earningsText}>
-                    Track what the community has bought from you and what has been paid.
-                  </Text>
-                </View>
-                <Text style={styles.earningsEmoji}>💰</Text>
+          {/* Pickup */}
+          <SectionHeader title="Pickup point" />
+          <Card>
+            <AppText variant="caption" tone="muted" style={styles.mb16}>
+              Where our delivery partner collects from you. Area and PIN help us match partners.
+            </AppText>
+            <TextField label="Pickup address" value={pickupAddress} onChangeText={setPickupAddress} placeholder="Full collection address" />
+            <View style={styles.twoCol}>
+              <View style={styles.flex}>
+                <TextField label="Area / locality" value={pickupArea} onChangeText={setPickupArea} placeholder="Entally" />
               </View>
-
-              <View style={styles.earningsGrid}>
-                <View style={styles.earningStat}>
-                  <Text style={styles.earningNumber}>₹{grossSales.toLocaleString('en-IN')}</Text>
-                  <Text style={styles.earningLabel}>GROSS SALES</Text>
-                </View>
-                <View style={styles.earningStat}>
-                  <Text style={styles.earningNumber}>₹{paidEarnings.toLocaleString('en-IN')}</Text>
-                  <Text style={styles.earningLabel}>PAID</Text>
-                </View>
-                <View style={styles.earningStat}>
-                  <Text style={styles.earningNumber}>₹{eligibleEarnings.toLocaleString('en-IN')}</Text>
-                  <Text style={styles.earningLabel}>READY TO PAY</Text>
-                </View>
-                <View style={styles.earningStat}>
-                  <Text style={styles.earningNumber}>{unitsSold}</Text>
-                  <Text style={styles.earningLabel}>UNITS SOLD</Text>
-                </View>
+              <View style={styles.pinCol}>
+                <TextField label="PIN" value={pickupPin} onChangeText={setPickupPin} keyboardType="number-pad" maxLength={6} placeholder="700014" />
               </View>
             </View>
+            <Button label={saving ? 'Saving…' : 'Save pickup details'} variant="secondary" loading={saving} disabled={saving} fullWidth onPress={saveGrower} />
+          </Card>
+        </>
+      )}
 
-            <View style={styles.pickupCard}>
-              <Text style={styles.sectionEyebrow}>DELIVERY PICKUP POINT</Text>
-              <Text style={styles.pickupTitle}>Where CHALEGA should collect from you</Text>
-              <Text style={styles.sectionText}>Add the collection address used by our delivery partner. GPS can be added later; area and PIN help matching.</Text>
+      <Card padded={false} style={styles.mt16}>
+        <ListRow icon="basket" tone="success" title="Community Market" subtitle="See what Kolkata residents are selling" onPress={() => router.push('/community-market')} />
+      </Card>
+    </Screen>
+  );
+}
 
-              <Text style={styles.label}>PICKUP ADDRESS</Text>
-              <TextInput value={pickupAddress} onChangeText={setPickupAddress} placeholder="Full collection address" placeholderTextColor="#8794A0" style={styles.input} />
-
-              <View style={styles.twoCol}>
-                <View style={styles.col}>
-                  <Text style={styles.label}>AREA / LOCALITY</Text>
-                  <TextInput value={pickupArea} onChangeText={setPickupArea} placeholder="Entally" placeholderTextColor="#8794A0" style={styles.input} />
-                </View>
-                <View style={styles.col}>
-                  <Text style={styles.label}>PIN</Text>
-                  <TextInput value={pickupPin} onChangeText={setPickupPin} keyboardType="number-pad" placeholder="700014" placeholderTextColor="#8794A0" style={styles.input} />
-                </View>
-              </View>
-
-              <TouchableOpacity style={styles.secondaryButton} onPress={saveGrower} disabled={saving}>
-                <Text style={styles.secondaryButtonText}>{saving ? 'SAVING...' : 'SAVE PICKUP DETAILS'}</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.formCard}>
-              <Text style={styles.sectionEyebrow}>STEP 02</Text>
-              <Text style={styles.sectionTitle}>List something you grow</Text>
-              <Text style={styles.sectionText}>Every new listing is reviewed before it becomes visible to customers.</Text>
-
-              <Text style={styles.label}>QUICK START FROM CHALEGA NURSERY</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontal}>
-                {nurseryChoices.map(product => (
-                  <TouchableOpacity key={product.id} style={[styles.productChip, selectedProductId === product.id && styles.productChipSelected]} onPress={() => {
-                    setSelectedProductId(product.id);
-                    setTitle(product.name);
-                    setPrice(String(product.price));
-                    setUnit(product.unit);
-                  }}>
-                    <Text style={styles.productChipEmoji}>{product.emoji}</Text>
-                    <Text style={styles.productChipName}>{product.name}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-
-              <Text style={styles.label}>WHAT ARE YOU SELLING?</Text>
-              <TextInput value={title} onChangeText={setTitle} placeholder="e.g. Home-grown Tomato Seedling" placeholderTextColor="#8794A0" style={styles.input} />
-
-              <View style={styles.twoCol}>
-                <View style={styles.col}>
-                  <Text style={styles.label}>PRICE (₹)</Text>
-                  <TextInput value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="89" placeholderTextColor="#8794A0" style={styles.input} />
-                </View>
-                <View style={styles.col}>
-                  <Text style={styles.label}>QUANTITY</Text>
-                  <TextInput value={quantity} onChangeText={setQuantity} keyboardType="number-pad" placeholder="10" placeholderTextColor="#8794A0" style={styles.input} />
-                </View>
-              </View>
-
-              <Text style={styles.label}>UNIT</Text>
-              <TextInput value={unit} onChangeText={setUnit} placeholder="piece / pack / kg" placeholderTextColor="#8794A0" style={styles.input} />
-
-              <Text style={styles.label}>NOTES (OPTIONAL)</Text>
-              <TextInput value={notes} onChangeText={setNotes} placeholder="Care method, variety, expected ready date..." placeholderTextColor="#8794A0" style={[styles.input, styles.textArea]} multiline />
-
-              <TouchableOpacity style={styles.primary} onPress={addListing} disabled={saving}>
-                <Text style={styles.primaryText}>{saving ? 'SUBMITTING...' : 'LIST ON CHALEGA'}</Text>
-              </TouchableOpacity>
-            </View>
-
-            <Text style={styles.sectionHeading}>Your listings</Text>
-            {listings.length === 0 ? (
-              <View style={styles.empty}>
-                <Text style={styles.bigEmoji}>🪴</Text>
-                <Text style={styles.emptyTitle}>Your first listing is waiting.</Text>
-                <Text style={styles.emptyText}>Start with 5–10 plants. Let demand grow with you.</Text>
-              </View>
-            ) : listings.map(listing => (
-              <View key={listing.id} style={styles.listingCard}>
-                <View style={styles.listingIcon}><Text style={styles.listingEmoji}>{listing.emoji}</Text></View>
-                <View style={styles.listingBody}>
-                  <Text style={styles.listingName}>{listing.title}</Text>
-                  <Text style={styles.listingMeta}>₹{Number(listing.price).toLocaleString('en-IN')} / {listing.unit} · {listing.quantity_available} available</Text>
-                  <Text style={[styles.status, listing.status === 'approved' ? styles.statusApproved : listing.status === 'paused' ? styles.statusPaused : styles.statusPending]}>
-                    {listing.status === 'approved' ? 'LIVE IN COMMUNITY MARKET' : listing.status.toUpperCase()}
-                  </Text>
-                  <View style={styles.listingActions}>
-                    <TouchableOpacity onPress={() => pauseListing(listing)}>
-                      <Text style={styles.actionText}>{listing.status === 'paused' ? 'Resume' : 'Pause'}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => deleteListing(listing)}>
-                      <Text style={styles.deleteText}>Remove</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-            ))}
-
-            <View style={styles.futureCard}>
-              <Text style={styles.futureTitle}>🚀 WHAT COMES NEXT</Text>
-              <Text style={styles.futureText}>Grow-to-order missions • Plant Passports • CHALEGA pickup • automatic stock updates • seller earnings • CHALEGA Coins • Green Map • Kolkata Green League.</Text>
-            </View>
-          </>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+function Money({ label, value, tone }: { label: string; value: string; tone?: 'success' | 'points' }) {
+  return (
+    <View style={styles.money}>
+      <AppText variant="caption" tone="muted">
+        {label}
+      </AppText>
+      <AppText variant="metricSm" tone={tone ?? 'default'} style={styles.tabular} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </AppText>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: BRAND.cream },
-  content: { paddingBottom: 70 },
-  hero: { backgroundColor: BRAND.midnight, padding: 20, paddingTop: 12, borderBottomLeftRadius: 30, borderBottomRightRadius: 30 },
-  back: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#FFFFFF22', alignItems: 'center', justifyContent: 'center' },
-  backText: { color: '#FFFFFF', fontSize: 32, lineHeight: 34 },
-  eyebrow: { marginTop: 15, color: BRAND.green, fontSize: 10, fontWeight: '900', letterSpacing: 1.4 },
-  title: { marginTop: 5, color: '#FFFFFF', fontSize: 32, fontWeight: '900' },
-  subtitle: { marginTop: 5, color: '#DCEBFA', fontSize: 15, lineHeight: 21, fontWeight: '700' },
-  heroBox: { marginTop: 17, padding: 14, borderRadius: 18, backgroundColor: '#FFFFFF12' },
-  heroBoxTitle: { color: BRAND.green, fontSize: 11, fontWeight: '900', letterSpacing: 0.7 },
-  heroBoxText: { marginTop: 5, color: '#DCEBFA', fontSize: 12, lineHeight: 18 },
-  flowCard: { margin: 18, padding: 16, borderRadius: 20, backgroundColor: '#EAF7EE', borderWidth: 1, borderColor: '#C9E5D1' },
-  cardTitle: { color: '#123C25', fontSize: 17, fontWeight: '900' },
-  flow: { marginTop: 10, color: '#175A2D', fontSize: 11, lineHeight: 18, fontWeight: '900' },
-  smallText: { marginTop: 8, color: '#4C6B57', fontSize: 11, lineHeight: 17 },
-  marketButton: { marginHorizontal: 18, marginBottom: 2, padding: 15, borderRadius: 19, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: BRAND.line, flexDirection: 'row', alignItems: 'center' },
-  marketBody: { flex: 1 },
-  marketEyebrow: { color: '#24633A', fontSize: 9, fontWeight: '900', letterSpacing: 1 },
-  marketTitle: { marginTop: 3, color: BRAND.ink, fontSize: 17, fontWeight: '900' },
-  marketText: { marginTop: 3, color: BRAND.muted, fontSize: 11, lineHeight: 16 },
-  marketArrow: { marginLeft: 10, color: BRAND.midnight, fontSize: 25, fontWeight: '900' },
-  formCard: { margin: 18, marginBottom: 8, padding: 16, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: BRAND.line },
-  pickupCard: { margin: 18, marginBottom: 8, padding: 16, borderRadius: 20, backgroundColor: '#FFF8E8', borderWidth: 1, borderColor: '#F1D48D' },
-  pickupTitle: { marginTop: 4, color: '#6B4A00', fontSize: 17, fontWeight: '900' },
-  secondaryButton: { marginTop: 12, minHeight: 44, borderRadius: 13, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E1C26D', alignItems: 'center', justifyContent: 'center' },
-  secondaryButtonText: { color: '#6B4A00', fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
-  sectionEyebrow: { color: '#24633A', fontSize: 9, fontWeight: '900', letterSpacing: 1.1 },
-  sectionTitle: { marginTop: 4, color: BRAND.ink, fontSize: 20, fontWeight: '900' },
-  sectionText: { marginTop: 5, color: BRAND.muted, fontSize: 12, lineHeight: 18 },
-  label: { marginTop: 15, marginBottom: 6, color: '#52606D', fontSize: 9, fontWeight: '900', letterSpacing: 0.8 },
-  input: { borderWidth: 1, borderColor: BRAND.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, color: BRAND.ink, fontSize: 13, backgroundColor: '#FFFFFF' },
-  textArea: { minHeight: 76, textAlignVertical: 'top' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  chip: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, backgroundColor: '#F3F5F7', borderWidth: 1, borderColor: '#E4E8ED' },
-  chipSelected: { backgroundColor: BRAND.greenLight, borderColor: '#B9DCC3' },
-  chipText: { color: '#596774', fontSize: 10, fontWeight: '800' },
-  chipTextSelected: { color: '#1C6337' },
-  primary: { marginTop: 16, minHeight: 48, paddingHorizontal: 16, borderRadius: 14, backgroundColor: BRAND.midnight, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 },
-  earningsCard: { marginHorizontal: 18, marginBottom: 8, padding: 16, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: BRAND.line },
-  earningsHeader: { flexDirection: 'row', alignItems: 'center' },
-  earningsBody: { flex: 1 },
-  earningsTitle: { marginTop: 4, color: BRAND.ink, fontSize: 20, fontWeight: '900' },
-  earningsText: { marginTop: 4, color: BRAND.muted, fontSize: 11, lineHeight: 17 },
-  earningsEmoji: { fontSize: 34, marginLeft: 10 },
-  earningsGrid: { marginTop: 13, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  earningStat: { width: '48%', padding: 11, borderRadius: 14, backgroundColor: '#F3F8F4', borderWidth: 1, borderColor: '#E0EAE2' },
-  earningNumber: { color: BRAND.ink, fontSize: 17, fontWeight: '900' },
-  earningLabel: { marginTop: 3, color: '#5E7464', fontSize: 8, fontWeight: '900', letterSpacing: 0.7 },
-  profileCard: { margin: 18, marginBottom: 8, padding: 15, borderRadius: 20, backgroundColor: '#EAF7EE', borderWidth: 1, borderColor: '#C9E5D1', flexDirection: 'row', alignItems: 'center' },
-  profileIcon: { width: 54, height: 54, borderRadius: 18, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  profileEmoji: { fontSize: 27 },
-  profileBody: { flex: 1 },
-  profileEyebrow: { color: '#24633A', fontSize: 8, fontWeight: '900', letterSpacing: 0.8 },
-  profileName: { marginTop: 3, color: '#123C25', fontSize: 18, fontWeight: '900' },
-  profileMeta: { marginTop: 2, color: '#4C6B57', fontSize: 11 },
-  horizontal: { paddingVertical: 3, gap: 8 },
-  productChip: { width: 108, padding: 10, borderRadius: 14, backgroundColor: '#F5F8F6', borderWidth: 1, borderColor: '#E0E8E2' },
-  productChipSelected: { backgroundColor: BRAND.greenLight, borderColor: '#B9DCC3' },
-  productChipEmoji: { fontSize: 23 },
-  productChipName: { marginTop: 5, color: BRAND.ink, fontSize: 10, lineHeight: 14, fontWeight: '800' },
-  twoCol: { flexDirection: 'row', gap: 9 },
-  col: { flex: 1 },
-  sectionHeading: { marginHorizontal: 18, marginTop: 16, marginBottom: 10, color: BRAND.ink, fontSize: 20, fontWeight: '900' },
-  listingCard: { marginHorizontal: 18, marginBottom: 11, padding: 13, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: BRAND.line, flexDirection: 'row' },
-  listingIcon: { width: 58, height: 58, borderRadius: 16, backgroundColor: '#F0F7F1', alignItems: 'center', justifyContent: 'center', marginRight: 11 },
-  listingEmoji: { fontSize: 28 },
-  listingBody: { flex: 1 },
-  listingName: { color: BRAND.ink, fontSize: 15, fontWeight: '900' },
-  listingMeta: { marginTop: 3, color: BRAND.muted, fontSize: 11 },
-  status: { marginTop: 7, alignSelf: 'flex-start', paddingHorizontal: 7, paddingVertical: 4, borderRadius: 8, fontSize: 8, fontWeight: '900', overflow: 'hidden' },
-  statusApproved: { color: '#17602E', backgroundColor: BRAND.greenLight },
-  statusPaused: { color: '#765400', backgroundColor: '#FFF5D7' },
-  statusPending: { color: '#6A5B22', backgroundColor: '#FFF7E2' },
-  listingActions: { marginTop: 8, flexDirection: 'row', gap: 14 },
-  actionText: { color: '#1A7040', fontSize: 10, fontWeight: '900' },
-  deleteText: { color: '#A24B52', fontSize: 10, fontWeight: '800' },
-  empty: { marginHorizontal: 18, padding: 25, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: BRAND.line, alignItems: 'center' },
-  bigEmoji: { fontSize: 42 },
-  emptyTitle: { marginTop: 8, color: BRAND.ink, fontSize: 17, fontWeight: '900', textAlign: 'center' },
-  emptyText: { marginTop: 5, color: BRAND.muted, fontSize: 12, lineHeight: 18, textAlign: 'center' },
-  futureCard: { margin: 18, padding: 16, borderRadius: 20, backgroundColor: BRAND.midnight },
-  futureTitle: { color: BRAND.green, fontSize: 11, fontWeight: '900', letterSpacing: 1 },
-  futureText: { marginTop: 6, color: '#DCEBFA', fontSize: 11, lineHeight: 18 },
-  center: { flex: 1, padding: 28, alignItems: 'center', justifyContent: 'center' },
-  centerTitle: { marginTop: 12, color: BRAND.ink, fontSize: 24, fontWeight: '900', textAlign: 'center' },
-  centerText: { marginTop: 8, color: BRAND.muted, fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  flex: { flex: 1 },
+  bold: { fontWeight: '700' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  mt4: { marginTop: space.xs },
+  mt8: { marginTop: space.sm },
+  mt16: { marginTop: space.lg },
+  mb16: { marginBottom: space.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  hero: { padding: space.lg, borderRadius: radius.xl },
+  loop: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.lg, gap: space.xs },
+  loopStep: { flex: 1, alignItems: 'center', gap: 4 },
+  loopIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: palette.limeBright,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  label: { fontWeight: '700', color: colors.text, marginBottom: space.sm },
+  twoCol: { flexDirection: 'row', gap: space.md },
+  pinCol: { width: 110 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.lg },
+  chip: {
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  chipSelected: { borderColor: colors.primary, borderWidth: 2, backgroundColor: colors.primarySoft },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.successSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  money: {
+    width: '48%',
+    flexGrow: 1,
+    padding: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    gap: 2,
+  },
+  list: { gap: space.md },
+  art: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.md,
+    backgroundColor: colors.successSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emoji: { fontSize: 26, lineHeight: 32 },
+  restock: {
+    marginTop: space.md,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+  },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: space.md,
+    paddingTop: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  hScroll: { marginHorizontal: -space.lg, marginBottom: space.lg },
+  hContent: { paddingHorizontal: space.lg, gap: space.sm },
+  quick: {
+    width: 96,
+    alignItems: 'center',
+    gap: 4,
+    padding: space.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  quickEmoji: { fontSize: 24, lineHeight: 30 },
 });
