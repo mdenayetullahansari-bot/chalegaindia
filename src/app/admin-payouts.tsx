@@ -1,38 +1,24 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { useRouter } from 'expo-router';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { StyleSheet, View } from 'react-native';
 
-import { BRAND } from '@/lib/brand';
-import {
-  AdminDeliveryPayout,
-  getAdminDeliveryPayouts,
-  isChalegaAdmin,
-  markDeliveryPayoutPaid,
-} from '@/services/adminService';
+import { AdminDeliveryPayout, getAdminDeliveryPayouts, isChalegaAdmin, markDeliveryPayoutPaid } from '@/services/adminService';
+import { notify } from '@/components/admin/adminDialogs';
+import { AdminIntro, AdminStatus, Field, SoftEmpty, adminStyles, humanize, money } from '@/components/admin/AdminParts';
+import { AppText, Button, Card, EmptyState, ErrorState, LoadingState, Screen, ScreenHeader, SectionHeader, Stat, colors, space } from '@/ui';
 
 export default function AdminPayouts() {
-  const router = useRouter();
   const [payouts, setPayouts] = useState<AdminDeliveryPayout[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [admin, setAdmin] = useState(false);
   const [error, setError] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
   const [payingId, setPayingId] = useState('');
 
   const load = useCallback(async () => {
     try {
       setError('');
+      setLoadFailed(false);
       const allowed = await isChalegaAdmin();
       setAdmin(allowed);
 
@@ -44,6 +30,7 @@ export default function AdminPayouts() {
       setPayouts(await getAdminDeliveryPayouts());
     } catch (e: any) {
       setError(e?.message || 'Could not load admin payouts.');
+      setLoadFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -67,207 +54,133 @@ export default function AdminPayouts() {
       setError('');
       await markDeliveryPayoutPaid(payout.id);
       await load();
-      Alert.alert('Payout marked paid', `₹${Number(payout.amount || 0).toFixed(0)} is now marked as paid.`);
+      notify(`₹${Number(payout.amount || 0).toFixed(0)} is now marked as paid.`, 'Payout marked paid');
     } catch (e: any) {
       const message = e?.message || 'Could not mark payout as paid.';
       setError(message);
-      Alert.alert('Could not mark payout paid', message);
+      notify(message, 'Could not mark payout paid');
     } finally {
       setPayingId('');
     }
   };
 
+  const header = <ScreenHeader title="Delivery payouts" subtitle="Admin" fallbackHref="/admin" />;
+
   if (loading) {
     return (
-      <SafeAreaView style={styles.loading}>
-        <ActivityIndicator size="large" color={BRAND.teal} />
-        <Text style={styles.loadingText}>Loading admin payouts...</Text>
-      </SafeAreaView>
+      <Screen edges={['top', 'bottom']} header={header} scroll={false}>
+        <LoadingState label="Loading admin payouts…" />
+      </Screen>
+    );
+  }
+
+  // A failed load used to show "Admin access required"; now it's a retryable error.
+  if (loadFailed) {
+    return (
+      <Screen edges={['top', 'bottom']} header={header} scroll={false}>
+        <ErrorState title="Couldn’t load payouts" message={error} onRetry={load} />
+      </Screen>
     );
   }
 
   if (!admin) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.denied}>
-          <View style={styles.icon}>
-            <Ionicons name="lock-closed" size={30} color={BRAND.teal} />
-          </View>
-          <Text style={styles.title}>Admin access required</Text>
-          <Text style={styles.body}>
-            This area is restricted to authorised Chalega administrators.
-          </Text>
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <TouchableOpacity style={styles.secondary} onPress={() => router.replace('/admin')}>
-            <Text style={styles.secondaryText}>GO BACK</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
+      <Screen edges={['top', 'bottom']} header={header} scroll={false}>
+        <EmptyState icon="lock-closed" title="Admin access required" message="This area is restricted to authorised Chalega administrators." />
+      </Screen>
     );
   }
 
-  const pending = payouts.filter(item => item.status === 'pending');
-  const paid = payouts.filter(item => item.status === 'paid');
+  const pending = payouts.filter((item) => item.status === 'pending');
+  const paid = payouts.filter((item) => item.status === 'paid');
   const pendingTotal = pending.reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const paidTotal = paid.reduce((sum, item) => sum + Number(item.amount || 0), 0);
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
-      >
-        <View style={styles.topBar}>
-          <TouchableOpacity style={styles.back} onPress={() => router.replace('/admin')}>
-            <Ionicons name="chevron-back" size={23} color={BRAND.midnight} />
-          </TouchableOpacity>
-          <Text style={styles.topTitle}>ADMIN PAYOUTS</Text>
-          <TouchableOpacity style={styles.refresh} onPress={refresh}>
-            <Ionicons name="refresh" size={20} color={BRAND.teal} />
-          </TouchableOpacity>
+    <Screen edges={['top', 'bottom']} header={header} refreshing={refreshing} onRefresh={refresh}>
+      <AdminIntro eyebrow="Chalega admin" title="Delivery payouts" subtitle="Settle what delivery partners have earned for completed jobs." />
+
+      {error ? (
+        <View style={styles.errorBox}>
+          <AppText variant="caption" tone="danger">
+            {error}
+          </AppText>
         </View>
+      ) : null}
 
-        <View style={styles.header}>
-          <Text style={styles.eyebrow}>CHALEGA ADMIN</Text>
-          <Text style={styles.title}>Delivery payouts</Text>
-          <Text style={styles.body}>
-            Review completed delivery earnings and mark partner payouts as paid.
-          </Text>
-        </View>
+      <View style={adminStyles.statRow}>
+        <Stat label="Pending" icon="time" tone="warning" value={String(pending.length)} />
+        <Stat label="To pay" icon="cash" tone="points" value={money(pendingTotal)} />
+        <Stat label="Paid" icon="checkmark-done" tone="success" value={money(paidTotal)} />
+      </View>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-
-        <View style={styles.stats}>
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>{pending.length}</Text>
-            <Text style={styles.statLabel}>PENDING</Text>
-          </View>
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>₹{pendingTotal.toFixed(0)}</Text>
-            <Text style={styles.statLabel}>TO PAY</Text>
-          </View>
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>₹{paidTotal.toFixed(0)}</Text>
-            <Text style={styles.statLabel}>PAID</Text>
-          </View>
-        </View>
-
-        <Text style={styles.section}>PENDING PAYOUTS</Text>
-        {pending.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Ionicons name="checkmark-circle" size={30} color={BRAND.green} />
-            <Text style={styles.emptyTitle}>No pending payouts</Text>
-            <Text style={styles.emptyText}>All completed delivery payouts have been settled.</Text>
-          </View>
-        ) : (
-          pending.map(item => (
-            <View key={item.id} style={styles.payoutCard}>
-              <View style={styles.payoutTop}>
-                <View style={styles.amountWrap}>
-                  <Text style={styles.amount}>₹{Number(item.amount || 0).toFixed(0)}</Text>
-                  <Text style={styles.pending}>PENDING</Text>
+      <SectionHeader title="Pending payouts" />
+      {pending.length === 0 ? (
+        <Card>
+          <EmptyState icon="checkmark-done-circle" title="No pending payouts" message="All completed delivery payouts have been settled." />
+        </Card>
+      ) : (
+        <View style={adminStyles.list}>
+          {pending.map((item) => (
+            <Card key={item.id}>
+              <View style={adminStyles.head}>
+                <View style={adminStyles.flex}>
+                  <AppText variant="heading">{money(Number(item.amount || 0))}</AppText>
+                  <AppText variant="caption" tone="muted">
+                    {new Date(item.created_at).toLocaleDateString('en-IN')}
+                  </AppText>
                 </View>
-                <Text style={styles.date}>{new Date(item.created_at).toLocaleDateString('en-IN')}</Text>
+                <AdminStatus status={item.status} />
               </View>
-
-              <View style={styles.details}>
-                <Detail label="Order" value={item.order_id || '—'} />
-                <Detail label="Delivery" value={item.job_status?.replaceAll('_', ' ').toUpperCase() || '—'} />
-                <Detail label="Partner area" value={item.partner_area || '—'} />
-                <Detail label="Vehicle" value={item.vehicle_number || '—'} />
-                <Detail label="Drop area" value={item.drop_area || '—'} />
-                <Detail label="PIN" value={item.drop_pin || '—'} />
-              </View>
-
-              <TouchableOpacity
-                style={[styles.payButton, payingId === item.id && styles.disabled]}
-                onPress={() => markPaid(item)}
+              <View style={adminStyles.divider} />
+              <Field label="Order" value={item.order_id || '—'} />
+              <Field label="Delivery" value={item.job_status ? humanize(item.job_status) : '—'} />
+              <Field label="Partner area" value={item.partner_area || '—'} />
+              <Field label="Vehicle" value={item.vehicle_number || '—'} />
+              <Field label="Drop area" value={item.drop_area || '—'} />
+              <Field label="PIN" value={item.drop_pin || '—'} />
+              <Button
+                label="Mark paid"
+                icon="cash-outline"
+                size="sm"
+                fullWidth
                 disabled={!!payingId}
-              >
-                <Text style={styles.payText}>
-                  {payingId === item.id ? 'MARKING PAID...' : 'MARK PAID'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ))
-        )}
+                loading={payingId === item.id}
+                onPress={() => markPaid(item)}
+                style={styles.mt12}
+              />
+            </Card>
+          ))}
+        </View>
+      )}
 
-        <Text style={styles.section}>RECENT PAID PAYOUTS</Text>
-        {paid.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyText}>No paid payouts yet.</Text>
-          </View>
-        ) : (
-          paid.slice(0, 10).map(item => (
-            <View key={item.id} style={styles.paidCard}>
-              <View>
-                <Text style={styles.amount}>₹{Number(item.amount || 0).toFixed(0)}</Text>
-                <Text style={styles.paidLabel}>PAID</Text>
+      <SectionHeader title="Recent paid payouts" />
+      {paid.length === 0 ? (
+        <SoftEmpty text="No paid payouts yet." />
+      ) : (
+        <Card padded={false}>
+          {paid.slice(0, 10).map((item, idx) => (
+            <View key={item.id} style={[styles.row, idx > 0 && styles.divider]}>
+              <View style={adminStyles.flex}>
+                <AppText variant="bodyStrong">{money(Number(item.amount || 0))}</AppText>
+                <AppText variant="caption" tone="muted" selectable>
+                  {item.order_id || '—'}
+                </AppText>
               </View>
-              <View style={styles.paidRight}>
-                <Text style={styles.order}>{item.order_id || '—'}</Text>
-                <Text style={styles.date}>
-                  {item.paid_at ? new Date(item.paid_at).toLocaleDateString('en-IN') : '—'}
-                </Text>
-              </View>
+              <AppText variant="caption" tone="muted">
+                {item.paid_at ? new Date(item.paid_at).toLocaleDateString('en-IN') : '—'}
+              </AppText>
             </View>
-          ))
-        )}
-      </ScrollView>
-    </SafeAreaView>
-  );
-}
-
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.detailRow}>
-      <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={styles.detailValue}>{value}</Text>
-    </View>
+          ))}
+        </Card>
+      )}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: BRAND.cream },
-  loading: { flex: 1, backgroundColor: BRAND.cream, alignItems: 'center', justifyContent: 'center' },
-  loadingText: { marginTop: 12, color: BRAND.muted, fontSize: 12, fontWeight: '700' },
-  content: { padding: 20, paddingBottom: 60 },
-  topBar: { height: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  back: { width: 42, height: 42, borderRadius: 14, backgroundColor: BRAND.white, alignItems: 'center', justifyContent: 'center' },
-  refresh: { width: 42, height: 42, borderRadius: 14, backgroundColor: BRAND.white, alignItems: 'center', justifyContent: 'center' },
-  topTitle: { color: BRAND.midnight, fontSize: 11, fontWeight: '900', letterSpacing: 1.8 },
-  header: { paddingTop: 25, paddingBottom: 20 },
-  eyebrow: { color: BRAND.teal, fontSize: 10, fontWeight: '900', letterSpacing: 1.8 },
-  title: { color: BRAND.midnight, fontSize: 28, fontWeight: '900', marginTop: 6 },
-  body: { color: BRAND.muted, fontSize: 12, lineHeight: 18, marginTop: 7, maxWidth: 620 },
-  error: { color: '#B42318', fontSize: 11, lineHeight: 16, marginBottom: 12 },
-  stats: { flexDirection: 'row', gap: 10, marginBottom: 24 },
-  stat: { flex: 1, backgroundColor: BRAND.white, borderRadius: 18, padding: 15 },
-  statValue: { color: BRAND.midnight, fontSize: 20, fontWeight: '900' },
-  statLabel: { color: BRAND.muted, fontSize: 8, fontWeight: '900', letterSpacing: 1, marginTop: 4 },
-  section: { color: BRAND.midnight, fontSize: 12, fontWeight: '900', letterSpacing: 1, marginBottom: 10, marginTop: 6 },
-  payoutCard: { backgroundColor: BRAND.white, borderRadius: 20, padding: 16, marginBottom: 12 },
-  payoutTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  amountWrap: { flexDirection: 'row', alignItems: 'baseline', gap: 9 },
-  amount: { color: BRAND.midnight, fontSize: 20, fontWeight: '900' },
-  pending: { color: BRAND.teal, fontSize: 8, fontWeight: '900', letterSpacing: 0.8 },
-  date: { color: BRAND.muted, fontSize: 9, fontWeight: '700' },
-  details: { marginTop: 10, borderTopWidth: 1, borderTopColor: '#EEF1F4' },
-  detailRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#EEF1F4' },
-  detailLabel: { color: BRAND.muted, fontSize: 9, fontWeight: '700' },
-  detailValue: { color: BRAND.midnight, fontSize: 10, fontWeight: '900', maxWidth: '65%', textAlign: 'right' },
-  payButton: { marginTop: 14, minHeight: 48, borderRadius: 14, backgroundColor: BRAND.teal, alignItems: 'center', justifyContent: 'center' },
-  payText: { color: BRAND.white, fontSize: 10, fontWeight: '900', letterSpacing: 0.7 },
-  disabled: { opacity: 0.6 },
-  emptyCard: { backgroundColor: BRAND.white, borderRadius: 20, padding: 24, alignItems: 'center', marginBottom: 22 },
-  emptyTitle: { color: BRAND.midnight, fontSize: 15, fontWeight: '900', marginTop: 8 },
-  emptyText: { color: BRAND.muted, fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 5 },
-  paidCard: { backgroundColor: BRAND.white, borderRadius: 17, padding: 14, marginBottom: 9, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  paidLabel: { color: BRAND.green, fontSize: 8, fontWeight: '900', marginTop: 2 },
-  paidRight: { alignItems: 'flex-end', maxWidth: '65%' },
-  order: { color: BRAND.midnight, fontSize: 10, fontWeight: '900' },
-  icon: { width: 72, height: 72, borderRadius: 23, backgroundColor: BRAND.white, alignItems: 'center', justifyContent: 'center', marginBottom: 18 },
-  denied: { flex: 1, padding: 30, justifyContent: 'center', alignItems: 'center' },
-  secondary: { marginTop: 16, padding: 12 },
-  secondaryText: { color: BRAND.teal, fontSize: 10, fontWeight: '900', letterSpacing: 0.8 },
+  mt12: { marginTop: space.md },
+  errorBox: { padding: space.md, borderRadius: 12, backgroundColor: colors.dangerSoft, marginBottom: space.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
 });

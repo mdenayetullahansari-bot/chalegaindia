@@ -1,5 +1,144 @@
-import React,{useCallback,useEffect,useState}from'react';import{ActivityIndicator,RefreshControl,SafeAreaView,ScrollView,StyleSheet,Text,TouchableOpacity,View}from'react-native';import{useRouter}from'expo-router';import Ionicons from'@expo/vector-icons/Ionicons';import{BRAND}from'@/lib/brand';import{getAdminBusinessOverview,AdminBusinessOverview}from'@/services/adminBusinessService';import{getAdminDeliveryPayouts,isChalegaAdmin}from'@/services/adminService';
-export default function Admin(){const router=useRouter();const[admin,setAdmin]=useState(false);const[loading,setLoading]=useState(true);const[d,setD]=useState<AdminBusinessOverview|null>(null);const[p,setP]=useState(0);const load=useCallback(async()=>{try{const ok=await isChalegaAdmin();setAdmin(ok);if(ok){const[x,ps]=await Promise.all([getAdminBusinessOverview(),getAdminDeliveryPayouts()]);setD(x);setP(ps.filter(i=>i.status==='pending').reduce((n,i)=>n+Number(i.amount||0),0))}}catch{setAdmin(false)}finally{setLoading(false)}},[]);useEffect(()=>{load()},[load]);if(loading)return <SafeAreaView style={s.loading}><ActivityIndicator size="large" color={BRAND.teal}/><Text style={s.muted}>Loading admin...</Text></SafeAreaView>;if(!admin)return <SafeAreaView style={s.c}><View style={s.denied}><Ionicons name="lock-closed" size={30} color={BRAND.teal}/><Text style={s.title}>Admin access required</Text></View></SafeAreaView>;return <SafeAreaView style={s.c}><ScrollView refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={BRAND.teal}/>} contentContainerStyle={s.content}><View style={s.top}><TouchableOpacity style={s.icon} onPress={()=>router.back()}><Ionicons name="chevron-back" size={23} color={BRAND.midnight}/></TouchableOpacity><Text style={s.topTitle}>CHALEGA ADMIN</Text><View style={s.icon}><Ionicons name="shield-checkmark" size={16} color={BRAND.teal}/></View></View><Text style={s.eye}>ADMINISTRATION</Text><Text style={s.title}>Operations Dashboard</Text><Text style={s.sub}>One place to manage customers, orders, delivery, partners and business performance.</Text><View style={s.snapshot}><View style={s.snap}><Text style={s.snapV}>{d?.order_count||0}</Text><Text style={s.snapL}>ORDERS</Text></View><View style={s.snap}><Text style={s.snapV}>{d?.customer_count||0}</Text><Text style={s.snapL}>CUSTOMERS</Text></View><View style={s.snap}><Text style={s.snapV}>₹{p.toFixed(0)}</Text><Text style={s.snapL}>TO PAY</Text></View></View><Text style={s.section}>OPERATIONS</Text>{card(router,'people-outline','Customers','Customer accounts, points and order activity.','/admin-customers')}{card(router,'receipt-outline','Orders','All customer orders with payment and delivery status.','/admin-orders')}{card(router,'bicycle-outline','Delivery Operations','Manage active delivery jobs, assignments and order status.','/admin-orders')}{card(router,'person-outline','Delivery Partners','Approve partners and review delivery performance.','/admin-delivery-partners')}{card(router,'leaf-outline','Community Growers','Approve residents and the plants they grow for GardenVerse.','/admin-community')}{card(router,'restaurant-outline','Home Kitchens','Verify resident kitchens and approve food menus before customers can order.','/admin-home-kitchens')}{card(router,'cash-outline','Delivery Payouts','Review and settle delivery partner payouts.','/admin-payouts')}{card(router,'briefcase-outline','Partner Applications','Review business and community partnership requests.','/admin-partner-applications')}{card(router,'stats-chart-outline','Business Overview','Revenue, orders, delivery network and payout metrics.','/admin-business')}{card(router,'trophy-outline','Competition Control','Finalize Ward Championship results and distribute prizes.','/admin-competitions')}</ScrollView></SafeAreaView>}
-function card(router:any,icon:any,title:string,sub:string,path:string){return <TouchableOpacity style={s.card} onPress={()=>router.push(path)}><View style={s.cardIcon}><Ionicons name={icon} size={23} color={BRAND.teal}/></View><View style={s.cardText}><Text style={s.cardTitle}>{title}</Text><Text style={s.cardSub}>{sub}</Text></View><Ionicons name="chevron-forward" size={21} color={BRAND.teal}/></TouchableOpacity>}
-const s=StyleSheet.create({c:{flex:1,backgroundColor:BRAND.cream},loading:{flex:1,backgroundColor:BRAND.cream,alignItems:'center',justifyContent:'center'},muted:{marginTop:12,color:BRAND.muted,fontSize:12},content:{padding:20,paddingBottom:60},top:{height:50,flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:25},icon:{width:42,height:42,borderRadius:14,backgroundColor:BRAND.white,alignItems:'center',justifyContent:'center'},topTitle:{fontSize:11,fontWeight:'900',letterSpacing:1.8,color:BRAND.midnight},eye:{fontSize:10,fontWeight:'900',letterSpacing:1.8,color:BRAND.teal},title:{fontSize:29,fontWeight:'900',color:BRAND.midnight,marginTop:6},sub:{fontSize:12,lineHeight:18,color:BRAND.muted,marginTop:6,marginBottom:20},snapshot:{flexDirection:'row',gap:8,marginBottom:22},snap:{flex:1,backgroundColor:BRAND.white,borderRadius:16,padding:13},snapV:{fontSize:19,fontWeight:'900',color:BRAND.midnight},snapL:{fontSize:7,fontWeight:'900',letterSpacing:.7,color:BRAND.muted,marginTop:3},section:{fontSize:12,fontWeight:'900',letterSpacing:1,color:BRAND.midnight,marginBottom:10},card:{backgroundColor:BRAND.white,borderRadius:20,padding:15,marginBottom:10,flexDirection:'row',alignItems:'center'},cardIcon:{width:48,height:48,borderRadius:15,backgroundColor:'#E8FBF7',alignItems:'center',justifyContent:'center'},cardText:{flex:1,marginHorizontal:12},cardTitle:{fontSize:14,fontWeight:'900',color:BRAND.midnight},cardSub:{fontSize:10,lineHeight:15,color:BRAND.muted,marginTop:3},denied:{flex:1,alignItems:'center',justifyContent:'center'}});
-// Production deployment marker.
+import React, { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import type { Href } from 'expo-router';
+
+import { getAdminBusinessOverview, AdminBusinessOverview } from '@/services/adminBusinessService';
+import { getAdminDeliveryPayouts, isChalegaAdmin } from '@/services/adminService';
+import { AdminIntro, money } from '@/components/admin/AdminParts';
+import {
+  Card,
+  EmptyState,
+  ErrorState,
+  ListRow,
+  LoadingState,
+  Screen,
+  ScreenHeader,
+  SectionHeader,
+  Stat,
+  space,
+} from '@/ui';
+import type { IconName, Tone } from '@/ui';
+
+const SECTIONS: { title: string; items: { icon: IconName; tone: Tone; title: string; sub: string; path: Href }[] }[] = [
+  {
+    title: 'Orders & delivery',
+    items: [
+      { icon: 'receipt', tone: 'primary', title: 'Orders & delivery', sub: 'Every order with payment and delivery status; assign partners', path: '/admin-orders' },
+      { icon: 'bicycle', tone: 'primary', title: 'Delivery partners', sub: 'Approve partners and review performance', path: '/admin-delivery-partners' },
+      { icon: 'cash', tone: 'points', title: 'Delivery payouts', sub: 'Review and settle partner payouts', path: '/admin-payouts' },
+    ],
+  },
+  {
+    title: 'Community commerce',
+    items: [
+      { icon: 'leaf', tone: 'success', title: 'Community growers', sub: 'Approve growers, listings and grower earnings', path: '/admin-community' },
+      { icon: 'restaurant', tone: 'points', title: 'Home kitchens', sub: 'FSSAI, hygiene, menus and kitchen orders', path: '/admin-home-kitchens' },
+      { icon: 'briefcase', tone: 'info', title: 'Partner applications', sub: 'Business and community partnership requests', path: '/admin-partner-applications' },
+    ],
+  },
+  {
+    title: 'People & performance',
+    items: [
+      { icon: 'people', tone: 'primary', title: 'Customers', sub: 'Customer accounts and points', path: '/admin-customers' },
+      { icon: 'stats-chart', tone: 'info', title: 'Business overview', sub: 'Revenue, orders, delivery network and payouts', path: '/admin-business' },
+      { icon: 'trophy', tone: 'streak', title: 'Competition control', sub: 'Finalise Ward Championship results and prizes', path: '/admin-competitions' },
+    ],
+  },
+];
+
+export default function Admin() {
+  const router = useRouter();
+  const [admin, setAdmin] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [d, setD] = useState<AdminBusinessOverview | null>(null);
+  const [p, setP] = useState(0);
+
+  const load = useCallback(async () => {
+    setError('');
+    try {
+      const ok = await isChalegaAdmin();
+      setAdmin(ok);
+      if (ok) {
+        const [x, ps] = await Promise.all([getAdminBusinessOverview(), getAdminDeliveryPayouts()]);
+        setD(x);
+        setP(ps.filter((i) => i.status === 'pending').reduce((n, i) => n + Number(i.amount || 0), 0));
+      }
+    } catch (e: any) {
+      // A failed check is an error, not proof the user isn't an admin.
+      setError(e?.message || 'Could not load the admin dashboard.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const header = <ScreenHeader title="Chalega admin" subtitle="Operations" fallbackHref="/more" />;
+
+  if (loading) {
+    return (
+      <Screen edges={['top', 'bottom']} header={header} scroll={false}>
+        <LoadingState label="Loading admin…" />
+      </Screen>
+    );
+  }
+
+  if (error) {
+    return (
+      <Screen edges={['top', 'bottom']} header={header}>
+        <Card>
+          <ErrorState title="We couldn’t load the admin dashboard" message={error} onRetry={load} />
+        </Card>
+      </Screen>
+    );
+  }
+
+  if (!admin) {
+    return (
+      <Screen edges={['top', 'bottom']} header={header}>
+        <Card>
+          <EmptyState icon="lock-closed-outline" title="Admin access required" message="This area is restricted to authorised Chalega administrators." />
+        </Card>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen edges={['top', 'bottom']} header={header} refreshing={false} onRefresh={load}>
+      <AdminIntro eyebrow="Administration" title="Operations dashboard" subtitle="Customers, orders, delivery, partners and business performance." />
+
+      <View style={styles.stats}>
+        <Stat label="Orders" icon="receipt" tone="primary" value={(d?.order_count || 0).toLocaleString('en-IN')} onPress={() => router.push('/admin-orders')} />
+        <Stat label="Customers" icon="people" tone="info" value={(d?.customer_count || 0).toLocaleString('en-IN')} onPress={() => router.push('/admin-customers')} />
+        <Stat label="To pay" icon="cash" tone="points" value={money(p)} onPress={() => router.push('/admin-payouts')} />
+      </View>
+
+      {SECTIONS.map((section) => (
+        <View key={section.title}>
+          <SectionHeader title={section.title} />
+          <Card padded={false}>
+            {section.items.map((item, i) => (
+              <ListRow
+                key={item.title}
+                divider={i > 0}
+                icon={item.icon}
+                tone={item.tone}
+                title={item.title}
+                subtitle={item.sub}
+                onPress={() => router.push(item.path)}
+              />
+            ))}
+          </Card>
+        </View>
+      ))}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  stats: { flexDirection: 'row', gap: space.sm },
+});
