@@ -116,6 +116,43 @@ const HEALTH_TOPICS: {
   },
 ];
 
+const WELLNESS_TOOLS: {
+  icon: IconName;
+  tone: Tone;
+  title: string;
+  description: string;
+  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi';
+}[] = [
+  {
+    icon: 'stats-chart',
+    tone: 'primary',
+    title: 'Your week',
+    description: 'Steps, mood, sleep and water over 7 days.',
+    route: '/health-history',
+  },
+  {
+    icon: 'leaf',
+    tone: 'success',
+    title: 'Breathe',
+    description: 'A guided 1–5 minute breathing exercise.',
+    route: '/breathing',
+  },
+  {
+    icon: 'body',
+    tone: 'streak',
+    title: 'Stretch break',
+    description: 'Six gentle moves for long sitting days.',
+    route: '/stretch-break',
+  },
+  {
+    icon: 'scale',
+    tone: 'info',
+    title: 'BMI check',
+    description: 'Healthy weight for your height.',
+    route: '/bmi',
+  },
+];
+
 const HEALTHY_HABITS: { icon: IconName; tone: Tone; title: string; description: string }[] = [
   {
     icon: 'walk-outline',
@@ -560,6 +597,28 @@ export default function ExploreScreen() {
               style={styles.mt16}
             />
           </Card>
+
+          {/* Wellness tools */}
+          <SectionHeader title="Wellness tools" />
+          <View style={styles.grid}>
+            {WELLNESS_TOOLS.map((tool) => (
+              <Pressable
+                key={tool.title}
+                onPress={() => router.push(tool.route)}
+                accessibilityRole="button"
+                accessibilityLabel={`${tool.title}. ${tool.description}`}
+                style={({ pressed }) => [styles.topic, pressed && styles.pressed]}
+              >
+                <IconBadge name={tool.icon} tone={tool.tone} />
+                <AppText variant="bodyStrong" style={styles.mt8}>
+                  {tool.title}
+                </AppText>
+                <AppText variant="caption" tone="muted" numberOfLines={2}>
+                  {tool.description}
+                </AppText>
+              </Pressable>
+            ))}
+          </View>
 
           {/* Breakdown */}
           <SectionHeader title="What’s driving your score" />
