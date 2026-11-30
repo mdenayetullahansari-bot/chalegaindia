@@ -1,21 +1,48 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { products, Product, ProductCategory } from '@/data/products';
+import { products, Product } from '@/data/products';
 import {
   addToCart as addCartItem,
   getCart,
   removeFromCart,
   removeProductFromCart,
 } from '@/lib/cart';
+import { getFavourites, getRecentlyViewed, toggleFavourite } from '@/lib/shopPrefs';
+import {
+  AisleTile,
+  BasketCard,
+  CartBar,
+  ProductCard,
+  Rail,
+  RailHeader,
+} from '@/components/shop/ShopParts';
+import {
+  AISLE_META,
+  AISLES,
+  Aisle,
+  BROWSE_AISLES,
+  DELIVERY_TIERS,
+  FREE_DELIVERY_THRESHOLD,
+  ResolvedBasket,
+  SORT_LABEL,
+  SortKey,
+  findProduct,
+  freeDeliveryFillers,
+  freshToday,
+  inAisle,
+  readyBaskets,
+  relatedTo,
+  rupees,
+  sortProducts,
+} from '@/components/shop/shopData';
 import {
   AppText,
   Button,
   Card,
   EmptyState,
-  IconBadge,
   ListRow,
   LoadingState,
   PageTitle,
@@ -23,49 +50,14 @@ import {
   QuantityStepper,
   Screen,
   ScreenHeader,
-  StatusPill,
   TextField,
   colors,
-  elevation,
   palette,
   radius,
   space,
 } from '@/ui';
 
-/* ------------------------------------------------------------------ */
-/* Catalogue config                                                   */
-/* ------------------------------------------------------------------ */
-
-const CATEGORIES: ('All' | ProductCategory)[] = [
-  'All',
-  "Today's Fresh Market",
-  'Vegetables',
-  'Fruits',
-  'Breakfast & Dairy',
-  'Seasonal',
-  'Wellness & Fitness',
-  'Nursery & Plants',
-  'Gardening',
-];
-
-const CATEGORY_LABEL: Record<'All' | ProductCategory, string> = {
-  All: 'All',
-  "Today's Fresh Market": 'Today’s picks',
-  Vegetables: 'Vegetables',
-  Fruits: 'Fruits',
-  'Breakfast & Dairy': 'Breakfast & dairy',
-  Seasonal: 'Seasonal',
-  'Wellness & Fitness': 'Wellness',
-  'Nursery & Plants': 'Plants',
-  Gardening: 'Gardening',
-};
-
-/** Starter kit shown with plant categories; prices come from the catalogue. */
-const TOMATO_KIT_IDS = ['nursery-tomato', 'garden-grow-bag', 'garden-cocopeat', 'garden-vermicompost'];
-
-const FREE_DELIVERY_THRESHOLD = 499;
-
-const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+const RAIL_CARD = 156;
 
 /* ------------------------------------------------------------------ */
 /* Screen                                                             */
@@ -74,11 +66,32 @@ const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 export default function ShopScreen() {
   const router = useRouter();
 
-  const [selectedCategory, setSelectedCategory] = useState<'All' | ProductCategory>('All');
+  const [selectedCategory, setSelectedCategory] = useState<Aisle>('All');
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<Record<string, number>>({});
   const [showCart, setShowCart] = useState(false);
   const [cartLoading, setCartLoading] = useState(true);
+
+  // New: browsing helpers (device-only, no server data).
+  const [sort, setSort] = useState<SortKey>('featured');
+  const [favourites, setFavourites] = useState<string[]>([]);
+  const [recent, setRecent] = useState<string[]>([]);
+  const [addingBasket, setAddingBasket] = useState('');
+  const [flash, setFlash] = useState('');
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showFlash = useCallback((message: string) => {
+    setFlash(message);
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlash(''), 2600);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (flashTimer.current) clearTimeout(flashTimer.current);
+    },
+    [],
+  );
 
   const loadCart = useCallback(async () => {
     try {
@@ -92,6 +105,12 @@ export default function ShopScreen() {
     }
   }, []);
 
+  const loadPrefs = useCallback(async () => {
+    const [fav, rec] = await Promise.all([getFavourites(), getRecentlyViewed()]);
+    setFavourites(fav);
+    setRecent(rec);
+  }, []);
+
   useEffect(() => {
     loadCart();
   }, [loadCart]);
@@ -99,7 +118,8 @@ export default function ShopScreen() {
   useFocusEffect(
     useCallback(() => {
       loadCart();
-    }, [loadCart]),
+      loadPrefs();
+    }, [loadCart, loadPrefs]),
   );
 
   const filteredProducts = useMemo(() => {
@@ -118,13 +138,7 @@ export default function ShopScreen() {
     });
   }, [selectedCategory, search]);
 
-  const tomatoKit = useMemo(
-    () =>
-      TOMATO_KIT_IDS.map((id) => products.find((p) => p.id === id)).filter(
-        (p): p is Product => !!p && p.available,
-      ),
-    [],
-  );
+  const sortedProducts = useMemo(() => sortProducts(filteredProducts, sort), [filteredProducts, sort]);
 
   const cartProducts = products.filter((product) => (cart[product.id] || 0) > 0);
 
@@ -197,10 +211,68 @@ export default function ShopScreen() {
   const freeDeliveryLeft = Math.max(FREE_DELIVERY_THRESHOLD - cartSubtotal, 0);
 
   /* ---------------------------------------------------------------- */
+  /* New actions: baskets and favourites                              */
+  /* ---------------------------------------------------------------- */
+
+  /** Adds every line of a ready basket through the same cart helper. */
+  const addBasket = async (basket: ResolvedBasket) => {
+    if (addingBasket) return;
+    setAddingBasket(basket.id);
+    try {
+      let nextCart = cart;
+      for (const line of basket.lines) {
+        nextCart = await addCartItem(line.product.id, line.qty);
+      }
+      setCart(nextCart);
+      showFlash(`${basket.title} added · ${rupees(basket.total)}`);
+    } catch (error) {
+      console.log('Failed to add basket:', error);
+      // Some lines may already be saved; reload so the cart is accurate.
+      await loadCart();
+      showFlash('Could not add the whole basket. Please check your cart.');
+    } finally {
+      setAddingBasket('');
+    }
+  };
+
+  const onToggleFavourite = async (product: Product) => {
+    const next = await toggleFavourite(product.id);
+    setFavourites(next);
+    showFlash(next.includes(product.id) ? `Saved ${product.name}` : `Removed ${product.name}`);
+  };
+
+  const cardProps = (product: Product) => ({
+    product,
+    quantity: cart[product.id] || 0,
+    favourite: favourites.includes(product.id),
+    onOpen: () => openProduct(product.id),
+    onAdd: () => addToCart(product),
+    onRemove: () => removeOne(product.id),
+    onToggleFavourite: () => onToggleFavourite(product),
+  });
+
+  const basketInCart = (b: ResolvedBasket) => b.lines.every((l) => (cart[l.product.id] || 0) >= l.qty);
+
+  const favouriteProducts = favourites.map(findProduct).filter((p): p is Product => !!p && p.available);
+  const recentProducts = recent.map(findProduct).filter((p): p is Product => !!p && p.available);
+
+  const flashBanner = flash ? (
+    <View style={styles.flash} accessibilityLiveRegion="polite" aria-live="polite">
+      <Ionicons name="checkmark-circle" size={18} color={palette.limeBright} />
+      <AppText variant="caption" tone="onDark" style={[styles.bold, styles.flex]} numberOfLines={2}>
+        {flash}
+      </AppText>
+    </View>
+  ) : null;
+
+  /* ---------------------------------------------------------------- */
   /* Cart view                                                        */
   /* ---------------------------------------------------------------- */
 
   if (showCart) {
+    const fillers = freeDeliveryFillers(cart, freeDeliveryLeft);
+    const related = relatedTo(Object.keys(cart));
+
     return (
       <Screen
         edges={['top', 'bottom']}
@@ -217,16 +289,19 @@ export default function ShopScreen() {
         }
         footer={
           cartProducts.length > 0 ? (
-            <View style={styles.footerBar}>
-              <View style={styles.flex}>
-                <AppText variant="caption" tone="muted">
-                  Total
-                </AppText>
-                <AppText variant="heading" style={styles.tabular}>
-                  {rupees(cartTotal)}
-                </AppText>
+            <View>
+              {flashBanner}
+              <View style={styles.footerBar}>
+                <View style={styles.flex}>
+                  <AppText variant="caption" tone="muted">
+                    Total
+                  </AppText>
+                  <AppText variant="heading" style={styles.tabular}>
+                    {rupees(cartTotal)}
+                  </AppText>
+                </View>
+                <Button label="Checkout" icon="arrow-forward" iconPosition="right" onPress={goToCheckout} />
               </View>
-              <Button label="Checkout" icon="arrow-forward" iconPosition="right" onPress={goToCheckout} />
             </View>
           ) : null
         }
@@ -238,14 +313,46 @@ export default function ShopScreen() {
             <EmptyState
               icon="cart-outline"
               title="Your cart is empty"
-              message="Add fresh fruit, vegetables or breakfast essentials."
+              message="Add fresh fruit, vegetables or a ready basket to get started."
               actionLabel="Start shopping"
               onAction={() => setShowCart(false)}
             />
           </Card>
         ) : (
           <>
-            <Card padded={false}>
+            {/* Free-delivery meter */}
+            <Card variant={freeDeliveryLeft === 0 ? 'default' : 'hero'}>
+              <View style={styles.rowGap}>
+                <Ionicons
+                  name={freeDeliveryLeft === 0 ? 'checkmark-circle' : 'bicycle'}
+                  size={22}
+                  color={freeDeliveryLeft === 0 ? colors.success : palette.tealBright}
+                />
+                <View style={styles.flex}>
+                  <AppText variant="bodyStrong" tone={freeDeliveryLeft === 0 ? 'default' : 'onDark'}>
+                    {freeDeliveryLeft === 0
+                      ? 'Free delivery unlocked'
+                      : `Add ${rupees(freeDeliveryLeft)} more for free delivery`}
+                  </AppText>
+                  <AppText variant="caption" tone={freeDeliveryLeft === 0 ? 'muted' : 'onDarkMuted'}>
+                    {freeDeliveryLeft === 0
+                      ? 'You’re saving the delivery fee on this order.'
+                      : `Delivery is ${rupees(deliveryFee)} right now.`}
+                  </AppText>
+                </View>
+              </View>
+              <View style={styles.mt12}>
+                <ProgressBar
+                  value={cartSubtotal / FREE_DELIVERY_THRESHOLD}
+                  color={freeDeliveryLeft === 0 ? colors.success : palette.tealBright}
+                  track={freeDeliveryLeft === 0 ? undefined : palette.midnight3}
+                  accessibilityLabel="Progress to free delivery"
+                />
+              </View>
+            </Card>
+
+            {/* Items */}
+            <Card padded={false} style={styles.mt12}>
               {cartProducts.map((product, index) => {
                 const quantity = cart[product.id] || 0;
 
@@ -254,9 +361,14 @@ export default function ShopScreen() {
                     key={product.id}
                     style={[styles.cartRow, index > 0 && styles.divider]}
                   >
-                    <View style={styles.thumbSm}>
+                    <Pressable
+                      onPress={() => openProduct(product.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`View ${product.name}`}
+                      style={[styles.thumbSm, { backgroundColor: colors.successSoft }]}
+                    >
                       <AppText style={styles.emojiSm}>{product.emoji}</AppText>
-                    </View>
+                    </Pressable>
                     <View style={styles.flex}>
                       <AppText variant="bodyStrong" numberOfLines={1}>
                         {product.name}
@@ -293,29 +405,35 @@ export default function ShopScreen() {
               })}
             </Card>
 
-            <Card style={styles.mt12}>
-              <View style={styles.rowGap}>
-                <Ionicons
-                  name={freeDeliveryLeft === 0 ? 'checkmark-circle' : 'bicycle'}
-                  size={20}
-                  color={freeDeliveryLeft === 0 ? colors.success : colors.primary}
+            {/* Close the gap */}
+            {freeDeliveryLeft > 0 && fillers.length > 0 ? (
+              <>
+                <RailHeader
+                  title="Unlock free delivery"
+                  caption={`Each of these covers the ${rupees(freeDeliveryLeft)} gap on its own`}
                 />
-                <AppText variant="bodyStrong" style={styles.flex}>
-                  {freeDeliveryLeft === 0
-                    ? 'Free delivery unlocked'
-                    : `Add ${rupees(freeDeliveryLeft)} more for free delivery`}
-                </AppText>
-              </View>
-              <View style={styles.mt12}>
-                <ProgressBar
-                  value={cartSubtotal / FREE_DELIVERY_THRESHOLD}
-                  color={freeDeliveryLeft === 0 ? colors.success : colors.primary}
-                  accessibilityLabel="Progress to free delivery"
-                />
-              </View>
-            </Card>
+                <Rail>
+                  {fillers.map((p) => (
+                    <ProductCard key={p.id} width={RAIL_CARD} {...cardProps(p)} />
+                  ))}
+                </Rail>
+              </>
+            ) : null}
 
-            <Card style={styles.mt12}>
+            {/* Goes well with */}
+            {related.length > 0 ? (
+              <>
+                <RailHeader title="Goes well with your cart" caption="More from the same aisles" />
+                <Rail>
+                  {related.map((p) => (
+                    <ProductCard key={p.id} width={RAIL_CARD} {...cardProps(p)} />
+                  ))}
+                </Rail>
+              </>
+            ) : null}
+
+            {/* Summary */}
+            <Card style={styles.mt24}>
               <SummaryRow label="Items" value={rupees(cartSubtotal)} />
               <SummaryRow
                 label="Delivery"
@@ -324,8 +442,20 @@ export default function ShopScreen() {
               />
               <View style={styles.summaryDivider} />
               <SummaryRow label="Total" value={rupees(cartTotal)} strong />
+              <View style={styles.tiers}>
+                {DELIVERY_TIERS.map((tier) => (
+                  <View key={tier.label} style={styles.tierRow}>
+                    <AppText variant="caption" tone="subtle" style={styles.flex}>
+                      {tier.label}
+                    </AppText>
+                    <AppText variant="caption" tone="subtle" style={styles.bold}>
+                      {tier.fee}
+                    </AppText>
+                  </View>
+                ))}
+              </View>
               <AppText variant="caption" tone="subtle" style={styles.mt8}>
-                Chalega 24-hour delivery. Orders of {rupees(FREE_DELIVERY_THRESHOLD)} or more ship free.
+                Chalega 24-hour delivery.
               </AppText>
             </Card>
           </>
@@ -338,41 +468,29 @@ export default function ShopScreen() {
   /* Catalogue view                                                   */
   /* ---------------------------------------------------------------- */
 
+  const browsing = selectedCategory === 'All' && !search;
+
   return (
     <Screen
       footer={
-        cartItemCount > 0 ? (
-          <Pressable
-            onPress={() => setShowCart(true)}
-            accessibilityRole="button"
-            accessibilityLabel={`View cart: ${cartItemCount} items, ${rupees(cartTotal)}`}
-            style={({ pressed }) => [styles.cartBar, pressed && styles.pressed]}
-          >
-            <View style={styles.cartBarCount}>
-              <AppText variant="bodyStrong" tone="onDark">
-                {cartItemCount}
-              </AppText>
-            </View>
-            <View style={styles.flex}>
-              <AppText variant="bodyStrong" tone="onDark" style={styles.tabular}>
-                {rupees(cartTotal)}
-              </AppText>
-              <AppText variant="caption" tone="onDarkMuted">
-                {deliveryFee === 0 ? 'Free delivery' : `Includes ${rupees(deliveryFee)} delivery`}
-              </AppText>
-            </View>
-            <AppText variant="bodyStrong" tone="onDarkAccent">
-              View cart
-            </AppText>
-            <Ionicons name="chevron-forward" size={18} color={palette.tealBright} />
-          </Pressable>
-        ) : null
+        <View>
+          {flashBanner}
+          {cartItemCount > 0 ? (
+            <CartBar
+              count={cartItemCount}
+              total={cartTotal}
+              subtotal={cartSubtotal}
+              deliveryFee={deliveryFee}
+              onPress={() => setShowCart(true)}
+            />
+          ) : null}
+        </View>
       }
     >
       <PageTitle
         eyebrow="Chalega Kolkata"
-        title="Shop"
-        subtitle="Fresh for your family. Good for the community."
+        title="Bazaar"
+        subtitle="Fresh for your family, grown and delivered in Kolkata."
         right={
           <Pressable
             onPress={() => setShowCart(true)}
@@ -380,7 +498,7 @@ export default function ShopScreen() {
             accessibilityLabel={`Cart, ${cartItemCount} items`}
             style={({ pressed }) => [styles.cartButton, pressed && styles.pressed]}
           >
-            <Ionicons name="cart-outline" size={22} color={colors.text} />
+            <Ionicons name="bag-handle-outline" size={22} color={colors.text} />
             {cartItemCount > 0 ? (
               <View style={styles.cartBadge}>
                 <AppText variant="caption" tone="onDark" style={styles.badgeText}>
@@ -397,19 +515,20 @@ export default function ShopScreen() {
         icon="search"
         value={search}
         onChangeText={setSearch}
-        placeholder="Fruit, vegetables, milk…"
+        placeholder="Mango, paneer, tulsi plant…"
         returnKeyType="search"
         autoCorrect={false}
         clearButtonMode="while-editing"
       />
 
+      {/* Aisle chips: always visible so shoppers can jump between aisles */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.chips}
         style={styles.chipScroller}
       >
-        {CATEGORIES.map((category) => {
+        {AISLES.map((category) => {
           const selected = selectedCategory === category;
           return (
             <Pressable
@@ -417,38 +536,152 @@ export default function ShopScreen() {
               onPress={() => setSelectedCategory(category)}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
+              aria-selected={selected}
               style={({ pressed }) => [
                 styles.chip,
                 selected && styles.chipSelected,
                 pressed && styles.pressed,
               ]}
             >
+              <AppText style={styles.chipEmoji}>{AISLE_META[category].emoji}</AppText>
               <AppText
                 variant="caption"
                 style={[styles.bold, { color: selected ? palette.white : colors.text }]}
               >
-                {CATEGORY_LABEL[category]}
+                {AISLE_META[category].label}
               </AppText>
             </Pressable>
           );
         })}
       </ScrollView>
 
-      {selectedCategory === 'All' && !search ? (
+      {browsing ? (
         <>
-          <Card style={styles.deliveryCard}>
-            <View style={styles.rowGap}>
-              <IconBadge name="bicycle" tone="primary" />
-              <View style={styles.flex}>
-                <AppText variant="bodyStrong">Chalega 24-hour delivery</AppText>
-                <AppText variant="caption" tone="muted">
-                  Free on orders of {rupees(FREE_DELIVERY_THRESHOLD)} or more
-                </AppText>
+          {/* Hero: today's fresh picks */}
+          {freshToday.length > 0 ? (
+            <View style={styles.hero}>
+              <View style={styles.heroHead}>
+                <View style={styles.flex}>
+                  <AppText variant="overline" tone="onDarkAccent">
+                    Fresh today
+                  </AppText>
+                  <AppText variant="title" tone="onDark">
+                    Today at the bazaar
+                  </AppText>
+                  <AppText variant="caption" tone="onDarkMuted">
+                    {freshToday.length} picks chosen from today’s market
+                  </AppText>
+                </View>
+                <Pressable
+                  onPress={() => setSelectedCategory("Today's Fresh Market")}
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  style={styles.heroLink}
+                >
+                  <AppText variant="caption" tone="onDarkAccent" style={styles.bold}>
+                    See all
+                  </AppText>
+                  <Ionicons name="chevron-forward" size={14} color={palette.tealBright} />
+                </Pressable>
               </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.heroRail}
+              >
+                {freshToday.map((p) => {
+                  const q = cart[p.id] || 0;
+                  return (
+                    <Pressable
+                      key={p.id}
+                      onPress={() => openProduct(p.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${p.name}, ${rupees(p.price)} per ${p.unit}`}
+                      style={({ pressed }) => [styles.heroItem, pressed && styles.pressed]}
+                    >
+                      <View style={styles.heroEmojiWrap}>
+                        <AppText style={styles.heroEmoji}>{p.emoji}</AppText>
+                        {q > 0 ? (
+                          <View style={styles.heroQty}>
+                            <AppText variant="caption" tone="onDark" style={styles.badgeText}>
+                              {q}
+                            </AppText>
+                          </View>
+                        ) : null}
+                      </View>
+                      <AppText variant="caption" tone="onDark" numberOfLines={1} style={styles.bold}>
+                        {p.name}
+                      </AppText>
+                      <AppText variant="caption" tone="onDarkMuted">
+                        {rupees(p.price)}/{p.unit}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
             </View>
-          </Card>
+          ) : null}
 
-          <Card padded={false} style={styles.mt12}>
+          {/* Ready baskets */}
+          {readyBaskets.length > 0 ? (
+            <>
+              <RailHeader
+                title="Ready baskets"
+                caption="One tap fills your cart. Change quantities any time."
+              />
+              <Rail>
+                {readyBaskets.map((b) => (
+                  <BasketCard
+                    key={b.id}
+                    basket={b}
+                    inCart={basketInCart(b)}
+                    adding={addingBasket === b.id}
+                    onAdd={() => addBasket(b)}
+                    onGarden={
+                      b.gardenProductId
+                        ? () => router.push({ pathname: '/garden', params: { addProductId: b.gardenProductId! } })
+                        : undefined
+                    }
+                  />
+                ))}
+              </Rail>
+            </>
+          ) : null}
+
+          {/* Aisles */}
+          <RailHeader title="Shop by aisle" />
+          <View style={styles.aisleGrid}>
+            {BROWSE_AISLES.map((a) => (
+              <AisleTile key={a} aisle={a} count={inAisle(a).length} onPress={() => setSelectedCategory(a)} />
+            ))}
+          </View>
+
+          {/* Personal rails */}
+          {favouriteProducts.length > 0 ? (
+            <>
+              <RailHeader title="Your favourites" caption="Saved on this device" />
+              <Rail>
+                {favouriteProducts.map((p) => (
+                  <ProductCard key={p.id} width={RAIL_CARD} {...cardProps(p)} />
+                ))}
+              </Rail>
+            </>
+          ) : null}
+
+          {recentProducts.length > 0 ? (
+            <>
+              <RailHeader title="Recently viewed" />
+              <Rail>
+                {recentProducts.map((p) => (
+                  <ProductCard key={p.id} width={RAIL_CARD} {...cardProps(p)} />
+                ))}
+              </Rail>
+            </>
+          ) : null}
+
+          {/* Neighbourhood */}
+          <RailHeader title="From your neighbourhood" caption="Made and grown by Kolkata residents" />
+          <Card padded={false}>
             <ListRow
               icon="basket"
               tone="success"
@@ -458,8 +691,16 @@ export default function ShopScreen() {
             />
             <ListRow
               divider
+              icon="restaurant"
+              tone="points"
+              title="Home Kitchens"
+              subtitle="Home-cooked food from local kitchens"
+              onPress={() => router.push('/home-kitchens')}
+            />
+            <ListRow
+              divider
               icon="leaf"
-              tone="success"
+              tone="primary"
               title="My Garden"
               subtitle="Grow your own with GardenVerse"
               onPress={() => router.push('/garden')}
@@ -468,74 +709,93 @@ export default function ShopScreen() {
         </>
       ) : null}
 
-      {selectedCategory === "Today's Fresh Market" ? (
+      {selectedCategory === "Today's Fresh Market" && !search ? (
         <Note icon="star" text="A changing selection based on what is fresh and available today." />
       ) : null}
 
-      {selectedCategory === 'Seasonal' ? (
+      {selectedCategory === 'Seasonal' && !search ? (
         <Note icon="leaf" text="Seasonal availability changes with local market supply." />
       ) : null}
 
-      {(selectedCategory === 'Nursery & Plants' || selectedCategory === 'Gardening') &&
-      tomatoKit.length > 0 ? (
-        <Card style={styles.mt12}>
-          <AppText variant="overline" tone="success">
-            GardenVerse · Starter mission
-          </AppText>
-          <AppText variant="subheading" style={styles.mt4}>
-            Grow your first tomato
-          </AppText>
-          <AppText variant="caption" tone="muted" style={styles.mt4}>
-            A tomato plant, grow bag, cocopeat and vermicompost. Add it to My Garden and track its
-            progress.
-          </AppText>
-          <View style={styles.kit}>
-            {tomatoKit.map((p) => (
-              <View key={p.id} style={styles.kitItem}>
-                <AppText>{p.emoji}</AppText>
-                <AppText variant="caption" numberOfLines={1} style={styles.flex}>
-                  {p.name}
-                </AppText>
-                <AppText variant="caption" tone="muted">
-                  {rupees(p.price)}
-                </AppText>
-              </View>
-            ))}
-          </View>
-          <Button
-            label="Start in My Garden"
-            variant="secondary"
-            icon="leaf"
-            fullWidth
-            onPress={() =>
-              router.push({ pathname: '/garden', params: { addProductId: 'nursery-tomato' } })
-            }
-          />
-        </Card>
-      ) : null}
+      {(selectedCategory === 'Nursery & Plants' || selectedCategory === 'Gardening') && !search
+        ? readyBaskets
+            .filter((b) => b.id === 'tomato-kit' || b.id === 'balcony')
+            .map((b) => (
+              <Card key={b.id} style={styles.mt12}>
+                <View style={styles.rowGap}>
+                  <AppText style={styles.kitEmoji}>{b.emoji}</AppText>
+                  <View style={styles.flex}>
+                    <AppText variant="overline" tone="success">
+                      Ready basket
+                    </AppText>
+                    <AppText variant="subheading">{b.title}</AppText>
+                    <AppText variant="caption" tone="muted">
+                      {b.lines.length} items · {rupees(b.total)}
+                    </AppText>
+                  </View>
+                  <Button
+                    label={basketInCart(b) ? 'Again' : 'Add'}
+                    icon="basket"
+                    size="sm"
+                    loading={addingBasket === b.id}
+                    onPress={() => addBasket(b)}
+                  />
+                </View>
+              </Card>
+            ))
+        : null}
 
+      {/* Product grid */}
       <View style={styles.listHeader}>
-        <AppText variant="heading" accessibilityRole="header">
-          {search
-            ? 'Results'
-            : selectedCategory === 'All'
-              ? 'Fresh picks'
-              : CATEGORY_LABEL[selectedCategory]}
-        </AppText>
-        <AppText variant="caption" tone="muted">
-          {filteredProducts.length} available
-        </AppText>
+        <View style={styles.flex}>
+          <AppText variant="heading" accessibilityRole="header">
+            {search
+              ? 'Results'
+              : selectedCategory === 'All'
+                ? 'Everything in the bazaar'
+                : AISLE_META[selectedCategory].label}
+          </AppText>
+          <AppText variant="caption" tone="muted">
+            {sortedProducts.length} available
+          </AppText>
+        </View>
       </View>
 
-      {filteredProducts.length === 0 ? (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chips}
+        style={[styles.chipScroller, styles.sortScroller]}
+      >
+        {(Object.keys(SORT_LABEL) as SortKey[]).map((key) => {
+          const selected = sort === key;
+          return (
+            <Pressable
+              key={key}
+              onPress={() => setSort(key)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              aria-checked={selected}
+              style={({ pressed }) => [styles.sortChip, selected && styles.sortChipSelected, pressed && styles.pressed]}
+            >
+              {selected ? <Ionicons name="checkmark" size={14} color={colors.primary} /> : null}
+              <AppText variant="caption" tone={selected ? 'primary' : 'muted'} style={styles.bold}>
+                {SORT_LABEL[key]}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      {sortedProducts.length === 0 ? (
         <Card>
           <EmptyState
             icon="search"
             title="Nothing matches"
             message={
               search
-                ? `We couldn’t find “${search.trim()}”. Try another word or category.`
-                : 'Nothing is available in this category right now.'
+                ? `We couldn’t find “${search.trim()}”. Try another word or aisle.`
+                : 'Nothing is available in this aisle right now.'
             }
             actionLabel="Show everything"
             onAction={() => {
@@ -545,79 +805,16 @@ export default function ShopScreen() {
           />
         </Card>
       ) : (
-        <Card padded={false}>
-          {filteredProducts.map((product, index) => {
-            const quantity = cart[product.id] || 0;
-
-            return (
-              <View key={product.id} style={[styles.productRow, index > 0 && styles.divider]}>
-                <Pressable
-                  onPress={() => openProduct(product.id)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${product.name}, ${rupees(product.price)} per ${product.unit}. View details`}
-                  style={({ pressed }) => [styles.productMain, pressed && styles.pressed]}
-                >
-                  <View style={styles.thumb}>
-                    <AppText style={styles.emoji}>{product.emoji}</AppText>
-                  </View>
-                  <View style={styles.flex}>
-                    <AppText variant="bodyStrong" numberOfLines={1}>
-                      {product.name}
-                    </AppText>
-                    <AppText variant="caption" tone="muted" numberOfLines={2}>
-                      {product.description}
-                    </AppText>
-                    <View style={[styles.rowGap, styles.mt4]}>
-                      <AppText variant="bodyStrong" style={styles.tabular}>
-                        {rupees(product.price)}
-                        <AppText variant="caption" tone="muted">
-                          {' '}
-                          / {product.unit}
-                        </AppText>
-                      </AppText>
-                      {product.seasonal ? <StatusPill label="Seasonal" tone="success" /> : null}
-                    </View>
-                  </View>
-                </Pressable>
-
-                <View style={styles.productActions}>
-                  {quantity === 0 ? (
-                    <Button
-                      label="Add"
-                      icon="add"
-                      size="sm"
-                      onPress={() => addToCart(product)}
-                    />
-                  ) : (
-                    <QuantityStepper
-                      size="sm"
-                      value={quantity}
-                      onDecrement={() => removeOne(product.id)}
-                      onIncrement={() => addToCart(product)}
-                      label={product.name}
-                    />
-                  )}
-                  {product.category === 'Nursery & Plants' ? (
-                    <Pressable
-                      onPress={() =>
-                        router.push({ pathname: '/garden', params: { addProductId: product.id } })
-                      }
-                      accessibilityRole="button"
-                      accessibilityLabel={`Add ${product.name} to My Garden`}
-                      hitSlop={8}
-                      style={styles.gardenLink}
-                    >
-                      <Ionicons name="leaf-outline" size={13} color={colors.success} />
-                      <AppText variant="caption" tone="success" style={styles.bold}>
-                        My Garden
-                      </AppText>
-                    </Pressable>
-                  ) : null}
-                </View>
-              </View>
-            );
-          })}
-        </Card>
+        <View style={styles.grid}>
+          {chunk(sortedProducts, 2).map((row) => (
+            <View key={row[0].id} style={styles.gridRow}>
+              {row.map((p) => (
+                <ProductCard key={p.id} {...cardProps(p)} />
+              ))}
+              {row.length === 1 ? <View style={styles.flex} /> : null}
+            </View>
+          ))}
+        </View>
       )}
     </Screen>
   );
@@ -626,6 +823,12 @@ export default function ShopScreen() {
 /* ------------------------------------------------------------------ */
 /* Small local pieces                                                 */
 /* ------------------------------------------------------------------ */
+
+function chunk<T>(list: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
 
 function SummaryRow({
   label,
@@ -672,9 +875,9 @@ const styles = StyleSheet.create({
   bold: { fontWeight: '700' },
   tabular: { fontVariant: ['tabular-nums'] },
   pressed: { opacity: 0.75 },
-  mt4: { marginTop: space.xs },
   mt8: { marginTop: space.sm },
   mt12: { marginTop: space.md },
+  mt24: { marginTop: space.xxl },
   rowGap: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
 
@@ -703,10 +906,13 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 11, lineHeight: 14, fontWeight: '800' },
 
   chipScroller: { marginHorizontal: -space.gutter, marginTop: -space.xs },
+  sortScroller: { marginTop: 0, marginBottom: space.md },
   chips: { paddingHorizontal: space.gutter, gap: space.sm },
   chip: {
     minHeight: 38,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: space.md + 2,
     borderRadius: radius.pill,
     borderWidth: 1,
@@ -714,69 +920,75 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   chipSelected: { backgroundColor: colors.hero, borderColor: colors.hero },
-
-  deliveryCard: { marginTop: space.lg },
-  kit: {
-    marginVertical: space.md,
-    padding: space.sm,
-    borderRadius: radius.md,
+  chipEmoji: { fontSize: 15, lineHeight: 19 },
+  sortChip: {
+    minHeight: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
     backgroundColor: colors.surfaceMuted,
-    gap: space.xs,
   },
-  kitItem: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  sortChipSelected: { backgroundColor: colors.primarySoft },
 
-  listHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    marginTop: space.xxl,
-    marginBottom: space.md,
-  },
-
-  productRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    paddingRight: space.md,
-  },
-  productMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    padding: space.md,
-  },
-  productActions: { alignItems: 'flex-end', gap: space.sm },
-  gardenLink: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  thumb: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.md,
-    backgroundColor: colors.successSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emoji: { fontSize: 32, lineHeight: 38 },
-
-  cartBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    marginHorizontal: space.md,
-    marginBottom: space.md,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    borderRadius: radius.lg,
+  hero: {
+    marginTop: space.lg,
+    paddingTop: space.lg,
+    paddingBottom: space.lg,
+    borderRadius: radius.xl,
     backgroundColor: colors.hero,
-    ...elevation.raised,
+    overflow: 'hidden',
   },
-  cartBarCount: {
-    minWidth: 32,
-    height: 32,
-    borderRadius: radius.sm,
+  heroHead: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: space.lg, gap: space.md },
+  heroLink: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingTop: 2 },
+  heroRail: { paddingHorizontal: space.lg, gap: space.md, paddingTop: space.lg },
+  heroItem: { width: 84, alignItems: 'center', gap: 2 },
+  heroEmojiWrap: {
+    width: 72,
+    height: 72,
+    borderRadius: radius.pill,
     backgroundColor: palette.midnight3,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: space.xs,
+  },
+  heroEmoji: { fontSize: 36, lineHeight: 44 },
+  heroQty: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 5,
+    borderRadius: 11,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  aisleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  kitEmoji: { fontSize: 32, lineHeight: 40 },
+
+  listHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    marginTop: space.xxl,
+    marginBottom: space.md,
+  },
+  grid: { gap: space.md },
+  gridRow: { flexDirection: 'row', gap: space.md },
+
+  flash: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    marginHorizontal: space.md,
+    marginBottom: space.sm,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    borderRadius: radius.md,
+    backgroundColor: palette.midnight2,
   },
 
   cartRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
@@ -784,7 +996,6 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: radius.md,
-    backgroundColor: colors.successSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -802,6 +1013,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
     marginVertical: space.sm,
   },
+  tiers: {
+    marginTop: space.md,
+    padding: space.sm,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceMuted,
+    gap: 2,
+  },
+  tierRow: { flexDirection: 'row', alignItems: 'center' },
   footerBar: {
     flexDirection: 'row',
     alignItems: 'center',
