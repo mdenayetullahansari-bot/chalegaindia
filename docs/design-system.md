@@ -100,7 +100,9 @@ the midnight surface or as a fill. Body text pairs meet WCAG AA.
 | Referral (`referral.tsx`) | Done. Code/summary/share logic unchanged apart from a load-error flag; code is selectable for copying |
 
 **Ward numbers:** `profiles.ward_id` points at `kmc_wards.ward_id` (the table key); the official number is `kmc_wards.ward_number`. The foundation migration seeds both as 1–209 and no later migration changes either, so they are equal today. Profile now looks up `ward_number` (falling back to `ward_id`). `competitions.tsx` and `admin-competitions.tsx` still print `ward_id` as the ward number. That is correct while the two stay equal, but the leaderboard RPC only returns `ward_id`, so fixing it properly is a backend change.
-| Delivery and admin screens | Lower priority (internal users) |
+| Delivery partner sign-up (`delivery-partner.tsx`) | Done. Same validation and apply call; errors shown inline; on web, goes to the dashboard after applying (the native Done alert does that on phones) |
+| Delivery dashboard (`delivery-dashboard.tsx`) | Done. Login, availability/GPS, accept/reject, batch offers, pickup→delivered and COD collection logic unchanged; load-error flag added |
+| Admin screens | To do (internal users) |
 
 Backups of every replaced screen are in `src/app-backups/ui-redesign-20261129/`.
 
