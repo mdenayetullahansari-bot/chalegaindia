@@ -24,6 +24,7 @@
                     "recovery-safe",
                     "supabase/functions",
                     "safety-backup-20261013",
-                    "validation-deno"
+                    "validation-deno",
+                    "dist"
                 ]
 }
