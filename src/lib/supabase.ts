@@ -1,5 +1,5 @@
 import 'react-native-url-polyfill/auto';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 
@@ -26,3 +26,19 @@ export const supabase = createClient(
     },
   }
 );
+
+/*
+ * On phones, only refresh the session while the app is in the foreground.
+ * Supabase recommends this for React Native: background timers are paused
+ * by the OS, and a refresh that fails while the app is backgrounded (or the
+ * network/server is down) can otherwise leave later requests waiting.
+ */
+if (Platform.OS !== 'web') {
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') {
+      supabase.auth.startAutoRefresh();
+    } else {
+      supabase.auth.stopAutoRefresh();
+    }
+  });
+}

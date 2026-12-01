@@ -44,6 +44,7 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
+  const [isGuest, setIsGuest] = useState(false);
   const [points, setPoints] = useState(0);
   const [steps, setSteps] = useState(0);
   const [streak, setStreak] = useState(0);
@@ -67,6 +68,7 @@ export default function ProfileScreen() {
       }
 
       setSignedIn(true);
+      setIsGuest(Boolean(user.is_anonymous));
 
       const today = new Date();
       const start = new Date();
@@ -149,7 +151,7 @@ export default function ProfileScreen() {
     }, [loadProfile]),
   );
 
-  const displayName = profile?.full_name?.trim() || profile?.username?.trim() || 'Chalega Member';
+  const displayName = profile?.full_name?.trim() || profile?.username?.trim() || (isGuest ? 'Guest explorer' : 'Chalega Member');
   const username = profile?.username ? `@${profile.username.replace(/^@/, '')}` : null;
   // Fall back to ward_id if the lookup failed (they are seeded equal today).
   const wardLabel = profile?.ward_id ? `KMC Ward ${wardNumber ?? profile.ward_id}` : null;

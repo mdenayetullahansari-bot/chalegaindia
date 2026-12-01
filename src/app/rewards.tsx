@@ -5,6 +5,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { supabase } from '../lib/supabase';
 import { createRewardedAd } from '@/lib/rewardedAds';
+import { withTimeout } from '@/lib/withTimeout';
+import { getLevel } from '@/lib/levels';
 import {
   AppText,
   Button,
@@ -75,19 +77,23 @@ export default function RewardsScreen() {
         { data: transactionData, error: transactionError },
         { data: redemptionData, error: redemptionError },
         { data: rewardCatalogData, error: rewardCatalogError },
-      ] = await Promise.all([
-        supabase
-          .from('profiles')
-          .select('points')
-          .single(),
-        supabase.rpc('get_my_points_transactions'),
-        supabase.rpc('get_my_reward_redemptions'),
-        supabase
-          .from('chalega_reward_catalog')
-          .select('id, emoji, category, title, description, cost')
-          .eq('active', true)
-          .order('sort_order', { ascending: true }),
-      ]);
+      ] = await withTimeout(
+        Promise.all([
+          supabase
+            .from('profiles')
+            .select('points')
+            .single(),
+          supabase.rpc('get_my_points_transactions'),
+          supabase.rpc('get_my_reward_redemptions'),
+          supabase
+            .from('chalega_reward_catalog')
+            .select('id, emoji, category, title, description, cost')
+            .eq('active', true)
+            .order('sort_order', { ascending: true }),
+        ]),
+        undefined,
+        'Your wallet',
+      );
 
       if (profileError) throw profileError;
       if (transactionError) throw transactionError;
@@ -226,8 +232,8 @@ export default function RewardsScreen() {
 
     if (adStatus === 'sign-in') {
       Alert.alert(
-        'Sign in to earn Coins',
-        'Create an account to watch rewarded ads and have your Coins saved to your wallet.',
+        'Sign in to earn points',
+        'Create an account to watch rewarded ads and have your points saved to your wallet.',
         [
           { text: 'NOT NOW', style: 'cancel' },
           { text: 'SIGN IN', onPress: () => router.push('/auth') },
@@ -255,8 +261,8 @@ export default function RewardsScreen() {
       await loadWallet();
 
       Alert.alert(
-        '🎉 Coins Added',
-        'Your 25 Chalega Coins were verified and added to your wallet.'
+        '🎉 Points added',
+        'Your 25 Chalega Points were verified and added to your wallet.'
       );
     } catch (error) {
       console.warn('[REWARDED AD] Error:', error);
@@ -265,8 +271,8 @@ export default function RewardsScreen() {
         signInRequired = true;
         setAdStatus('sign-in');
         Alert.alert(
-          'Sign in to earn Coins',
-          'Create an account to watch rewarded ads and have your Coins saved to your wallet.',
+          'Sign in to earn points',
+          'Create an account to watch rewarded ads and have your points saved to your wallet.',
           [
             { text: 'NOT NOW', style: 'cancel' },
             { text: 'SIGN IN', onPress: () => router.push('/auth') },
@@ -276,7 +282,7 @@ export default function RewardsScreen() {
         setAdStatus('error');
         Alert.alert(
           'Reward Verification',
-          'The ad completed, but verification is still pending. Please check your Coin wallet again shortly.'
+          'The ad completed, but verification is still pending. Please check your wallet again shortly.'
         );
       }
     } finally {
@@ -298,52 +304,11 @@ export default function RewardsScreen() {
     }, [loadWallet])
   );
 
-  const level = useMemo(() => {
-    if (points >= 5000) return 5;
-    if (points >= 2500) return 4;
-    if (points >= 1000) return 3;
-    if (points >= 500) return 2;
-    return 1;
-  }, [points]);
-
-  const levelName = [
-    'New Walker',
-    'Active Walker',
-    'Healthy Walker',
-    'Chalega Pro',
-    'Chalega Champion',
-  ][level - 1];
-
-  const levelStart = [
-    0,
-    500,
-    1000,
-    2500,
-    5000,
-  ][level - 1];
-
-  const levelEnd =
-    level === 5
-      ? 5000
-      : [500, 1000, 2500, 5000][level - 1];
-
-  const progress =
-    level === 5
-      ? 100
-      : Math.min(
-          100,
-          Math.max(
-            0,
-            ((points - levelStart) /
-              (levelEnd - levelStart)) *
-              100
-          )
-        );
-
-  const nextLevelPoints =
-    level === 5
-      ? 0
-      : Math.max(levelEnd - points, 0);
+  const levelInfo = useMemo(() => getLevel(points), [points]);
+  const level = levelInfo.level;
+  const levelName = levelInfo.name;
+  const progress = levelInfo.progress * 100;
+  const nextLevelPoints = levelInfo.pointsToNext;
 
   const recentHistory = history.slice(0, 6);
 
@@ -361,7 +326,7 @@ export default function RewardsScreen() {
         'Keep Walking 🚶',
         `You need ${(
           reward.cost - points
-        ).toLocaleString('en-IN')} more Chalega Coins.`
+        ).toLocaleString('en-IN')} more Chalega Points.`
       );
       return;
     }
@@ -430,7 +395,7 @@ export default function RewardsScreen() {
     const message =
       `Use ${reward.cost.toLocaleString(
         'en-IN'
-      )} Chalega Coins for ${reward.title}?`;
+      )} Chalega Points for ${reward.title}?`;
 
     if (Platform.OS === 'web') {
       const confirmed = window.confirm(
@@ -517,7 +482,7 @@ export default function RewardsScreen() {
             Level {level} · {levelName}
           </AppText>
           <AppText variant="caption" tone="onDarkMuted">
-            {level === 5 ? 'Top level' : `${fmt(nextLevelPoints)} to level ${level + 1}`}
+            {levelInfo.isMax ? 'Top level' : `${fmt(nextLevelPoints)} to level ${level + 1}`}
           </AppText>
         </View>
         <View style={styles.mt8}>

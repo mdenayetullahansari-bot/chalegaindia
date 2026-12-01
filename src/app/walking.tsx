@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabase';
 import { completeStreakDay } from '../lib/streak';
 import { syncDailySteps } from '../services/dailyStepsService';
 import { qualifyMyReferral } from '@/services/referralService';
+import { getLevel } from '@/lib/levels';
 import {
   AppText,
   Button,
@@ -126,17 +127,7 @@ export default function WalkingScreen() {
   const calories = Math.round(steps * 0.04);
   const activeMinutes = Math.round(steps / 100);
 
-  const level = useMemo(() => {
-    const p = points ?? 0;
-    if (p >= 1000) return 5;
-    if (p >= 750) return 4;
-    if (p >= 500) return 3;
-    if (p >= 250) return 2;
-    return 1;
-  }, [points]);
-
-  const levelStart = (level - 1) * 250;
-  const levelProgress = Math.min(Math.max(((points ?? 0) - levelStart) / 250, 0), 1);
+  const levelInfo = useMemo(() => getLevel(points), [points]);
 
   const week = useMemo(() => {
     const map = new Map(history ?? []);
@@ -913,24 +904,29 @@ export default function WalkingScreen() {
 
       {/* Level */}
       <SectionHeader title="Your level" />
-      <Card onPress={() => router.push('/rewards')} accessibilityLabel={`Walker level ${level}. Open rewards`}>
+      <Card
+        onPress={() => router.push('/rewards')}
+        accessibilityLabel={`Level ${levelInfo.level}, ${levelInfo.name}. Open rewards`}
+      >
         <View style={styles.rowGap}>
           <View style={styles.levelBadge}>
             <AppText variant="subheading" tone="onDark">
-              {level}
+              {levelInfo.level}
             </AppText>
           </View>
           <View style={styles.flex}>
-            <AppText variant="subheading">Walker level {level}</AppText>
+            <AppText variant="subheading">
+              Level {levelInfo.level} · {levelInfo.name}
+            </AppText>
             <AppText variant="caption" tone="muted">
-              {level >= 5
+              {levelInfo.isMax
                 ? 'Top level reached'
-                : `${fmt(Math.max(level * 250 - (points ?? 0), 0))} points to level ${level + 1}`}
+                : `${fmt(levelInfo.pointsToNext)} points to level ${levelInfo.level + 1}`}
             </AppText>
           </View>
         </View>
         <View style={styles.mt12}>
-          <ProgressBar value={level >= 5 ? 1 : levelProgress} color={colors.points} />
+          <ProgressBar value={levelInfo.progress} color={colors.points} />
         </View>
       </Card>
 

@@ -15,6 +15,7 @@ import {
 } from 'expo-router';
 
 import { supabase } from '../lib/supabase';
+import { LOAD_TIMEOUT_MS } from '@/lib/withTimeout';
 import {
   AppText,
   Button,
@@ -144,6 +145,11 @@ export default function MissionsScreen() {
   const [loadError, setLoadError] =
     useState(false);
 
+  // Glasses logged in today's check-in (null = not known). Used only to
+  // choose the water mission's button; the claim itself is still checked.
+  const [todayWater, setTodayWater] =
+    useState<number | null>(null);
+
 /*
  * ----------------------------------------------------
  * TODAY
@@ -169,6 +175,13 @@ const getTodayKey = useCallback(() => {
  */
 
 const loadMissions = useCallback(async () => {
+  // If the server never answers, show the error-and-retry state instead of
+  // spinning forever. A late success still replaces the error (see below).
+  const timeout = setTimeout(() => {
+    setLoadError(true);
+    setLoading(false);
+  }, LOAD_TIMEOUT_MS);
+
   try {
     setLoading(true);
     setLoadError(false);
@@ -184,6 +197,18 @@ const loadMissions = useCallback(async () => {
     if (!user) {
       throw new Error('No authenticated user');
     }
+
+    // Non-fatal: only decides how the water mission's button looks.
+    const { data: waterRow, error: waterError } = await supabase
+      .from('daily_health_checkins')
+      .select('water')
+      .eq('user_id', user.id)
+      .eq('checkin_date', todayKey)
+      .maybeSingle();
+
+    setTodayWater(
+      waterError ? null : Math.max(0, Number(waterRow?.water) || 0)
+    );
 
     const { data: missionRows, error: missionError } =
       await supabase
@@ -343,6 +368,7 @@ const loadMissions = useCallback(async () => {
         ? Math.max(0, Math.round(currentPoints))
         : 0
     );
+    setLoadError(false);
   } catch (error) {
     console.warn(
       '[MISSIONS] Could not load missions:',
@@ -350,6 +376,7 @@ const loadMissions = useCallback(async () => {
     );
     setLoadError(true);
   } finally {
+    clearTimeout(timeout);
     setLoading(false);
   }
 }, [getTodayKey]);
@@ -605,7 +632,7 @@ const saveMissionState = useCallback(
           ) {
             Alert.alert(
               'Already Completed',
-              `You've already earned today's +${mission.points} Chalega Coins for this mission.`
+              `You've already earned today's +${mission.points} Chalega Points for this mission.`
             );
 
             return;
@@ -613,9 +640,9 @@ const saveMissionState = useCallback(
 
           Alert.alert(
             'Mission Complete!',
-            `+${mission.points} Chalega Coins\n\nYour total is now ${result.balance.toLocaleString(
+            `+${mission.points} Chalega Points\n\nYour total is now ${result.balance.toLocaleString(
               'en-IN'
-            )} Chalega Coins.`,
+            )} Chalega Points.`,
             [
               {
                 text: 'CONTINUE',
@@ -782,16 +809,20 @@ const saveMissionState = useCallback(
 
   const header = <ScreenHeader title="Daily missions" fallbackHref="/" />;
 
+  const waterReady = todayWater !== null && todayWater >= 6;
+  // The streak mission can only be claimed once today's walking mission is done.
+  const streakReady = missions.some((m) => m.id === '4' && m.completed);
+
   const actionLabel = (mission: Mission) => {
     switch (mission.id) {
       case '4':
         return 'Open Walk';
       case '5':
-        return 'Mark done';
+        return waterReady ? 'Claim points' : 'Log water in check-in';
       case '6':
         return 'Open check-in';
       case '7':
-        return 'Claim streak';
+        return streakReady ? 'Claim streak' : 'Walk first';
       default:
         return mission.action
           .toLowerCase()
@@ -802,9 +833,11 @@ const saveMissionState = useCallback(
   const requirement = (mission: Mission) => {
     switch (mission.id) {
       case '5':
-        return 'Needs 6+ glasses logged in today’s check-in';
+        return waterReady
+          ? `${todayWater} glasses logged today. Nice work.`
+          : `${todayWater ?? 0} of 6 glasses logged in today’s check-in`;
       case '7':
-        return 'Unlocks after the walking mission';
+        return streakReady ? null : 'Unlocks after the walking mission';
       default:
         return null;
     }
@@ -925,7 +958,14 @@ const saveMissionState = useCallback(
                     label={isCompleting ? 'Saving…' : actionLabel(mission)}
                     icon="arrow-forward"
                     iconPosition="right"
-                    variant={mission.id === '4' || mission.id === '6' ? 'secondary' : 'primary'}
+                    variant={
+                      mission.id === '4' ||
+                      mission.id === '6' ||
+                      (mission.id === '5' && !waterReady) ||
+                      (mission.id === '7' && !streakReady)
+                        ? 'secondary'
+                        : 'primary'
+                    }
                     loading={isCompleting}
                     disabled={completingMission !== null}
                     fullWidth
