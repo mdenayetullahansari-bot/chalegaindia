@@ -81,7 +81,7 @@ export default function PointsActivityScreen() {
         if (userError) throw userError;
         if (!user) {
           throw new Error(
-            'Please sign in to view your Chalega Coins activity.'
+            'Please sign in to view your Chalega Points activity.'
           );
         }
 
@@ -131,7 +131,7 @@ export default function PointsActivityScreen() {
         );
       } catch (error) {
         console.log(
-          'Could not load Chalega Coins Activity:',
+          'Could not load Chalega Points activity:',
           error
         );
         setLoadError(true);

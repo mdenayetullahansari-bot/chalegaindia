@@ -52,6 +52,9 @@ export default function MoreScreen() {
             if (active) setProfile(null);
             return;
           }
+          // The session itself is the source of truth for guest mode. The
+          // device flag can be lost (e.g. a failed guest start while offline).
+          if (active && user.is_anonymous) setGuestMode(true);
           const { data } = await supabase
             .from('profiles')
             .select('full_name, username, area')

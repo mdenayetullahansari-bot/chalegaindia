@@ -150,7 +150,13 @@ export default function ProductScreen() {
             label={product.name}
           />
           <Button
-            label={product.available ? `Add · ${rupees(total)}` : 'Unavailable'}
+            label={
+              !product.available
+                ? 'Unavailable'
+                : inCart > 0
+                  ? `Add ${quantity} more · ${rupees(total)}`
+                  : `Add · ${rupees(total)}`
+            }
             icon="cart"
             loading={adding}
             disabled={!product.available}

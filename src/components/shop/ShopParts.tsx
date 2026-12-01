@@ -256,7 +256,7 @@ export function AisleTile({ aisle, count, onPress }: { aisle: keyof typeof AISLE
       <AppText style={styles.aisleEmoji} accessibilityElementsHidden importantForAccessibility="no">
         {meta.emoji}
       </AppText>
-      <AppText variant="bodyStrong" numberOfLines={1}>
+      <AppText variant="bodyStrong" numberOfLines={2}>
         {meta.label}
       </AppText>
       <AppText variant="caption" style={{ color: t.fg }}>

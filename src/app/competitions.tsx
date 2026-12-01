@@ -6,12 +6,14 @@ import {
   ActivityIndicator,
   Alert,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+// React Native's own SafeAreaView does nothing on Android, which let the
+// header run under the status bar. This one pads correctly on both.
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
 
 type Profile = {
@@ -563,7 +565,7 @@ export default function CompetitionsScreen() {
     competition?.category_id === null && competition?.scope === 'global';
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <ScrollView
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
@@ -596,15 +598,18 @@ export default function CompetitionsScreen() {
                   ? 'DAILY WALKING COMPETITION'
                   : 'WALKING COMPETITION'}
               </Text>
-              <Text style={styles.heroTitle}>
-                {competition ? 'Walk. Compete. Win.' : 'Competition HQ'}
-              </Text>
+              <Text style={styles.heroTitle}>Walk. Compete. Win.</Text>
             </View>
 
             <View style={styles.livePill}>
-              <View style={styles.liveDot} />
+              <View
+                style={[
+                  styles.liveDot,
+                  !competition && !loading ? styles.liveDotIdle : null,
+                ]}
+              />
               <Text style={styles.liveText}>
-                {competition ? 'LIVE' : 'CHECKING'}
+                {competition ? 'LIVE' : loading ? 'CHECKING' : 'NOT LIVE'}
               </Text>
             </View>
           </View>
@@ -1221,6 +1226,9 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#6FD68B',
     marginRight: 6,
+  },
+  liveDotIdle: {
+    backgroundColor: '#94A3B8',
   },
   liveText: {
     color: BRAND.white,

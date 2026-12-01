@@ -376,17 +376,21 @@ export default function ShopScreen() {
                       <AppText variant="caption" tone="muted">
                         {rupees(product.price)} / {product.unit}
                       </AppText>
-                      <Pressable
-                        onPress={() => removeProduct(product.id)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Remove ${product.name}`}
-                        hitSlop={8}
-                        style={styles.removeLink}
-                      >
-                        <AppText variant="caption" tone="danger" style={styles.bold}>
-                          Remove
-                        </AppText>
-                      </Pressable>
+                      {/* At quantity 1 the stepper's trash button removes the item,
+                          so a second "Remove" control is only shown for larger quantities. */}
+                      {quantity > 1 ? (
+                        <Pressable
+                          onPress={() => removeProduct(product.id)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove all ${product.name}`}
+                          hitSlop={8}
+                          style={styles.removeLink}
+                        >
+                          <AppText variant="caption" tone="danger" style={styles.bold}>
+                            Remove all
+                          </AppText>
+                        </Pressable>
+                      ) : null}
                     </View>
                     <View style={styles.cartRight}>
                       <AppText variant="bodyStrong" style={styles.tabular}>
