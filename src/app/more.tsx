@@ -34,14 +34,16 @@ export default function MoreScreen() {
 
   useEffect(() => {
     hydrateGuestMode().then(setGuestMode);
-    isChalegaAdmin().then(setIsAdmin).catch(() => setIsAdmin(false));
 
     return subscribeToGuestMode(setGuestMode);
   }, []);
 
+  // This tab stays mounted across sign-out and sign-in, so everything that
+  // depends on who is signed in is re-read each time the tab is opened.
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      setSigningOut(false);
 
       (async () => {
         try {
@@ -49,12 +51,23 @@ export default function MoreScreen() {
             data: { user },
           } = await supabase.auth.getUser();
           if (!user) {
-            if (active) setProfile(null);
+            if (active) {
+              setProfile(null);
+              setIsAdmin(false);
+            }
             return;
           }
           // The session itself is the source of truth for guest mode. The
-          // device flag can be lost (e.g. a failed guest start while offline).
-          if (active && user.is_anonymous) setGuestMode(true);
+          // device flag can be lost or left behind after signing in.
+          if (active) setGuestMode(Boolean(user.is_anonymous));
+
+          isChalegaAdmin()
+            .then((ok) => {
+              if (active) setIsAdmin(ok);
+            })
+            .catch(() => {
+              if (active) setIsAdmin(false);
+            });
           const { data } = await supabase
             .from('profiles')
             .select('full_name, username, area')

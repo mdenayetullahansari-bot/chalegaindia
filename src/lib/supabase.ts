@@ -14,6 +14,31 @@ const storage =
     ? undefined
     : AsyncStorage;
 
+/*
+ * React Native's fetch never times out on its own. Supabase runs session work
+ * one step at a time behind a lock, so a single stalled request (for example a
+ * sign-out or token refresh on a flaky connection) would block every later
+ * request until the app restarts. Give every request a time limit so a stalled
+ * one fails and frees the lock instead.
+ */
+const REQUEST_TIMEOUT_MS = 30000;
+
+const fetchWithTimeout: typeof fetch = (input, init) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  // Respect a caller's own cancel signal too.
+  const outer = init?.signal;
+  if (outer) {
+    if (outer.aborted) controller.abort();
+    else outer.addEventListener('abort', () => controller.abort());
+  }
+
+  return fetch(input, { ...init, signal: controller.signal }).finally(() =>
+    clearTimeout(timer),
+  );
+};
+
 export const supabase = createClient(
   SUPABASE_URL,
   SUPABASE_PUBLISHABLE_KEY,
@@ -23,6 +48,9 @@ export const supabase = createClient(
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: true,
+    },
+    global: {
+      fetch: fetchWithTimeout,
     },
   }
 );
