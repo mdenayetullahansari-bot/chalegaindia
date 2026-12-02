@@ -1,0 +1,25 @@
+/**
+ * Feature switches.
+ *
+ * Features that need database tables which are not in the live Supabase
+ * project yet stay switched off. Turn one on only after its migration has
+ * been applied and checked:
+ *
+ * - wardSkills       → supabase/migrations/20261202090000_ward_skills.sql
+ * - bazaarPrices     → supabase/migrations/20261202090100_community_features.sql
+ * - elderCheckIn     → supabase/migrations/20261202090100_community_features.sql
+ * - walkGroups       → supabase/migrations/20261202090100_community_features.sql
+ *
+ * While a switch is off, its entry points are hidden and its screens show a
+ * "not available yet" state instead of calling the database.
+ */
+export const FEATURES = {
+  wardSkills: false,
+  bazaarPrices: false,
+  elderCheckIn: false,
+  walkGroups: false,
+} as const;
+
+export type FeatureName = keyof typeof FEATURES;
+
+export const isFeatureOn = (name: FeatureName): boolean => FEATURES[name];

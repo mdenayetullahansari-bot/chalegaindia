@@ -6,6 +6,7 @@ import type { Href } from 'expo-router';
 import { getAdminBusinessOverview, AdminBusinessOverview } from '@/services/adminBusinessService';
 import { getAdminDeliveryPayouts, isChalegaAdmin } from '@/services/adminService';
 import { AdminIntro, money } from '@/components/admin/AdminParts';
+import { FEATURES } from '@/lib/features';
 import {
   Card,
   EmptyState,
@@ -35,6 +36,12 @@ const SECTIONS: { title: string; items: { icon: IconName; tone: Tone; title: str
       { icon: 'leaf', tone: 'success', title: 'Community growers', sub: 'Approve growers, listings and grower earnings', path: '/admin-community' },
       { icon: 'restaurant', tone: 'points', title: 'Home kitchens', sub: 'FSSAI, hygiene, menus and kitchen orders', path: '/admin-home-kitchens' },
       { icon: 'briefcase', tone: 'info', title: 'Partner applications', sub: 'Business and community partnership requests', path: '/admin-partner-applications' },
+      ...(FEATURES.wardSkills
+        ? [{ icon: 'construct' as IconName, tone: 'points' as Tone, title: 'Ward Skills', sub: 'Approve skill providers and handle reports', path: '/admin-skills' as Href }]
+        : []),
+      ...(FEATURES.walkGroups
+        ? [{ icon: 'walk' as IconName, tone: 'success' as Tone, title: 'Walk groups', sub: 'Approve community walk groups', path: '/admin-walk-groups' as Href }]
+        : []),
     ],
   },
   {
