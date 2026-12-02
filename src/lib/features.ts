@@ -22,6 +22,14 @@ export const FEATURES = {
   walkGroups: false,
   /** Read products and prices from the database instead of the built-in list. */
   remoteCatalog: false,
+  /** Pay It Forward board, beneficiaries and deliveries (20261202110000_pay_it_forward.sql). */
+  payItForward: false,
+  /**
+   * In-app giving (round-up, gift a basket, any amount). Needs a registered NGO
+   * partner, Razorpay approval for donations, and a checkout change. Until then
+   * the giving options show "opens soon" and donations are recorded by admins.
+   */
+  payItForwardPayments: false,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;

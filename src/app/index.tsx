@@ -459,6 +459,16 @@ export default function HomeScreen() {
                 onPress={() => router.push('/skills')}
               />
             ) : null}
+            {FEATURES.payItForward ? (
+              <ListRow
+                divider
+                icon="heart-circle"
+                tone="success"
+                title="Pay It Forward"
+                subtitle="Baskets for neighbours in need, and where every rupee went"
+                onPress={() => router.push('/pay-it-forward')}
+              />
+            ) : null}
             {FEATURES.bazaarPrices ? (
               <ListRow
                 divider
