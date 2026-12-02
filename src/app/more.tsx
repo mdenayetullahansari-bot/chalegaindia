@@ -9,6 +9,7 @@ import {
   subscribeToGuestMode,
 } from '@/lib/guest-session';
 import { isChalegaAdmin } from '@/services/adminService';
+import { FEATURES } from '@/lib/features';
 import { supabase } from '@/lib/supabase';
 import {
   AppText,
@@ -225,6 +226,36 @@ export default function MoreScreen() {
           subtitle="Invite friends and family to join"
           onPress={() => goTo('/referral')}
         />
+        {FEATURES.wardSkills ? (
+          <ListRow
+            divider
+            icon="construct"
+            tone="points"
+            title="Ward Skills"
+            subtitle="Book skilled neighbours, or offer your own"
+            onPress={() => goTo('/skills')}
+          />
+        ) : null}
+        {FEATURES.walkGroups ? (
+          <ListRow
+            divider
+            icon="walk"
+            tone="primary"
+            title="Walk groups"
+            subtitle="Morning and evening walks near you"
+            onPress={() => goTo('/walk-groups')}
+          />
+        ) : null}
+        {FEATURES.elderCheckIn ? (
+          <ListRow
+            divider
+            icon="heart-circle"
+            tone="danger"
+            title="Bhalo Achhen?"
+            subtitle="Daily check-in for elders and family"
+            onPress={() => goTo('/elder-checkin')}
+          />
+        ) : null}
         <ListRow
           divider
           icon="chatbubbles"
@@ -252,6 +283,16 @@ export default function MoreScreen() {
           subtitle="Produce grown by Kolkata residents"
           onPress={() => goTo('/community-market')}
         />
+        {FEATURES.bazaarPrices ? (
+          <ListRow
+            divider
+            icon="pricetags"
+            tone="info"
+            title="Bazaar prices"
+            subtitle="Today’s fish and vegetable prices from neighbours"
+            onPress={() => goTo('/bazaar-prices')}
+          />
+        ) : null}
         <ListRow
           divider
           icon="restaurant"

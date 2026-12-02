@@ -4,6 +4,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { supabase } from '@/lib/supabase';
+import { AajKolkataCard } from '@/components/home/AajKolkataCard';
+import { FEATURES } from '@/lib/features';
 import {
   AppText,
   Button,
@@ -342,6 +344,9 @@ export default function HomeScreen() {
             />
           </Card>
 
+          {/* Weather, best time to walk, thought for the day */}
+          <AajKolkataCard />
+
           {/* Today at a glance */}
           <View style={styles.statRow}>
             <Stat
@@ -444,6 +449,26 @@ export default function HomeScreen() {
               subtitle="Home-cooked food from your neighbourhood"
               onPress={() => router.push('/home-kitchens')}
             />
+            {FEATURES.wardSkills ? (
+              <ListRow
+                divider
+                icon="construct"
+                tone="points"
+                title="Ward Skills"
+                subtitle="Book cooks, painters, AC repair and more nearby"
+                onPress={() => router.push('/skills')}
+              />
+            ) : null}
+            {FEATURES.bazaarPrices ? (
+              <ListRow
+                divider
+                icon="pricetags"
+                tone="info"
+                title="Bazaar prices"
+                subtitle="What fish and vegetables cost today"
+                onPress={() => router.push('/bazaar-prices')}
+              />
+            ) : null}
             <ListRow
               divider
               icon="location"
