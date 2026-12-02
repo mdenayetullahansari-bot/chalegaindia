@@ -67,7 +67,10 @@ export type ElderStatus = {
   checked_in_today: boolean;
   last_checkin_at: string | null;
   contact_names: string[];
+  contacts: ElderContact[];
 };
+
+export type ElderContact = { id: string; name: string; since: string };
 
 export type FollowedElder = {
   elder_id: string;
@@ -83,7 +86,7 @@ export async function getMyElderStatus(): Promise<ElderStatus | null> {
   const { data, error } = await supabase.rpc('elder_get_my_status');
   if (error) throw error;
   const row = (data ?? [])[0] as ElderStatus | undefined;
-  return row ? { ...row, contact_names: row.contact_names ?? [] } : null;
+  return row ? { ...row, contact_names: row.contact_names ?? [], contacts: row.contacts ?? [] } : null;
 }
 
 export async function enableElderCheckIn(checkByHour: number): Promise<string> {
@@ -106,7 +109,11 @@ export async function elderCheckIn(): Promise<string> {
 export async function followElderWithCode(code: string): Promise<string> {
   const { data, error } = await supabase.rpc('elder_link_with_code', { p_code: code });
   if (error) throw error;
-  return String(data);
+  // A wrong code comes back as { ok: false, message } (not an error) so the
+  // server can count wrong attempts.
+  const result = (data ?? {}) as { ok?: boolean; name?: string; message?: string };
+  if (!result.ok) throw new Error(result.message || 'That code was not found.');
+  return String(result.name);
 }
 
 export async function getFollowedElders(): Promise<FollowedElder[]> {
@@ -117,6 +124,11 @@ export async function getFollowedElders(): Promise<FollowedElder[]> {
 
 export async function unfollowElder(elderId: string) {
   const { error } = await supabase.rpc('elder_unfollow', { p_elder_id: elderId });
+  if (error) throw error;
+}
+
+export async function removeElderContact(contactId: string) {
+  const { error } = await supabase.rpc('elder_remove_contact', { p_contact_id: contactId });
   if (error) throw error;
 }
 

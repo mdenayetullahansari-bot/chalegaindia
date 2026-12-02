@@ -17,6 +17,7 @@ import {
   getFollowedElders,
   getMyElderStatus,
   removeAllElderContacts,
+  removeElderContact,
   unfollowElder,
 } from '@/services/communityService';
 import { errorMessage } from '@/services/skillsService';
@@ -243,18 +244,37 @@ function ElderCheckIn() {
             app under “Family I look after”.
           </AppText>
           <AppText variant="bodyStrong" style={styles.mt12}>
-            {status.contact_names.length
-              ? `Seen by: ${status.contact_names.join(', ')}`
-              : 'No one follows your check-ins yet.'}
+            {status.contacts.length ? 'Who can see your check-ins' : 'No one follows your check-ins yet.'}
           </AppText>
+          {status.contacts.map((c) => (
+            <View key={c.id} style={[styles.rowBetween, styles.mt8]}>
+              <AppText variant="body" style={styles.flex}>
+                {c.name}
+              </AppText>
+              <Button
+                label="Remove"
+                size="sm"
+                variant="ghost"
+                loading={busy === `remove-${c.id}`}
+                onPress={() =>
+                  run(`remove-${c.id}`, () => removeElderContact(c.id), `Stop ${c.name} seeing your check-ins?`)
+                }
+              />
+            </View>
+          ))}
+          {status.contacts.length ? (
+            <AppText variant="caption" tone="muted" style={styles.mt8}>
+              Don’t recognise someone? Remove them. “Remove everyone” also gives you a new code.
+            </AppText>
+          ) : null}
           <View style={[styles.buttonRow, styles.mt12]}>
-            {status.contact_names.length ? (
+            {status.contacts.length ? (
               <Button
                 label="Remove everyone"
                 size="sm"
                 variant="secondary"
                 loading={busy === 'remove'}
-                onPress={() => run('remove', removeAllElderContacts, 'Remove all family members from your check-ins?')}
+                onPress={() => run('remove', removeAllElderContacts, 'Remove all family members and get a new code?')}
               />
             ) : null}
             <Button
@@ -314,13 +334,13 @@ function ElderCheckIn() {
           value={code}
           onChangeText={(t) => setCode(t.toUpperCase())}
           autoCapitalize="characters"
-          maxLength={6}
-          placeholder="e.g. 7F3A9C"
+          maxLength={8}
+          placeholder="e.g. K7M2QX9P"
         />
         <Button
           label="Follow"
           size="sm"
-          disabled={code.trim().length !== 6}
+          disabled={code.trim().length !== 8}
           loading={busy === 'follow'}
           onPress={() =>
             run('follow', async () => {
@@ -360,7 +380,7 @@ const styles = StyleSheet.create({
   mt12: { marginTop: space.md },
   mt24: { marginTop: space.xxl },
   bigButton: { marginTop: space.lg, minHeight: 56 },
-  code: { letterSpacing: 6, marginVertical: space.sm, fontVariant: ['tabular-nums'] },
+  code: { letterSpacing: 4, marginVertical: space.sm, fontVariant: ['tabular-nums'] },
   person: { padding: space.lg, gap: space.xs },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
 });
