@@ -1,5 +1,6 @@
 export type ProductCategory =
   | 'Vegetables'
+  | 'Fish & Meat'
   | 'Fruits'
   | 'Breakfast & Dairy'
   | 'Seasonal'
@@ -251,6 +252,62 @@ export const products: Product[] = [
     available: true,
     seasonal: false,
     featuredToday: true,
+  },
+
+  // --------------------------------------------------
+  // FISH & MEAT
+  // Prices are starting estimates for Kolkata markets: confirm before
+  // launch. The server-side order function must also know these IDs and
+  // prices, or checkout will reject them.
+  // --------------------------------------------------
+
+  {
+    id: 'fish-rohu',
+    name: 'Rohu (Rui)',
+    price: 260,
+    unit: 'kg',
+    category: 'Fish & Meat',
+    emoji: '🐟',
+    description: 'Fresh rohu, the everyday Bengali fish for maacher jhol. Cleaned and cut into curry pieces.',
+    available: true,
+    seasonal: false,
+    featuredToday: true,
+  },
+  {
+    id: 'fish-katla',
+    name: 'Katla',
+    price: 320,
+    unit: 'kg',
+    category: 'Fish & Meat',
+    emoji: '🐟',
+    description: 'Fresh katla for jhol and kalia. Cleaned and cut into curry pieces.',
+    available: true,
+    seasonal: false,
+    featuredToday: true,
+  },
+  {
+    id: 'fish-prawns-medium',
+    name: 'Prawns (medium)',
+    price: 320,
+    unit: '500 g',
+    category: 'Fish & Meat',
+    emoji: '🦐',
+    description: 'Medium prawns for chingri malai curry and bhapa. Cleaned and deveined.',
+    available: true,
+    seasonal: false,
+    featuredToday: false,
+  },
+  {
+    id: 'meat-chicken-free-range',
+    name: 'Free-range chicken (desi)',
+    price: 520,
+    unit: 'kg',
+    category: 'Fish & Meat',
+    emoji: '🐔',
+    description: 'Free-range desi chicken, firmer and more flavourful than broiler. Cut to curry size.',
+    available: true,
+    seasonal: false,
+    featuredToday: false,
   },
 
   // --------------------------------------------------

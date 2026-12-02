@@ -9,6 +9,8 @@
  * - bazaarPrices     → supabase/migrations/20261202090100_community_features.sql
  * - elderCheckIn     → supabase/migrations/20261202090100_community_features.sql
  * - walkGroups       → supabase/migrations/20261202090100_community_features.sql
+ * - remoteCatalog    → supabase/migrations/20261202100000_product_catalog.sql
+ *                      (and create_chalega_order reading prices from it)
  *
  * While a switch is off, its entry points are hidden and its screens show a
  * "not available yet" state instead of calling the database.
@@ -18,6 +20,8 @@ export const FEATURES = {
   bazaarPrices: false,
   elderCheckIn: false,
   walkGroups: false,
+  /** Read products and prices from the database instead of the built-in list. */
+  remoteCatalog: false,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;

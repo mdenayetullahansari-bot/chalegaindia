@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import { products } from '@/data/products';
+import { getCatalog } from '@/lib/catalog';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -105,7 +105,7 @@ export default function GrowerScreen() {
   const [restockingListingId, setRestockingListingId] = useState<string | null>(null);
 
   const nurseryChoices = useMemo(
-    () => products.filter(p => p.category === 'Nursery & Plants' && p.available).slice(0, 12),
+    () => getCatalog().filter(p => p.category === 'Nursery & Plants' && p.available).slice(0, 12),
     [],
   );
 

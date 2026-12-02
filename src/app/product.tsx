@@ -3,14 +3,14 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { products, Product } from '@/data/products';
+import { Product } from '@/data/products';
+import { useCatalog } from '@/lib/catalog';
 import { addToCart, getCart, removeFromCart } from '@/lib/cart';
 import { getFavourites, recordProductView, toggleFavourite } from '@/lib/shopPrefs';
 import { HeartButton, ProductCard, Rail, RailHeader } from '@/components/shop/ShopParts';
 import {
   AISLE_META,
   DELIVERY_TIERS,
-  availableProducts,
   basketsContaining,
   rupees,
   toneFor,
@@ -34,10 +34,13 @@ export default function ProductScreen() {
   const router = useRouter();
 
   const { id } = useLocalSearchParams<{ id?: string }>();
+  // Current catalogue, so the page shows today's price and availability.
+  const products = useCatalog();
+  const availableProducts = useMemo(() => products.filter((p) => p.available), [products]);
 
   const product = useMemo<Product | undefined>(
     () => products.find((item) => item.id === id),
-    [id],
+    [products, id],
   );
 
   const [quantity, setQuantity] = useState(1);

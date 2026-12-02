@@ -3,7 +3,8 @@ import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { products, Product } from '@/data/products';
+import { Product } from '@/data/products';
+import { refreshCatalog, useCatalog } from '@/lib/catalog';
 import {
   addToCart as addCartItem,
   getCart,
@@ -31,9 +32,9 @@ import {
   SortKey,
   findProduct,
   freeDeliveryFillers,
-  freshToday,
+  getFreshToday,
+  getReadyBaskets,
   inAisle,
-  readyBaskets,
   relatedTo,
   rupees,
   sortProducts,
@@ -65,6 +66,8 @@ const RAIL_CARD = 156;
 
 export default function ShopScreen() {
   const router = useRouter();
+  // Current catalogue (built-in list, or live prices when FEATURES.remoteCatalog is on).
+  const products = useCatalog();
 
   const [selectedCategory, setSelectedCategory] = useState<Aisle>('All');
   const [search, setSearch] = useState('');
@@ -119,6 +122,7 @@ export default function ShopScreen() {
     useCallback(() => {
       loadCart();
       loadPrefs();
+      refreshCatalog();
     }, [loadCart, loadPrefs]),
   );
 
@@ -136,7 +140,10 @@ export default function ShopScreen() {
 
       return categoryMatch && searchMatch && product.available;
     });
-  }, [selectedCategory, search]);
+  }, [products, selectedCategory, search]);
+
+  const freshToday = useMemo(() => getFreshToday(), [products]);
+  const readyBaskets = useMemo(() => getReadyBaskets(), [products]);
 
   const sortedProducts = useMemo(() => sortProducts(filteredProducts, sort), [filteredProducts, sort]);
 

@@ -1,5 +1,5 @@
 import { BRAND } from '@/lib/brand';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import * as Location from 'expo-location';
 import {
   Alert,
@@ -27,7 +27,7 @@ import {
   useRouter,
 } from 'expo-router';
 
-import { products } from '@/data/products';
+import { refreshCatalog, useCatalog } from '@/lib/catalog';
 import { supabase } from '@/lib/supabase';
 import { clearCart } from '@/lib/cart';
 
@@ -101,6 +101,13 @@ const generatePublicOrderId = () => {
 
 export default function CheckoutScreen() {
   const router = useRouter();
+  // Current catalogue: today's prices when FEATURES.remoteCatalog is on,
+  // otherwise the built-in list (same as before). The server still
+  // calculates the amount actually charged.
+  const products = useCatalog();
+  useEffect(() => {
+    refreshCatalog(true);
+  }, []);
 
   const {
     cart: cartParam,
@@ -150,7 +157,7 @@ export default function CheckoutScreen() {
         ...product,
         quantity: cart[product.id],
       }));
-  }, [cart]);
+  }, [cart, products]);
 
   const itemCount = selectedProducts.reduce(
     (sum, product) => sum + (product.quantity || 0),

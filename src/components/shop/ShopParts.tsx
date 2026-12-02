@@ -56,7 +56,7 @@ export function ProductCard({
           ) : null}
         </View>
         <View style={styles.cardBody}>
-          <AppText variant="bodyStrong" numberOfLines={1}>
+          <AppText variant="bodyStrong" numberOfLines={2}>
             {product.name}
           </AppText>
           <AppText variant="caption" tone="muted" numberOfLines={1}>
