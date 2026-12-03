@@ -11,6 +11,7 @@
  * - walkGroups       → supabase/migrations/20261202090100_community_features.sql
  * - remoteCatalog    → supabase/migrations/20261202100000_product_catalog.sql
  *                      (and create_chalega_order reading prices from it)
+ * - foodDiary        → supabase/migrations/20261203130000_food_log_entries.sql
  *
  * While a switch is off, its entry points are hidden and its screens show a
  * "not available yet" state instead of calling the database.
@@ -30,6 +31,11 @@ export const FEATURES = {
    * the giving options show "opens soon" and donations are recorded by admins.
    */
   payItForwardPayments: false,
+  /**
+   * Food diary: home foods and Open Food Facts barcode lookup
+   * (20261203130000_food_log_entries.sql). Calories and macros only.
+   */
+  foodDiary: false,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;
