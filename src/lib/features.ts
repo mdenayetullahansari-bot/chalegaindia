@@ -42,6 +42,11 @@ export const FEATURES = {
    * the expo-notifications native module.
    */
   medicineReminders: true,
+  /**
+   * Appointment and check-up reminders: kept on this phone, local
+   * notifications. Same build requirement as medicineReminders.
+   */
+  careReminders: true,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;

@@ -124,7 +124,7 @@ const WELLNESS_TOOLS: {
   tone: Tone;
   title: string;
   description: string;
-  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi' | '/health-profile' | '/body-measurements' | '/food-diary' | '/medicines';
+  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi' | '/health-profile' | '/body-measurements' | '/food-diary' | '/medicines' | '/health-reminders';
 }[] = [
   {
     icon: 'stats-chart',
@@ -189,6 +189,17 @@ const WELLNESS_TOOLS: {
           title: 'Medicine reminders',
           description: 'Daily reminders for your medicines.',
           route: '/medicines' as const,
+        },
+      ]
+    : []),
+  ...(FEATURES.careReminders && notificationsAvailable()
+    ? [
+        {
+          icon: 'calendar' as IconName,
+          tone: 'primary' as Tone,
+          title: 'Appointments & check-ups',
+          description: 'Reminders for visits and regular tests.',
+          route: '/health-reminders' as const,
         },
       ]
     : []),
