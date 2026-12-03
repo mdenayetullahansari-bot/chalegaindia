@@ -30,6 +30,7 @@ import {
   subscribeToGuestMode,
 } from '@/lib/guest-session';
 
+import { restoreMedicineReminders } from '@/lib/medicineReminders';
 import { BRAND } from '@/lib/brand';
 import { colors } from '@/ui/tokens';
 
@@ -104,11 +105,17 @@ export default function RootLayout() {
     } =
       supabase.auth.onAuthStateChange(
         (
-          _event,
+          event,
           newSession
         ) => {
           if (mounted) {
             setSession(newSession);
+          }
+          if (event === 'SIGNED_IN') {
+            // Deferred: Supabase calls made inside this callback can deadlock.
+            setTimeout(() => {
+              void restoreMedicineReminders();
+            }, 0);
           }
         }
       );

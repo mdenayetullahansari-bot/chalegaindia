@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { FEATURES } from '@/lib/features';
+import { notificationsAvailable } from '@/lib/medicineReminders';
 import { supabase } from '@/lib/supabase';
 import { getHealthScoreBreakdown } from '@/lib/health/score';
 import {
@@ -123,7 +124,7 @@ const WELLNESS_TOOLS: {
   tone: Tone;
   title: string;
   description: string;
-  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi' | '/health-profile' | '/body-measurements' | '/food-diary';
+  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi' | '/health-profile' | '/body-measurements' | '/food-diary' | '/medicines';
 }[] = [
   {
     icon: 'stats-chart',
@@ -176,6 +177,18 @@ const WELLNESS_TOOLS: {
           title: 'Food diary',
           description: 'Log meals; see calories and macros.',
           route: '/food-diary' as const,
+        },
+      ]
+    : []),
+  // Needs an app build with expo-notifications; older builds hide it.
+  ...(FEATURES.medicineReminders && notificationsAvailable()
+    ? [
+        {
+          icon: 'medkit' as IconName,
+          tone: 'info' as Tone,
+          title: 'Medicine reminders',
+          description: 'Daily reminders for your medicines.',
+          route: '/medicines' as const,
         },
       ]
     : []),

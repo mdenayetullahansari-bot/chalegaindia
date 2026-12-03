@@ -24,7 +24,8 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.enayetansari.WalkWard54",
       "permissions": [
-        "android.permission.ACTIVITY_RECOGNITION"
+        "android.permission.ACTIVITY_RECOGNITION",
+        "android.permission.SCHEDULE_EXACT_ALARM"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"

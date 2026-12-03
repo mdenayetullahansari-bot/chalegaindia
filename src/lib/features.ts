@@ -36,6 +36,12 @@ export const FEATURES = {
    * (20261203130000_food_log_entries.sql). Calories and macros only.
    */
   foodDiary: true,
+  /**
+   * Medicine reminders: a list kept on this phone (per signed-in user) and
+   * local daily notifications. No server table. Hidden on app builds without
+   * the expo-notifications native module.
+   */
+  medicineReminders: true,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;
