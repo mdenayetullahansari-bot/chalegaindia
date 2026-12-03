@@ -3,6 +3,7 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { supabase } from '@/lib/supabase';
+import { calculateHealthScore as calculateSharedHealthScore } from '@/lib/health/score';
 import {
   AppText,
   Button,
@@ -105,72 +106,19 @@ export default function DailyHealthCheckIn() {
     currentWater: number,
     currentActivity: string,
     currentSleep: string
-  ) => {
-    const stepProgress =
-      currentGoal > 0
-        ? Math.min(currentSteps / currentGoal, 1)
-        : 0;
-
-    const waterProgress = Math.min(
-      currentWater / 8,
-      1
-    );
-
-    const walkingScore = Math.round(
-      stepProgress * 30
-    );
-
-    const hydrationScore = Math.round(
-      waterProgress * 20
-    );
-
-    const moodScore =
-      currentMood === 'great'
-        ? 15
-        : currentMood === 'good'
-        ? 13
-        : currentMood === 'okay'
-        ? 9
-        : currentMood === 'care'
-        ? 6
-        : 0;
-
-    const activityScore =
-      currentActivity === 'walked'
-        ? 15
-        : currentActivity === 'movement'
-        ? 11
-        : currentActivity === 'not-yet'
-        ? 3
-        : 0;
-
-    const sleepScore =
-      currentSleep === 'good'
-        ? 10
-        : currentSleep === 'okay'
-        ? 7
-        : currentSleep === 'not-enough'
-        ? 4
-        : 0;
-
-    const streakScore = Math.min(
-      currentStreak,
-      5
-    );
-
-    const checkInScore = 5;
-
-    return Math.min(
-      100,
-      walkingScore +
-        hydrationScore +
-        moodScore +
-        activityScore +
-        sleepScore +
-        streakScore +
-        checkInScore
-    );
-  };
+  ) =>
+    // Shared formula: src/lib/health/score.ts. This screen scores the
+    // check-in it is saving, so the 5 check-in points always count.
+    calculateSharedHealthScore({
+      steps: currentSteps,
+      goal: currentGoal,
+      streak: currentStreak,
+      mood: currentMood,
+      water: currentWater,
+      activity: currentActivity,
+      sleep: currentSleep,
+      checkInCompleted: true,
+    });
 
   const loadTodayCheckIn = async () => {
     setLoadFailed(false);

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { supabase } from '@/lib/supabase';
+import { getHealthScoreBreakdown } from '@/lib/health/score';
 import {
   AppText,
   Button,
@@ -355,71 +356,27 @@ export default function ExploreScreen() {
    * Total = 100
    */
 
-  const stepProgress =
-    goal > 0
-      ? Math.min(steps / goal, 1)
-      : 0;
-
-  const waterProgress =
-    Math.min(water / 8, 1);
-
-  const walkingScore = Math.round(
-    stepProgress * 30,
-  );
-
-  const hydrationScore = Math.round(
-    waterProgress * 20,
-  );
-
-  const moodScore =
-    mood === 'great'
-      ? 15
-      : mood === 'good'
-      ? 13
-      : mood === 'okay'
-      ? 9
-      : mood === 'care'
-      ? 6
-      : 0;
-
-  const activityScore =
-    activity === 'walked'
-      ? 15
-      : activity === 'movement'
-      ? 11
-      : activity === 'not-yet'
-      ? 3
-      : 0;
-
-  const sleepScore =
-    sleep === 'good'
-      ? 10
-      : sleep === 'okay'
-      ? 7
-      : sleep === 'not-enough'
-      ? 4
-      : 0;
-
-  const streakScore = Math.min(
+  // Shared formula: src/lib/health/score.ts. The 5 check-in points count
+  // only once today's check-in is done.
+  const {
+    walking: walkingScore,
+    hydration: hydrationScore,
+    mood: moodScore,
+    activity: activityScore,
+    sleep: sleepScore,
+    streak: streakScore,
+    checkIn: checkInScore,
+    total: healthScore,
+  } = getHealthScoreBreakdown({
+    steps,
+    goal,
     streak,
-    5,
-  );
-
-  const checkInScore =
-    checkInCompletedToday
-      ? 5
-      : 0;
-
-  const healthScore = Math.min(
-    100,
-    walkingScore +
-      hydrationScore +
-      moodScore +
-      activityScore +
-      sleepScore +
-      streakScore +
-      checkInScore,
-  );
+    mood,
+    water,
+    activity,
+    sleep,
+    checkInCompleted: checkInCompletedToday,
+  });
 
   const scoreMessage =
     healthScore >= 90
