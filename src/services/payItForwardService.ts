@@ -214,11 +214,15 @@ export async function adminListPifDistributions(status: string | null): Promise<
 }
 
 export async function confirmPifDelivery(distributionId: string, code: string) {
-  const { error } = await supabase.rpc('confirm_pif_delivery', {
+  const { data, error } = await supabase.rpc('confirm_pif_delivery', {
     p_distribution_id: distributionId,
     p_code: code,
   });
   if (error) throw error;
+  // A wrong code comes back as { ok: false, message } (not an error) so the
+  // server can count wrong attempts.
+  const result = (data ?? {}) as { ok?: boolean; message?: string };
+  if (!result.ok) throw new Error(result.message || 'That code does not match.');
 }
 
 export async function adminCancelPifDistribution(distributionId: string) {
