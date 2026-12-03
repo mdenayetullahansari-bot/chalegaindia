@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { FEATURES } from '@/lib/features';
 import { supabase } from '@/lib/supabase';
 import { getHealthScoreBreakdown } from '@/lib/health/score';
 import {
@@ -122,7 +123,7 @@ const WELLNESS_TOOLS: {
   tone: Tone;
   title: string;
   description: string;
-  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi' | '/health-profile' | '/body-measurements';
+  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi' | '/health-profile' | '/body-measurements' | '/food-diary';
 }[] = [
   {
     icon: 'stats-chart',
@@ -166,6 +167,18 @@ const WELLNESS_TOOLS: {
     description: 'Weight, BP, heart rate and sugar.',
     route: '/body-measurements',
   },
+  // Shown only while FEATURES.foodDiary is on (needs 20261203130000_food_log_entries.sql).
+  ...(FEATURES.foodDiary
+    ? [
+        {
+          icon: 'restaurant' as IconName,
+          tone: 'success' as Tone,
+          title: 'Food diary',
+          description: 'Log meals; see calories and macros.',
+          route: '/food-diary' as const,
+        },
+      ]
+    : []),
 ];
 
 const HEALTHY_HABITS: { icon: IconName; tone: Tone; title: string; description: string }[] = [
