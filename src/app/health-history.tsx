@@ -1,9 +1,14 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { supabase } from '@/lib/supabase';
+import {
+  confirmDeleteHealthCheckin,
+  deleteMyHealthCheckin,
+  showHealthCheckinDeleteError,
+} from '@/services/healthCheckinService';
 import {
   AppText,
   Button,
@@ -19,12 +24,14 @@ import {
   palette,
   radius,
   space,
+  touch,
 } from '@/ui';
 import type { IconName } from '@/ui';
 
 /**
  * Health history — the last 7 days of the user's own check-ins and steps.
- * Read-only: uses the same tables as Home and the daily check-in.
+ * Uses the same tables as Home and the daily check-in. A check-in can be
+ * deleted from the Mood & sleep list (own rows only; points already earned stay).
  */
 
 type CheckIn = {
@@ -72,6 +79,7 @@ export default function HealthHistoryScreen() {
   const [days, setDays] = useState<Day[]>([]);
   const [goal, setGoal] = useState(4000);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'signedOut'>('loading');
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setStatus('loading');
@@ -142,6 +150,29 @@ export default function HealthHistoryScreen() {
     useCallback(() => {
       load();
     }, [load]),
+  );
+
+  const deleteCheckIn = useCallback(
+    (day: Day) => {
+      if (!day.checkIn || deletingKey) return;
+      confirmDeleteHealthCheckin({
+        isToday: day.isToday,
+        dayLabel: day.label,
+        onConfirm: async () => {
+          setDeletingKey(day.key);
+          try {
+            await deleteMyHealthCheckin(day.key);
+            setDays((prev) => prev.map((d) => (d.key === day.key ? { ...d, checkIn: null } : d)));
+          } catch (error) {
+            console.log('Health check-in delete error:', error);
+            showHealthCheckinDeleteError(error);
+          } finally {
+            setDeletingKey(null);
+          }
+        },
+      });
+    },
+    [deletingKey],
   );
 
   const summary = useMemo(() => {
@@ -314,6 +345,7 @@ export default function HealthHistoryScreen() {
           <AppText variant="caption" tone="muted" style={styles.waterCol}>
             Water
           </AppText>
+          <View style={styles.deleteCol} />
         </View>
         {[...days].reverse().map((d) => {
           const c = d.checkIn;
@@ -348,6 +380,21 @@ export default function HealthHistoryScreen() {
                   <AppText variant="caption" style={[styles.waterCol, styles.tabular]}>
                     {c.water}/8
                   </AppText>
+                  <Pressable
+                    onPress={() => deleteCheckIn(d)}
+                    disabled={deletingKey !== null}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete ${d.isToday ? 'today' : d.label}'s check-in`}
+                    accessibilityState={{ disabled: deletingKey !== null, busy: deletingKey === d.key }}
+                    style={({ pressed }) => [styles.deleteCol, styles.deleteBtn, pressed && styles.pressed]}
+                  >
+                    {deletingKey === d.key ? (
+                      <ActivityIndicator size="small" color={colors.danger} />
+                    ) : (
+                      <Ionicons name="trash-outline" size={18} color={deletingKey ? colors.textSubtle : colors.danger} />
+                    )}
+                  </Pressable>
                 </>
               ) : (
                 <AppText variant="caption" tone="subtle" style={styles.flex}>
@@ -405,6 +452,9 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   dayCol: { width: 48 },
   waterCol: { width: 40, textAlign: 'right' },
+  deleteCol: { width: 32 },
+  deleteBtn: { minHeight: touch.min - 16, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.6 },
   sleepCell: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dots: { flexDirection: 'row', gap: 2 },
   dot: { width: 6, height: 12, borderRadius: 2 },

@@ -5,6 +5,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { supabase } from '@/lib/supabase';
 import { calculateHealthScore as calculateSharedHealthScore } from '@/lib/health/score';
 import {
+  confirmDeleteHealthCheckin,
+  deleteMyHealthCheckin,
+  showHealthCheckinDeleteError,
+} from '@/services/healthCheckinService';
+import {
   AppText,
   Button,
   Card,
@@ -87,6 +92,7 @@ export default function DailyHealthCheckIn() {
   const [completed, setCompleted] = useState(false);
   const [savedScore, setSavedScore] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
 
   const todayKey = useMemo(
@@ -535,6 +541,32 @@ export default function DailyHealthCheckIn() {
     </View>
   );
 
+  const deleteTodayCheckIn = () => {
+    if (!completed || deleting || saving) return;
+    confirmDeleteHealthCheckin({
+      isToday: true,
+      dayLabel: 'Today',
+      onConfirm: async () => {
+        setDeleting(true);
+        try {
+          await deleteMyHealthCheckin(todayKey);
+          // Back to an empty check-in for today. Steps, goal and streak stay.
+          setCompleted(false);
+          setSavedScore(null);
+          setMood(null);
+          setWater(null);
+          setActivity(null);
+          setSleep(null);
+        } catch (error) {
+          console.log('Health check-in delete error:', error);
+          showHealthCheckinDeleteError(error);
+        } finally {
+          setDeleting(false);
+        }
+      },
+    });
+  };
+
   return (
     <Screen
       edges={['top', 'bottom']}
@@ -600,6 +632,17 @@ export default function DailyHealthCheckIn() {
               </View>
             ) : null}
           </View>
+          <Button
+            label={deleting ? 'Deleting…' : 'Delete today’s check-in'}
+            icon="trash-outline"
+            variant="danger"
+            size="sm"
+            loading={deleting}
+            disabled={deleting}
+            onPress={deleteTodayCheckIn}
+            accessibilityHint="Removes today’s answers and score. Points already earned stay."
+            style={styles.deleteBtn}
+          />
         </Card>
       ) : (
         <AppText tone="muted" style={styles.mb16}>
@@ -695,6 +738,7 @@ const styles = StyleSheet.create({
     marginBottom: space.lg,
   },
   scoreBubble: { alignItems: 'center' },
+  deleteBtn: { alignSelf: 'flex-start', marginTop: space.md },
   statRow: { flexDirection: 'row', gap: space.sm, marginBottom: space.lg },
   question: { marginBottom: space.md },
   qHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, marginBottom: space.md },
