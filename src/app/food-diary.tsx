@@ -6,6 +6,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { HOME_FOODS, HOME_FOODS_SOURCE, HomeFood, homeFoodSourceUrl } from '@/data/homeFoods';
 import { confirmDestructive, showNotice } from '@/lib/confirm';
+import { loadBarcodeScanner } from '@/lib/barcodeScanner';
 import { FEATURES } from '@/lib/features';
 import {
   FOOD_LIMITS,
@@ -399,16 +400,18 @@ function BarcodeAdder({
   const [product, setProduct] = useState<OffProduct | null>(null);
   const [grams, setGrams] = useState('100');
   const [saving, setSaving] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const Scanner = useMemo(() => loadBarcodeScanner(), []);
 
   const g = parseGrams(grams);
   const error = gramsError(g);
 
-  const lookup = async () => {
+  const lookup = async (value: string = code) => {
     setLooking(true);
     setLookupError(null);
     setProduct(null);
     try {
-      const p = await lookupBarcode(code);
+      const p = await lookupBarcode(value);
       setProduct(p);
       setGrams('100');
       onRecentChanged(await listRecentProducts());
@@ -434,15 +437,32 @@ function BarcodeAdder({
     }
   };
 
+  const scanned = (value: string) => {
+    setScanning(false);
+    setCode(value);
+    void lookup(value);
+  };
+
   return (
     <Card style={styles.mt12}>
+      {Scanner ? (
+        <>
+          <Button label="Scan barcode" icon="scan-outline" fullWidth disabled={looking} onPress={() => setScanning(true)} />
+          <Scanner visible={scanning} onClose={() => setScanning(false)} onScanned={scanned} />
+          <View style={styles.mt12} />
+        </>
+      ) : null}
       <TextField
         label="Barcode number"
         value={code}
         onChangeText={(t) => setCode(t.replace(/[^0-9]/g, ''))}
         keyboardType="number-pad"
         maxLength={14}
-        hint="Type the digits under the barcode (8–14 digits). Camera scanning comes in a later update."
+        hint={
+          Scanner
+            ? 'Or type the digits under the barcode (8–14 digits).'
+            : 'Type the digits under the barcode (8–14 digits). Camera scanning needs the latest app version.'
+        }
       />
       <Button
         label="Look up"
@@ -451,7 +471,7 @@ function BarcodeAdder({
         fullWidth
         loading={looking}
         disabled={code.length < 8}
-        onPress={lookup}
+        onPress={() => lookup()}
         style={styles.mt12}
       />
       {lookupError ? (
