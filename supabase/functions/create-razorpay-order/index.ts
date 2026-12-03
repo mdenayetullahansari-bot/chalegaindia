@@ -93,8 +93,21 @@ export default {
             }
           );
 
+        // @supabase/server exposes the user's id as userClaims.id (as in
+        // verify-razorpay-payment and recover-razorpay-payment). Reading
+        // .sub gave undefined, so every order lookup failed with 22P02.
         const userId =
-          ctx.userClaims.sub;
+          ctx.userClaims?.id;
+
+        if (typeof userId !== "string" || !userId.trim()) {
+          return Response.json(
+            {
+              success: false,
+              error: "Authentication required.",
+            },
+            { status: 401 }
+          );
+        }
 
         /*
          * -------------------------------------------------------
