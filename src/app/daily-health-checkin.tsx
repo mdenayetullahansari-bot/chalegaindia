@@ -7,6 +7,7 @@ import { calculateHealthScore as calculateSharedHealthScore } from '@/lib/health
 import {
   confirmDeleteHealthCheckin,
   deleteMyHealthCheckin,
+  hasHealthCheckinReward,
   showHealthCheckinDeleteError,
 } from '@/services/healthCheckinService';
 import {
@@ -93,6 +94,8 @@ export default function DailyHealthCheckIn() {
   const [savedScore, setSavedScore] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // null = not known yet (the button keeps the "+10 points" label).
+  const [rewardAlreadyEarned, setRewardAlreadyEarned] = useState<boolean | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
 
   const todayKey = useMemo(
@@ -126,8 +129,19 @@ export default function DailyHealthCheckIn() {
       checkInCompleted: true,
     });
 
+  // Only changes the button label; failure leaves the label as it was.
+  const refreshRewardStatus = async () => {
+    try {
+      setRewardAlreadyEarned(await hasHealthCheckinReward(todayKey));
+    } catch (error) {
+      console.log('Failed to check the check-in reward for today:', error);
+      setRewardAlreadyEarned(null);
+    }
+  };
+
   const loadTodayCheckIn = async () => {
     setLoadFailed(false);
+    refreshRewardStatus();
     try {
       const {
         data: { user },
@@ -458,6 +472,8 @@ export default function DailyHealthCheckIn() {
         balance: Number(rewardResult?.balance ?? 0),
       };
 
+      setRewardAlreadyEarned(true);
+
       setSteps(currentSteps);
       setGoal(currentGoal);
       setStreak(currentStreak);
@@ -557,6 +573,7 @@ export default function DailyHealthCheckIn() {
           setWater(null);
           setActivity(null);
           setSleep(null);
+          refreshRewardStatus();
         } catch (error) {
           console.log('Health check-in delete error:', error);
           showHealthCheckinDeleteError(error);
@@ -587,7 +604,18 @@ export default function DailyHealthCheckIn() {
                 {answered}/4 answered
               </AppText>
               <Button
-                label={saving ? 'Saving…' : 'Complete · +10 points'}
+                label={
+                  saving
+                    ? 'Saving…'
+                    : rewardAlreadyEarned
+                    ? 'Complete check-in'
+                    : 'Complete · +10 points'
+                }
+                accessibilityHint={
+                  rewardAlreadyEarned
+                    ? 'You already received today’s check-in points.'
+                    : undefined
+                }
                 icon="checkmark"
                 loading={saving}
                 disabled={saving || !allAnswered}
