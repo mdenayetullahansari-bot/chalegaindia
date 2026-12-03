@@ -7,6 +7,7 @@ import {
   useRouter,
 } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import { isPifGiftOrder } from '@/services/pifGiftService';
 import {
   AppText,
   Button,
@@ -50,6 +51,8 @@ type Order = {
   delivery?: string;
   status?: string;
   createdAt?: string;
+  /** Pay It Forward basket bought for a neighbour: not tracked here. */
+  isGift?: boolean;
 };
 
 const STATUS = {
@@ -214,6 +217,7 @@ export default function TrackOrderScreen() {
         delivery: data.delivery || 'Standard',
         status: data.status || STATUS.RECEIVED,
         createdAt: data.created_at,
+        isGift: isPifGiftOrder(data),
       });
     } catch (error) {
       console.log(
@@ -336,6 +340,22 @@ export default function TrackOrderScreen() {
               onAction={() => router.replace('/customer-orders')}
             />
           )}
+        </Card>
+      </Screen>
+    );
+  }
+
+  if (order.isGift) {
+    return (
+      <Screen edges={['top', 'bottom']} header={header}>
+        <Card>
+          <EmptyState
+            icon="gift-outline"
+            title="A basket for a neighbour"
+            message="This order is a Pay It Forward basket. It is delivered to a verified neighbour, so there is nothing to track here. See its progress on Pay It Forward."
+            actionLabel="Open Pay It Forward"
+            onAction={() => router.replace('/pay-it-forward')}
+          />
         </Card>
       </Screen>
     );

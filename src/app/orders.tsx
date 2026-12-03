@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import { isPifGiftOrder } from '@/services/pifGiftService';
 
 type OrderProduct = {
   id: string;
@@ -86,7 +87,9 @@ export default function OrdersScreen() {
 
       if (error) throw error;
 
-      const mappedOrders: Order[] = (data || []).map((row: any) => ({
+      // Pay It Forward gift orders have no address and nothing to deliver to
+      // the buyer, so they are left out of the order manager.
+      const mappedOrders: Order[] = (data || []).filter((row: any) => !isPifGiftOrder(row)).map((row: any) => ({
         id: row.id,
         orderId: row.order_id,
         customer: {
