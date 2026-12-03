@@ -152,7 +152,16 @@ export async function buyPifGift(basketId: string, quantity: number): Promise<{ 
   const rpOrder = rpData as RazorpayOrderResponse | null;
   const key = rpOrder?.key_id || rpOrder?.keyId;
   if (rpError || !rpOrder?.id || !key || Number(rpOrder.amount) !== expectedPaise) {
-    console.error('Pay It Forward: Razorpay order failed', rpError ?? rpOrder);
+    let detail: unknown = rpOrder;
+    const response = (rpError as { context?: { json?: () => Promise<unknown> } } | null)?.context;
+    if (response?.json) {
+      try {
+        detail = await response.json();
+      } catch {
+        // No JSON body.
+      }
+    }
+    console.error('Pay It Forward: Razorpay order failed', rpError?.message ?? '', detail);
     throw new PifGiftError('start', 'We could not start the online payment. Please try again.', publicOrderId);
   }
   const razorpayOrderId = rpOrder.id;
