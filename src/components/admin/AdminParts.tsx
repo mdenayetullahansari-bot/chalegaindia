@@ -15,8 +15,8 @@ export const humanize = (s: string | null | undefined) =>
 /** Map common admin statuses to a colour tone. */
 export function statusTone(status: string | null | undefined): Tone {
   const s = String(status ?? '').toLowerCase();
-  if (['approved', 'active', 'verified', 'paid', 'delivered', 'completed', 'collected', 'issued', 'online'].includes(s)) return 'success';
-  if (['pending', 'under_review', 'eligible', 'offered', 'contacted', 'unverified'].includes(s)) return 'warning';
+  if (['approved', 'active', 'verified', 'paid', 'delivered', 'completed', 'collected', 'issued', 'online', 'confirmed'].includes(s)) return 'success';
+  if (['pending', 'under_review', 'eligible', 'offered', 'contacted', 'unverified', 'planned', 'review due'].includes(s)) return 'warning';
   if (['rejected', 'suspended', 'cancelled', 'failed', 'refunded'].includes(s)) return 'danger';
   if (['paused', 'offline', 'closed', 'sold_out'].includes(s)) return 'neutral';
   return 'info';

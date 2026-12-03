@@ -226,6 +226,16 @@ export default function MoreScreen() {
           subtitle="Invite friends and family to join"
           onPress={() => goTo('/referral')}
         />
+        {FEATURES.payItForward ? (
+          <ListRow
+            divider
+            icon="heart-circle"
+            tone="success"
+            title="Pay It Forward"
+            subtitle="Baskets for neighbours in need"
+            onPress={() => goTo('/pay-it-forward')}
+          />
+        ) : null}
         {FEATURES.wardSkills ? (
           <ListRow
             divider

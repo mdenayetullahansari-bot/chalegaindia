@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { Product } from '@/data/products';
 import { refreshCatalog, useCatalog } from '@/lib/catalog';
+import { FEATURES } from '@/lib/features';
 import {
   addToCart as addCartItem,
   getCart,
@@ -633,6 +634,26 @@ export default function ShopScreen() {
             </View>
           ) : null}
 
+          {/* Pay It Forward: gift essentials to neighbours in need */}
+          {FEATURES.payItForward ? (
+            <Card
+              onPress={() => router.push('/pay-it-forward')}
+              accessibilityLabel="Pay It Forward. Gift a basket to a neighbour in need"
+              style={styles.pifCard}
+            >
+              <View style={styles.pifRow}>
+                <AppText style={styles.pifEmoji}>🤝</AppText>
+                <View style={styles.flex}>
+                  <AppText variant="subheading">Pay It Forward</AppText>
+                  <AppText variant="caption" tone="muted">
+                    Gift a basket to a verified neighbour in need, and see where every rupee goes.
+                  </AppText>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+              </View>
+            </Card>
+          ) : null}
+
           {/* Ready baskets */}
           {readyBaskets.length > 0 ? (
             <>
@@ -883,6 +904,9 @@ function Note({ icon, text }: { icon: React.ComponentProps<typeof Ionicons>['nam
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  pifCard: { marginTop: space.xxl },
+  pifRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  pifEmoji: { fontSize: 28 },
   bold: { fontWeight: '700' },
   tabular: { fontVariant: ['tabular-nums'] },
   pressed: { opacity: 0.75 },
