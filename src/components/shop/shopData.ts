@@ -1,4 +1,5 @@
-import { products, Product, ProductCategory } from '@/data/products';
+import { Product, ProductCategory } from '@/data/products';
+import { findInCatalog, getCatalog } from '@/lib/catalog';
 import { Tone } from '@/ui';
 
 /* ------------------------------------------------------------------ */
@@ -27,6 +28,7 @@ export const AISLES: Aisle[] = [
   'All',
   "Today's Fresh Market",
   'Vegetables',
+  'Fish & Meat',
   'Fruits',
   'Breakfast & Dairy',
   'Seasonal',
@@ -39,6 +41,7 @@ export const AISLE_META: Record<Aisle, { label: string; emoji: string; tone: Ton
   All: { label: 'All', emoji: '🛍️', tone: 'neutral' },
   "Today's Fresh Market": { label: 'Today’s picks', emoji: '⭐', tone: 'streak' },
   Vegetables: { label: 'Vegetables', emoji: '🥦', tone: 'success' },
+  'Fish & Meat': { label: 'Fish & meat', emoji: '🐟', tone: 'info' },
   Fruits: { label: 'Fruits', emoji: '🍊', tone: 'points' },
   'Breakfast & Dairy': { label: 'Breakfast & dairy', emoji: '🥛', tone: 'info' },
   Seasonal: { label: 'Seasonal', emoji: '🥭', tone: 'warning' },
@@ -50,6 +53,7 @@ export const AISLE_META: Record<Aisle, { label: string; emoji: string; tone: Ton
 /** Aisle tiles on the home view (Today's picks has its own hero). */
 export const BROWSE_AISLES: ProductCategory[] = [
   'Vegetables',
+  'Fish & Meat',
   'Fruits',
   'Breakfast & Dairy',
   'Seasonal',
@@ -60,15 +64,20 @@ export const BROWSE_AISLES: ProductCategory[] = [
 
 export const toneFor = (product: Product): Tone => AISLE_META[product.category].tone;
 
-export const availableProducts = products.filter((p) => p.available);
+/**
+ * Everything below reads the current catalogue at call time (src/lib/catalog.ts),
+ * so a price or availability change from the database applies without a
+ * restart. Screens subscribe with useCatalog() to re-render when it changes.
+ */
+export const getAvailableProducts = () => getCatalog().filter((p) => p.available);
 
 export const inAisle = (aisle: Aisle) =>
-  availableProducts.filter((p) => aisle === 'All' || p.category === aisle);
+  getAvailableProducts().filter((p) => aisle === 'All' || p.category === aisle);
 
 /** "Fresh today" is the catalogue's own featuredToday flag. */
-export const freshToday = availableProducts.filter((p) => p.featuredToday);
+export const getFreshToday = () => getAvailableProducts().filter((p) => p.featuredToday);
 
-export const findProduct = (id: string) => products.find((p) => p.id === id);
+export const findProduct = (id: string) => findInCatalog(id);
 
 /* ------------------------------------------------------------------ */
 /* Ready baskets — editorial groupings of real catalogue items.        */
@@ -177,10 +186,11 @@ export function resolveBasket(basket: Basket): ResolvedBasket | null {
   };
 }
 
-export const readyBaskets = BASKETS.map(resolveBasket).filter((b): b is ResolvedBasket => !!b);
+export const getReadyBaskets = () =>
+  BASKETS.map(resolveBasket).filter((b): b is ResolvedBasket => !!b);
 
 export const basketsContaining = (productId: string) =>
-  readyBaskets.filter((b) => b.lines.some((l) => l.product.id === productId));
+  getReadyBaskets().filter((b) => b.lines.some((l) => l.product.id === productId));
 
 /* ------------------------------------------------------------------ */
 /* Sorting and suggestions                                             */
@@ -217,7 +227,7 @@ export function sortProducts(list: Product[], key: SortKey): Product[] {
  */
 export function freeDeliveryFillers(cart: Record<string, number>, gap: number, limit = 6): Product[] {
   if (gap <= 0) return [];
-  const pool = availableProducts.filter((p) => !(cart[p.id] > 0));
+  const pool = getAvailableProducts().filter((p) => !(cart[p.id] > 0));
   const covering = pool.filter((p) => p.price >= gap).sort((a, b) => a.price - b.price);
   if (covering.length > 0) return covering.slice(0, limit);
   return [...pool].sort((a, b) => b.price - a.price).slice(0, limit);
@@ -226,7 +236,7 @@ export function freeDeliveryFillers(cart: Record<string, number>, gap: number, l
 /** Other available items from the same aisle(s) as the cart, for "Goes well with". */
 export function relatedTo(productIds: string[], limit = 8): Product[] {
   const aisles = new Set(productIds.map((id) => findProduct(id)?.category).filter(Boolean));
-  return availableProducts
+  return getAvailableProducts()
     .filter((p) => aisles.has(p.category) && !productIds.includes(p.id))
     .sort((a, b) => Number(b.featuredToday) - Number(a.featuredToday))
     .slice(0, limit);

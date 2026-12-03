@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import { products } from '@/data/products';
+import { getCatalog } from '@/lib/catalog';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -90,7 +90,7 @@ export default function GardenScreen() {
 
   const addPlant = useCallback(
     async (productId: string) => {
-      const product = products.find((item) => item.id === productId);
+      const product = getCatalog().find((item) => item.id === productId);
       if (!product || !['Nursery & Plants'].includes(product.category)) {
         return;
       }
@@ -141,7 +141,7 @@ export default function GardenScreen() {
   }, [params.addProductId]);
 
   const availablePlants = useMemo(
-    () => products.filter((item) => item.category === 'Nursery & Plants' && item.available),
+    () => getCatalog().filter((item) => item.category === 'Nursery & Plants' && item.available),
     [],
   );
 

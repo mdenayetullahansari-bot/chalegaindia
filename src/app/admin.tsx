@@ -36,6 +36,9 @@ const SECTIONS: { title: string; items: { icon: IconName; tone: Tone; title: str
       { icon: 'leaf', tone: 'success', title: 'Community growers', sub: 'Approve growers, listings and grower earnings', path: '/admin-community' },
       { icon: 'restaurant', tone: 'points', title: 'Home kitchens', sub: 'FSSAI, hygiene, menus and kitchen orders', path: '/admin-home-kitchens' },
       { icon: 'briefcase', tone: 'info', title: 'Partner applications', sub: 'Business and community partnership requests', path: '/admin-partner-applications' },
+      ...(FEATURES.remoteCatalog
+        ? [{ icon: 'pricetags' as IconName, tone: 'info' as Tone, title: 'Today’s prices', sub: 'Change product prices and switch items on or off', path: '/admin-prices' as Href }]
+        : []),
       ...(FEATURES.wardSkills
         ? [{ icon: 'construct' as IconName, tone: 'points' as Tone, title: 'Ward Skills', sub: 'Approve skill providers and handle reports', path: '/admin-skills' as Href }]
         : []),
