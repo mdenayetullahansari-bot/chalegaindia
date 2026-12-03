@@ -11,6 +11,7 @@ import {
 import { isChalegaAdmin } from '@/services/adminService';
 import { FEATURES } from '@/lib/features';
 import { supabase } from '@/lib/supabase';
+import { cancelAllMedicineReminders, restoreMedicineReminders } from '@/lib/medicineReminders';
 import {
   AppText,
   Button,
@@ -99,10 +100,13 @@ export default function MoreScreen() {
 
   const doSignOut = async () => {
     setSigningOut(true);
+    // Medicine reminders belong to one person; stop them before anyone else signs in here.
+    await cancelAllMedicineReminders();
     const { error } = await supabase.auth.signOut();
     setSigningOut(false);
 
     if (error) {
+      void restoreMedicineReminders();
       Alert.alert('Sign out failed', error.message);
       return;
     }
