@@ -10,6 +10,7 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { MeasurementTrends } from '@/components/health/MeasurementTrends';
 import { calculateBmi } from '@/lib/health/bmi';
 import { confirmDestructive, showNotice } from '@/lib/confirm';
 import {
@@ -442,6 +443,14 @@ export default function BodyMeasurementsScreen() {
             />
           </Card>
         )}
+
+        {/* Trends */}
+        {readings.length > 0 ? (
+          <>
+            <SectionHeader title="Trends" />
+            <MeasurementTrends readings={readings} />
+          </>
+        ) : null}
 
         {/* History */}
         <SectionHeader title="History" />

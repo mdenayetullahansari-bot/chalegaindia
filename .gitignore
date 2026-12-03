@@ -98,3 +98,6 @@ ward-rpc.txt
 *.backup.ts
 .vercel
 .idea/
+
+# Deno (npm is the package manager; see AGENTS.md)
+deno.lock
