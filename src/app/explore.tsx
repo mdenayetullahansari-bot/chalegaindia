@@ -122,7 +122,7 @@ const WELLNESS_TOOLS: {
   tone: Tone;
   title: string;
   description: string;
-  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi';
+  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi' | '/health-profile' | '/body-measurements';
 }[] = [
   {
     icon: 'stats-chart',
@@ -151,6 +151,20 @@ const WELLNESS_TOOLS: {
     title: 'BMI check',
     description: 'Healthy weight for your height.',
     route: '/bmi',
+  },
+  {
+    icon: 'person-circle',
+    tone: 'primary',
+    title: 'Health profile',
+    description: 'Height, goals and privacy choices.',
+    route: '/health-profile',
+  },
+  {
+    icon: 'pulse',
+    tone: 'info',
+    title: 'Body measurements',
+    description: 'Weight, BP, heart rate and sugar.',
+    route: '/body-measurements',
   },
 ];
 

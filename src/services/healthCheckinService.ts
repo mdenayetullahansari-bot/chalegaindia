@@ -50,6 +50,29 @@ export async function deleteMyHealthCheckin(checkinDate: string): Promise<void> 
   if (!data || data.length === 0) throw new HealthCheckinNotDeletedError();
 }
 
+/**
+ * Whether the signed-in user already received the Daily Health Check-in
+ * reward for this date (YYYY-MM-DD). Read-only: uses the same
+ * get_my_points_transactions RPC as Points activity and Missions.
+ *
+ * award_health_checkin_reward records transaction_type 'health_checkin'
+ * with transaction_key 'health_checkin:<user id>:<date>', once per day.
+ * This only decides what the screen says; the reward rules stay in the
+ * database.
+ */
+export async function hasHealthCheckinReward(checkinDate: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('get_my_points_transactions');
+  if (error) throw error;
+
+  return ((data ?? []) as { transaction_type: string | null; transaction_key: string | null }[]).some(
+    (t) =>
+      t.transaction_type === 'health_checkin' &&
+      typeof t.transaction_key === 'string' &&
+      t.transaction_key.startsWith('health_checkin:') &&
+      t.transaction_key.endsWith(`:${checkinDate}`),
+  );
+}
+
 /** Message shown when a delete fails, for either screen. */
 export function healthCheckinDeleteErrorMessage(error: unknown): string {
   if (error instanceof HealthCheckinNotDeletedError) return error.message;
