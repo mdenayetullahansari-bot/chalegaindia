@@ -35,7 +35,7 @@ export const FEATURES = {
    * Food diary: home foods and Open Food Facts barcode lookup
    * (20261203130000_food_log_entries.sql). Calories and macros only.
    */
-  foodDiary: false,
+  foodDiary: true,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;
