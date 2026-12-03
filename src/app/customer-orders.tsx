@@ -3,6 +3,7 @@ import { Alert, Platform, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { supabase } from '@/lib/supabase';
+import { isPifGiftOrder } from '@/services/pifGiftService';
 import {
   AppText,
   Button,
@@ -42,6 +43,8 @@ type Order = {
   payment_method?: string | null;
   payment_status?: string | null;
   createdAt?: string;
+  /** Pay It Forward basket bought for a neighbour: no delivery to the buyer. */
+  isGift?: boolean;
 };
 
 const formatPaymentMethod = (value?: string | null) => {
@@ -181,6 +184,7 @@ export default function CustomerOrdersScreen() {
           payment_method: row.payment_method,
           payment_status: row.payment_status,
           createdAt: row.created_at,
+          isGift: isPifGiftOrder(row),
         };
       });
 
@@ -227,6 +231,12 @@ export default function CustomerOrdersScreen() {
     const orderId = order.orderId || order.id;
 
     if (!orderId) return;
+
+    // Gift baskets are delivered to a neighbour; their progress is on Pay It Forward.
+    if (order.isGift) {
+      router.push('/pay-it-forward');
+      return;
+    }
 
     router.push({
       pathname: '/track-order',
@@ -381,7 +391,11 @@ export default function CustomerOrdersScreen() {
               <Card
                 key={`${orderId}-${index}`}
                 onPress={() => trackOrder(order)}
-                accessibilityLabel={`Order ${orderId}, ${getStatusText(status)}, total ₹${Number(order.total || 0).toLocaleString('en-IN')}. Open tracking`}
+                accessibilityLabel={
+                  order.isGift
+                    ? `Pay It Forward gift ${orderId}, total ₹${Number(order.total || 0).toLocaleString('en-IN')}. Open Pay It Forward`
+                    : `Order ${orderId}, ${getStatusText(status)}, total ₹${Number(order.total || 0).toLocaleString('en-IN')}. Open tracking`
+                }
               >
                 {/* Header */}
                 <View style={styles.headRow}>
@@ -395,11 +409,15 @@ export default function CustomerOrdersScreen() {
                       </AppText>
                     ) : null}
                   </View>
-                  <StatusPill label={getStatusText(status)} tone={statusTone} />
+                  {order.isGift ? (
+                    <StatusPill label="Gift for a neighbour" tone="primary" icon="gift-outline" />
+                  ) : (
+                    <StatusPill label={getStatusText(status)} tone={statusTone} />
+                  )}
                 </View>
 
                 {/* Progress */}
-                {statusNumber > 0 ? (
+                {statusNumber > 0 && !order.isGift ? (
                   <View style={styles.mt12}>
                     <SegmentedProgress
                       total={5}
@@ -414,7 +432,7 @@ export default function CustomerOrdersScreen() {
                 <View style={styles.facts}>
                   <Fact label="Items" value={String(order.items || 0)} />
                   <Fact label="Total" value={`₹${Number(order.total || 0).toLocaleString('en-IN')}`} strong />
-                  <Fact label="Delivery" value={order.delivery || 'Standard'} />
+                  <Fact label="Delivery" value={order.isGift ? 'To a neighbour' : order.delivery || 'Standard'} />
                 </View>
 
                 {/* Payment */}
@@ -463,7 +481,7 @@ export default function CustomerOrdersScreen() {
                 <View style={styles.actions}>
                   <View style={styles.trackHint}>
                     <AppText variant="caption" tone="primary" style={styles.bold}>
-                      Track order
+                      {order.isGift ? 'See in Pay It Forward' : 'Track order'}
                     </AppText>
                     <Ionicons name="chevron-forward" size={14} color={colors.primary} />
                   </View>

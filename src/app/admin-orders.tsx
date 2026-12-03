@@ -114,7 +114,11 @@ export default function AdminOrders() {
                     <Field label="Area / PIN" value={(x.area || '—') + ' / ' + (x.pin || '—')} />
                     <Field label="Total" value={money(x.total)} />
                     <Field label="Payment" value={humanize(x.payment_status) + ' · ' + (x.payment_method || '—')} />
-                    <Field label="Delivery" value={x.delivery_job_status ? humanize(x.delivery_job_status) : 'Not created'} />
+                    {x.order_kind === 'pif_gift' ? (
+                      <Field label="Delivery" value="Pay It Forward gift (delivered via Pay It Forward)" />
+                    ) : (
+                      <Field label="Delivery" value={x.delivery_job_status ? humanize(x.delivery_job_status) : 'Not created'} />
+                    )}
                     {x.partner_name ? <Field label="Partner" value={x.partner_name + (x.partner_vehicle ? ' · ' + x.partner_vehicle : '')} /> : null}
                     {x.partner_earnings > 0 ? <Field label="Partner earns" value={money(x.partner_earnings)} /> : null}
 
