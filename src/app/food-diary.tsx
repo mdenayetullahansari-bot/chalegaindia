@@ -4,7 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
-import { HOME_FOODS, HOME_FOODS_SOURCE, HomeFood, homeFoodSourceUrl } from '@/data/homeFoods';
+import { HOME_FOODS, HomeFood, INDB_SOURCE_NAME, USDA_SOURCE_NAME, homeFoodSourceName, homeFoodSourceUrl } from '@/data/homeFoods';
 import { confirmDestructive, showNotice } from '@/lib/confirm';
 import { loadBarcodeScanner } from '@/lib/barcodeScanner';
 import { FEATURES } from '@/lib/features';
@@ -342,8 +342,8 @@ function HomeFoodPicker({ meal, onAdded }: { meal: Meal; onAdded: (e: FoodLogEnt
         </View>
         <Preview per100g={selected.per100g} grams={error ? null : g} />
         <SourceLink
-          text={`Approximate · ${HOME_FOODS_SOURCE}: ${selected.source.description}`}
-          url={homeFoodSourceUrl(selected.source.fdcId)}
+          text={`Approximate · ${homeFoodSourceName(selected)}: ${selected.source.description}`}
+          url={homeFoodSourceUrl(selected)}
         />
         <Button label="Add to diary" icon="add" fullWidth loading={saving} disabled={!!error} onPress={add} style={styles.mt12} />
         <Button label="Choose another food" variant="ghost" size="sm" fullWidth onPress={() => setSelected(null)} style={styles.mt8} />
@@ -374,8 +374,9 @@ function HomeFoodPicker({ meal, onAdded }: { meal: Meal; onAdded: (e: FoodLogEnt
         </Pressable>
       ))}
       <AppText variant="caption" tone="subtle" style={styles.pad}>
-        Approximate values from {HOME_FOODS_SOURCE}. Home cooking varies with oil and recipe. More Kolkata dishes will be added
-        once we have a published source for them.
+        Approximate values from {USDA_SOURCE_NAME} and, for cooked Indian dishes, the {INDB_SOURCE_NAME}, which works them out
+        from standard recipes. Home cooking varies with oil and recipe. More Kolkata dishes will be added once we have a
+        published source for them.
       </AppText>
     </Card>
   );
