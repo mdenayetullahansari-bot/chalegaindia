@@ -1,8 +1,9 @@
 import React, { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { supabase } from '@/lib/supabase';
+import { topicByKey } from '@/lib/health/education';
 import {
   AppText,
   Button,
@@ -16,24 +17,6 @@ import {
   radius,
   space,
 } from '@/ui';
-import type { IconName, Tone } from '@/ui';
-
-type HealthTopic = {
-  emoji: string;
-  title: string;
-  subtitle: string;
-  tips: string[];
-};
-
-/** Visual treatment per topic; matches the Health tab grid. */
-const TOPIC_STYLE: Record<string, { icon: IconName; tone: Tone }> = {
-  Heart: { icon: 'heart', tone: 'danger' },
-  Water: { icon: 'water', tone: 'info' },
-  Diet: { icon: 'nutrition', tone: 'success' },
-  Walking: { icon: 'walk', tone: 'primary' },
-  Sleep: { icon: 'moon', tone: 'info' },
-  Mind: { icon: 'happy', tone: 'streak' },
-};
 
 const getTodayKey = () => {
   const today = new Date();
@@ -46,92 +29,6 @@ const getTodayKey = () => {
   );
 };
 
-const healthData: Record<string, HealthTopic> = {
-  Heart: {
-    emoji: '❤️',
-    title: 'Heart Health',
-    subtitle:
-      'Take care of your heart, one healthy habit at a time.',
-    tips: [
-      'Walk regularly and keep your body active.',
-      'Choose more fruits, vegetables and whole foods.',
-      'Limit foods that are very high in salt, sugar or unhealthy fats.',
-      'Get enough sleep and make time to relax.',
-      'If you have concerns about your heart, speak with a healthcare professional.',
-    ],
-  },
-
-  Water: {
-    emoji: '💧',
-    title: 'Stay Hydrated',
-    subtitle:
-      'Water is an important part of a healthy daily routine.',
-    tips: [
-      'Keep a bottle of water with you during the day.',
-      'Drink regularly rather than waiting until you are very thirsty.',
-      'Drink more when the weather is hot or you are physically active.',
-      'Choose water instead of sugary drinks more often.',
-      'Your hydration needs can vary depending on your body and activity.',
-    ],
-  },
-
-  Diet: {
-    emoji: '🥗',
-    title: 'Eat Better',
-    subtitle:
-      'Small changes in your daily food choices can make a difference.',
-    tips: [
-      'Add more seasonal fruits and vegetables to your meals.',
-      'Choose a variety of nutritious foods.',
-      'Include whole grains, pulses and other wholesome foods.',
-      'Try to reduce highly processed foods and excess added sugar.',
-      'Enjoy your food and aim for balance rather than perfection.',
-    ],
-  },
-
-  Walking: {
-    emoji: '🚶',
-    title: 'Keep Walking',
-    subtitle:
-      'Every step is a step towards a more active lifestyle.',
-    tips: [
-      'Start with a comfortable amount of walking.',
-      'Try to make walking part of your daily routine.',
-      'Take short walking breaks during long periods of sitting.',
-      'Walk with family or friends to make it more enjoyable.',
-      'Gradually increase your activity as your fitness improves.',
-    ],
-  },
-
-  Sleep: {
-    emoji: '😴',
-    title: 'Better Sleep',
-    subtitle:
-      'Good sleep gives your body and mind time to recover.',
-    tips: [
-      'Try to keep a regular sleep and wake-up schedule.',
-      'Create a calm and comfortable bedtime routine.',
-      'Reduce screen use close to bedtime when possible.',
-      'Avoid heavy meals or excessive caffeine close to bedtime.',
-      'If sleep problems continue, consider speaking with a healthcare professional.',
-    ],
-  },
-
-  Mind: {
-    emoji: '🧠',
-    title: 'Mind & Wellbeing',
-    subtitle:
-      'Looking after your mind is part of looking after your health.',
-    tips: [
-      'Take a few minutes each day to slow down and relax.',
-      'Spend time with people who make you feel supported.',
-      'Get outside and enjoy a little fresh air and movement.',
-      'Make time for hobbies and activities you enjoy.',
-      'If you are struggling emotionally, consider talking to someone you trust or a healthcare professional.',
-    ],
-  },
-};
-
 export default function HealthTopicScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
@@ -139,9 +36,9 @@ export default function HealthTopicScreen() {
   const topicParam = Array.isArray(params.topic) ? params.topic[0] : params.topic;
   const missionParam = Array.isArray(params.mission) ? params.mission[0] : params.mission;
 
+  // Health education content: src/lib/health/education.ts.
   const topic = topicParam || 'Heart';
-  const data = healthData[topic] || healthData.Heart;
-  const look = TOPIC_STYLE[topic] ?? TOPIC_STYLE.Heart;
+  const data = topicByKey(topic);
 
   const isHealthMission = missionParam === 'health' || topic === 'Heart';
 
@@ -193,7 +90,7 @@ export default function HealthTopicScreen() {
     >
       {/* Hero */}
       <View style={styles.hero}>
-        <IconBadge name={look.icon} tone={look.tone} size="lg" />
+        <IconBadge name={data.icon} tone={data.tone} size="lg" />
         <AppText variant="title" accessibilityRole="header" style={styles.mt12}>
           {data.title}
         </AppText>
@@ -201,6 +98,48 @@ export default function HealthTopicScreen() {
           {data.subtitle}
         </AppText>
       </View>
+
+      {/* Emergency signs first, so they are never missed */}
+      {data.emergency ? (
+        <Card style={[styles.mt16, styles.emergency]}>
+          <View style={styles.row}>
+            <Ionicons name="warning" size={22} color={colors.danger} />
+            <AppText variant="subheading" style={[styles.flex, styles.dangerText]}>
+              {data.emergency.title}
+            </AppText>
+          </View>
+          {data.emergency.signs.map((sign, i) => (
+            <View key={i} style={[styles.bullet, styles.mt8]}>
+              <AppText style={styles.dangerText}>•</AppText>
+              <AppText style={styles.flex}>{sign}</AppText>
+            </View>
+          ))}
+          <AppText variant="bodyStrong" style={[styles.mt12, styles.dangerText]}>
+            {data.emergency.action}
+          </AppText>
+          <Button
+            label={data.emergency.call?.label ?? 'Call 112'}
+            icon="call"
+            variant="danger"
+            fullWidth
+            onPress={() => Linking.openURL(`tel:${data.emergency!.call?.number ?? '112'}`).catch(() => undefined)}
+            style={styles.mt12}
+          />
+        </Card>
+      ) : null}
+
+      {/* Key facts */}
+      <AppText variant="heading" accessibilityRole="header" style={styles.section}>
+        Key facts
+      </AppText>
+      <Card padded={false}>
+        {data.facts.map((fact, index) => (
+          <View key={index} style={[styles.tipRow, index > 0 && styles.divider]}>
+            <Ionicons name="information-circle" size={22} color={colors.info} />
+            <AppText style={styles.flex}>{fact}</AppText>
+          </View>
+        ))}
+      </Card>
 
       {/* Tips */}
       <AppText variant="heading" accessibilityRole="header" style={styles.section}>
@@ -219,9 +158,56 @@ export default function HealthTopicScreen() {
         ))}
       </Card>
 
+      {/* When to see a doctor */}
+      <AppText variant="heading" accessibilityRole="header" style={styles.section}>
+        See a doctor if
+      </AppText>
+      <Card padded={false}>
+        {data.seeDoctor.map((item, index) => (
+          <View key={index} style={[styles.tipRow, index > 0 && styles.divider]}>
+            <Ionicons name="medkit" size={20} color={colors.warning} />
+            <AppText style={styles.flex}>{item}</AppText>
+          </View>
+        ))}
+      </Card>
+
+      {/* Matching tool in the app */}
+      {data.tool ? (
+        <Button
+          label={data.tool.label}
+          icon="arrow-forward"
+          iconPosition="right"
+          variant="secondary"
+          fullWidth
+          onPress={() => router.push(data.tool!.route)}
+          style={styles.mt16}
+        />
+      ) : null}
+
+      {/* Sources */}
+      <AppText variant="heading" accessibilityRole="header" style={styles.section}>
+        Sources
+      </AppText>
+      <Card padded={false}>
+        {data.sources.map((source, index) => {
+          const [publisher, ...page] = source.name.split(' – ');
+          return (
+          <ListRow
+            key={source.url + index}
+            divider={index > 0}
+            icon="open-outline"
+            tone="neutral"
+            title={publisher}
+            subtitle={page.join(' – ') || undefined}
+            onPress={() => Linking.openURL(source.url).catch(() => undefined)}
+          />
+          );
+        })}
+      </Card>
+
       <AppText variant="caption" tone="subtle" style={styles.mt12}>
-        General wellness information, not medical advice. For health concerns, please speak with a
-        healthcare professional.
+        General health information for adults, not medical advice. It doesn’t replace a doctor who knows you. In
+        an emergency, call 112.
       </AppText>
 
       {/* Check-in prompt */}
@@ -292,7 +278,12 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   bold: { fontWeight: '700' },
   mt4: { marginTop: space.xs },
+  mt8: { marginTop: space.sm },
   mt12: { marginTop: space.md },
+  mt16: { marginTop: space.lg },
+  emergency: { borderWidth: 1, borderColor: colors.danger, backgroundColor: colors.dangerSoft },
+  dangerText: { color: colors.danger },
+  bullet: { flexDirection: 'row', gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   hero: { paddingTop: space.sm },
   section: { marginTop: space.xxl, marginBottom: space.md },
