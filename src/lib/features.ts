@@ -71,8 +71,8 @@ export const FEATURES = {
    * (src/lib/health/rules.ts) using data the app already has. No new tables.
    */
   dailyPlan: true,
-  /** Family Health Circle (Milestone 7). Off until its migration is applied. */
-  familyCircle: false,
+  /** Family Health Circle (Milestone 7). Its migration is applied in production (2026-12-04). */
+  familyCircle: true,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;
