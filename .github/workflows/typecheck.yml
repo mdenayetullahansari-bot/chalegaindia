@@ -25,4 +25,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # Expo writes this file locally and it is git-ignored; it brings in
+      # Expo's types (for example CSS modules on web).
+      - run: echo '/// <reference types="expo/types" />' > expo-env.d.ts
       - run: npx tsc --noEmit --pretty false
