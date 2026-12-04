@@ -113,7 +113,7 @@ export function privacySections(): LegalSection[] {
         'Under India’s Digital Personal Data Protection Act, 2023, you can:',
         '• See and correct your profile in More → Profile settings.',
         '• Ask for a copy of the personal data we hold about you.',
-        '• Delete your account and its data. Email us from the address you signed up with, and we will delete it within 30 days.',
+        '• Delete your account and its data in More → Delete my account. If you can’t sign in, email us from the address you signed up with and we will delete it within 30 days.',
         '• Withdraw consent, for example by leaving a family circle, going offline as a delivery partner, or turning off location in your phone’s settings.',
         '• Name someone to act for you if you die or cannot act yourself.',
         `Send requests and complaints to ${email()}. We reply within 30 days. If you are not satisfied, you can complain to the Data Protection Board of India.`,
@@ -218,7 +218,7 @@ export function termsSections(): LegalSection[] {
     {
       title: 'Ending your account',
       body: [
-        'You can stop using the app and ask us to delete your account at any time. We may close accounts that break these terms.',
+        'You can stop using the app and delete your account at any time in More → Delete my account. We may close accounts that break these terms.',
       ],
     },
     {
