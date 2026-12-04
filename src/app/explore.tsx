@@ -6,6 +6,7 @@ import { FEATURES } from '@/lib/features';
 import { notificationsAvailable } from '@/lib/medicineReminders';
 import { supabase } from '@/lib/supabase';
 import { getHealthScoreBreakdown } from '@/lib/health/score';
+import { HEALTH_TOPICS as EDUCATION_TOPICS } from '@/lib/health/education';
 import type { PlanItem } from '@/lib/health/rules';
 import { DailyPlanCard } from '@/components/health/DailyPlanCard';
 import { loadDailyPlan, PlanBase } from '@/services/dailyPlanService';
@@ -70,57 +71,15 @@ const getStreakFromSteps = (
 };
 
 
-// `topic` values are the keys health-topic.tsx expects; keep them unchanged.
+// Health education topics (src/lib/health/education.ts). `topic` values are
+// the keys health-topic.tsx expects; keep them unchanged.
 const HEALTH_TOPICS: {
   icon: IconName;
   tone: Tone;
   title: string;
   description: string;
   topic: string;
-}[] = [
-  {
-    icon: 'heart',
-    tone: 'danger',
-    title: 'Heart Health',
-    description: 'Simple habits for a stronger heart.',
-    topic: 'Heart',
-  },
-  {
-    icon: 'water',
-    tone: 'info',
-    title: 'Hydration',
-    description: 'Keep your body refreshed and active.',
-    topic: 'Water',
-  },
-  {
-    icon: 'nutrition',
-    tone: 'success',
-    title: 'Healthy Diet',
-    description: 'Better food choices, one meal at a time.',
-    topic: 'Diet',
-  },
-  {
-    icon: 'walk',
-    tone: 'primary',
-    title: 'Daily Walking',
-    description: 'Move more and build your walking habit.',
-    topic: 'Walking',
-  },
-  {
-    icon: 'moon',
-    tone: 'info',
-    title: 'Better Sleep',
-    description: 'Good rest helps your body recover.',
-    topic: 'Sleep',
-  },
-  {
-    icon: 'happy',
-    tone: 'streak',
-    title: 'Mind & Mood',
-    description: 'Take care of your mental wellbeing.',
-    topic: 'Mind',
-  },
-];
+}[] = EDUCATION_TOPICS.map((t) => ({ icon: t.icon, tone: t.tone, title: t.title, description: t.short, topic: t.key }));
 
 const WELLNESS_TOOLS: {
   icon: IconName;
