@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
@@ -92,6 +92,13 @@ function Sleep() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   // Bumped after each save so the form starts again on the next free night.
   const [formVersion, setFormVersion] = useState(0);
+  const scrollRef = useRef<ScrollView>(null);
+  const formY = useRef(0);
+
+  const startEdit = (n: SleepNight) => {
+    setEditing(n);
+    scrollRef.current?.scrollTo({ y: Math.max(0, formY.current - space.md), animated: true });
+  };
 
   const load = useCallback(async () => {
     setToday(kolkataDate());
@@ -194,7 +201,7 @@ function Sleep() {
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen edges={['top', 'bottom']} header={header} onRefresh={load}>
+      <Screen edges={['top', 'bottom']} header={header} onRefresh={load} scrollRef={scrollRef}>
         {/* Last night */}
         <Card variant="hero">
           <AppText variant="overline" tone="onDarkMuted">
@@ -218,6 +225,7 @@ function Sleep() {
         </Card>
 
         {/* Log a night */}
+        <View onLayout={(ev) => (formY.current = ev.nativeEvent.layout.y)} />
         <SectionHeader title={editing ? 'Change a night' : 'Log a night'} />
         <NightForm
           key={editing ? `edit-${editing.id}` : `new-${formVersion}`}
@@ -279,7 +287,7 @@ function Sleep() {
               {nights.map((n, i) => (
                 <Pressable
                   key={n.id}
-                  onPress={() => setEditing(n)}
+                  onPress={() => startEdit(n)}
                   accessibilityRole="button"
                   accessibilityHint="Change this night"
                   style={({ pressed }) => [styles.nightRow, i > 0 && styles.divider, pressed && styles.pressed]}
