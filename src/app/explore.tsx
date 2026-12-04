@@ -86,7 +86,7 @@ const WELLNESS_TOOLS: {
   tone: Tone;
   title: string;
   description: string;
-  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi' | '/health-profile' | '/body-measurements' | '/food-diary' | '/medicines' | '/health-reminders' | '/sleep' | '/mood-journal' | '/medical-records';
+  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi' | '/health-profile' | '/body-measurements' | '/food-diary' | '/medicines' | '/health-reminders' | '/sleep' | '/mood-journal' | '/medical-records' | '/fitness-programmes';
 }[] = [
   {
     icon: 'stats-chart',
@@ -109,6 +109,18 @@ const WELLNESS_TOOLS: {
     description: 'Six gentle moves for long sitting days.',
     route: '/stretch-break',
   },
+  // On-phone plans; no tables needed.
+  ...(FEATURES.fitnessProgrammes
+    ? [
+        {
+          icon: 'barbell' as const,
+          tone: 'warning' as const,
+          title: 'Fitness programmes',
+          description: 'Walking, strength and balance plans, week by week.',
+          route: '/fitness-programmes' as const,
+        },
+      ]
+    : []),
   {
     icon: 'scale',
     tone: 'info',

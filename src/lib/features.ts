@@ -76,6 +76,11 @@ export const FEATURES = {
   familyCircle: true,
   /** Community challenges (Milestone 7). Its migration is applied in production (2026-12-04). */
   communityChallenges: true,
+  /**
+   * Fitness programmes (Milestone 7): fixed walking, strength and balance
+   * plans. Progress is kept on the phone (AsyncStorage). No new tables.
+   */
+  fitnessProgrammes: true,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;
