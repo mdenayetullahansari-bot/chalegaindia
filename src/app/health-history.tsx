@@ -1,9 +1,14 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, Share, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { FEATURES } from '@/lib/features';
 import { supabase } from '@/lib/supabase';
+import { compareWeeks, headline, reportText } from '@/lib/health/weeklyReport';
+import type { ReportRow, Trend, WeekData } from '@/lib/health/weeklyReport';
+import { listMyMeasurements } from '@/services/healthProfileService';
+import { listMySleep } from '@/services/sleepLogService';
 import {
   confirmDeleteHealthCheckin,
   deleteMyHealthCheckin,
@@ -32,6 +37,11 @@ import type { IconName } from '@/ui';
  * Health history — the last 7 days of the user's own check-ins and steps.
  * Uses the same tables as Home and the daily check-in. A check-in can be
  * deleted from the Mood & sleep list (own rows only; points already earned stay).
+ *
+ * Weekly report: the same numbers compared with the 7 days before, plus
+ * sleep-log nights and blood pressure readings when there are any
+ * (src/lib/health/weeklyReport.ts). It can be shared as text through the
+ * phone's share sheet; nothing is sent unless the user picks an app.
  */
 
 type CheckIn = {
@@ -55,6 +65,19 @@ const toKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2026-12-04" → "4 Dec". */
+const shortDate = (key: string) => {
+  const [, m, d] = key.split('-').map(Number);
+  return `${d} ${MONTH[m - 1]}`;
+};
+
+const TREND: Record<Trend, { icon: IconName; label: string; color: string }> = {
+  better: { icon: 'checkmark-circle', label: 'Better', color: colors.success },
+  worse: { icon: 'alert-circle', label: 'Worse', color: colors.warning },
+  same: { icon: 'remove', label: 'Same', color: colors.textMuted },
+};
 
 // Labels match the options in daily-health-checkin.tsx.
 const MOOD: Record<string, { label: string; emoji: string; level: number }> = {
@@ -77,6 +100,10 @@ const ACTIVITY: Record<string, string> = {
 export default function HealthHistoryScreen() {
   const router = useRouter();
   const [days, setDays] = useState<Day[]>([]);
+  // The 7 days before `days`, plus optional extras for the weekly report.
+  const [prevDays, setPrevDays] = useState<Day[]>([]);
+  const [sleepByDate, setSleepByDate] = useState<Map<string, number>>(new Map());
+  const [bpReadings, setBpReadings] = useState<{ date: string; systolic: number; diastolic: number }[]>([]);
   const [goal, setGoal] = useState(4000);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'signedOut'>('loading');
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
@@ -96,7 +123,24 @@ export default function HealthHistoryScreen() {
 
       const today = new Date();
       const start = new Date();
-      start.setDate(today.getDate() - 6);
+      start.setDate(today.getDate() - 13);
+
+      // Extras for the weekly report; the screen works without them.
+      void Promise.allSettled([
+        FEATURES.sleepLog ? listMySleep(14) : Promise.resolve([]),
+        listMyMeasurements(60),
+      ]).then(([nights, readings]) => {
+        setSleepByDate(
+          new Map(nights.status === 'fulfilled' ? nights.value.map((n) => [n.woke_on, n.minutes] as const) : []),
+        );
+        setBpReadings(
+          readings.status === 'fulfilled'
+            ? readings.value
+                .filter((r) => r.systolic_bp != null && r.diastolic_bp != null)
+                .map((r) => ({ date: toKey(new Date(r.measured_at)), systolic: r.systolic_bp!, diastolic: r.diastolic_bp! }))
+            : [],
+        );
+      });
 
       const [checkins, steps, profile] = await Promise.all([
         supabase
@@ -126,7 +170,7 @@ export default function HealthHistoryScreen() {
       setGoal(typeof g === 'number' && g > 0 ? g : 4000);
 
       const list: Day[] = [];
-      for (let i = 6; i >= 0; i -= 1) {
+      for (let i = 13; i >= 0; i -= 1) {
         const d = new Date();
         d.setDate(today.getDate() - i);
         const key = toKey(d);
@@ -138,7 +182,8 @@ export default function HealthHistoryScreen() {
           checkIn: byDateCheckin.get(key) ?? null,
         });
       }
-      setDays(list);
+      setPrevDays(list.slice(0, 7));
+      setDays(list.slice(7));
       setStatus('ready');
     } catch (error) {
       console.log('Health history load error:', error);
@@ -223,6 +268,34 @@ export default function HealthHistoryScreen() {
     return { icon: 'sparkles-outline', text: 'A steady week. Keep your routine going.' };
   }, [status, summary]);
 
+  const report = useMemo((): ReportRow[] => {
+    if (days.length !== 7 || prevDays.length !== 7) return [];
+    const week = (ds: Day[]): WeekData => {
+      const keys = new Set(ds.map((d) => d.key));
+      return {
+        steps: ds.map((d) => d.steps),
+        stepGoal: goal,
+        checkIns: ds
+          .filter((d) => d.checkIn)
+          .map((d) => ({
+            mood: d.checkIn!.mood,
+            water: Number(d.checkIn!.water) || 0,
+            sleep: d.checkIn!.sleep,
+            score: typeof d.checkIn!.health_score === 'number' ? d.checkIn!.health_score : null,
+          })),
+        sleepMinutes: ds.map((d) => sleepByDate.get(d.key)).filter((m): m is number => typeof m === 'number'),
+        bp: bpReadings.filter((r) => keys.has(r.date)),
+      };
+    };
+    return compareWeeks(week(days), week(prevDays));
+  }, [days, prevDays, goal, sleepByDate, bpReadings]);
+
+  const range = days.length === 7 ? `${shortDate(days[0].key)} – ${shortDate(days[6].key)}` : '';
+
+  const shareReport = () => {
+    Share.share({ message: reportText(report, range) }).catch((error) => console.log('Share failed:', error));
+  };
+
   const header = <ScreenHeader title="Your week" subtitle="Health history · last 7 days" fallbackHref="/explore" />;
 
   if (status === 'loading' && days.length === 0) {
@@ -291,6 +364,51 @@ export default function HealthHistoryScreen() {
             </AppText>
           </View>
         </Card>
+      ) : null}
+
+      {/* Weekly report */}
+      {report.length > 0 ? (
+        <>
+          <SectionHeader title="Compared with last week" actionLabel="Share" onAction={shareReport} />
+          <Card padded={false}>
+            <View style={styles.reportHead}>
+              <AppText variant="bodyStrong">{headline(report)}</AppText>
+              <AppText variant="caption" tone="muted">
+                {range} vs the 7 days before
+              </AppText>
+            </View>
+            {report.map((r) => (
+              <View
+                key={r.id}
+                style={[styles.reportRow, styles.divider]}
+                accessible
+                accessibilityLabel={`${r.label}: ${r.value}${r.previous ? `, last week ${r.previous}` : ''}${r.trend ? `, ${TREND[r.trend].label}` : ''}`}
+              >
+                <View style={styles.flex}>
+                  <AppText variant="caption" tone="muted">
+                    {r.label}
+                  </AppText>
+                  <AppText variant="bodyStrong" style={styles.tabular}>
+                    {r.value}
+                  </AppText>
+                </View>
+                <View style={styles.reportRight}>
+                  {r.trend ? (
+                    <View style={styles.trend}>
+                      <Ionicons name={TREND[r.trend].icon} size={16} color={TREND[r.trend].color} />
+                      <AppText variant="caption" style={[styles.bold, { color: TREND[r.trend].color }]}>
+                        {TREND[r.trend].label}
+                      </AppText>
+                    </View>
+                  ) : null}
+                  <AppText variant="caption" tone="subtle" style={styles.tabular}>
+                    {r.previous ? `Last week ${r.previous}` : 'No data last week'}
+                  </AppText>
+                </View>
+              </View>
+            ))}
+          </Card>
+        </>
       ) : null}
 
       {/* Steps chart */}
@@ -459,4 +577,8 @@ const styles = StyleSheet.create({
   dots: { flexDirection: 'row', gap: 2 },
   dot: { width: 6, height: 12, borderRadius: 2 },
   note: { marginTop: space.xl },
+  reportHead: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: 2 },
+  reportRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
+  reportRight: { alignItems: 'flex-end', gap: 2 },
+  trend: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });
