@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
@@ -23,7 +22,6 @@ export default function DeleteAccountScreen() {
 }
 
 function DeleteAccount() {
-  const router = useRouter();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -41,8 +39,9 @@ function DeleteAccount() {
         return;
       }
       await wipeThisPhoneForAccount();
+      // Signing out makes the root layout show the sign-in screen; navigating
+      // there here as well fails, because that navigator is already gone.
       await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
-      router.replace('/auth');
     } catch {
       setMessage('Your account could not be deleted. Check your connection and try again.');
     } finally {

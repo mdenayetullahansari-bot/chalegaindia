@@ -85,11 +85,8 @@ export const FEATURES = {
   fitnessProgrammes: true,
   /** Community health events (Milestone 7). Its migration is applied in production (2026-12-04). */
   communityEvents: true,
-  /**
-   * "Delete my account" in More (Milestone 8). Needs
-   * 20261205090000_account_deletion.sql applied; off until then.
-   */
-  accountDeletion: false,
+  /** "Delete my account" in More (Milestone 8). Its migration is applied in production (2026-12-04). */
+  accountDeletion: true,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;
