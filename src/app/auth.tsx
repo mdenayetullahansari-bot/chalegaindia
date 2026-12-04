@@ -49,6 +49,13 @@ export default function AuthScreen() {
   const [referralCode, setReferralCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
 
+  // Email confirmation by code. Some email apps open links in the background
+  // to scan them, which uses up the one-time link before the person taps it
+  // ("link expired"). The same email carries a code, which can't be used up
+  // that way.
+  const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState<
@@ -347,6 +354,15 @@ export default function AuthScreen() {
         });
 
         if (error) {
+          if (/email not confirmed/i.test(error.message)) {
+            setConfirmEmail(cleanEmail);
+            setCode('');
+            setMessage(
+              'Please confirm your email first. Enter the code from our email, or tap “Send a new code”.'
+            );
+            setMessageType('error');
+            return;
+          }
           throw error;
         }
 
@@ -398,10 +414,12 @@ export default function AuthScreen() {
           'success'
         );
       } else {
-        showMessage(
-          'Account created. Please check your email to confirm your account, then log in.',
-          'success'
+        setConfirmEmail(cleanEmail);
+        setCode('');
+        setMessage(
+          `We sent a code to ${cleanEmail}. Enter it below to confirm your account.`
         );
+        setMessageType('success');
       }
     } catch (error: any) {
       console.error(
@@ -524,6 +542,71 @@ export default function AuthScreen() {
     }
   }
 
+  async function handleConfirmCode() {
+    const token = code.replace(/\D/g, '');
+    if (!confirmEmail) return;
+    if (token.length < 6) {
+      setMessage('Enter the code from the email.');
+      setMessageType('error');
+      return;
+    }
+    setLoading(true);
+    setMessage('');
+    setMessageType('');
+    try {
+      let { error } = await supabase.auth.verifyOtp({ email: confirmEmail, token, type: 'email' });
+      if (error) {
+        // Older sign-up codes are checked as type "signup".
+        ({ error } = await supabase.auth.verifyOtp({ email: confirmEmail, token, type: 'signup' }));
+      }
+      if (error) {
+        setMessage(
+          /expired|invalid/i.test(error.message)
+            ? 'That code is wrong or has expired. Check it, or send a new code.'
+            : error.message
+        );
+        setMessageType('error');
+        return;
+      }
+      // Signed in: the root layout opens the app.
+      setConfirmEmail(null);
+      setCode('');
+    } catch {
+      setMessage('We couldn’t check the code. Check your connection and try again.');
+      setMessageType('error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResendCode() {
+    if (!confirmEmail) return;
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: confirmEmail,
+        options: { emailRedirectTo: getAuthRedirectUrl('/auth') },
+      });
+      if (error) {
+        setMessage(
+          /rate|seconds|too many/i.test(error.message)
+            ? 'Please wait a minute before asking for another code.'
+            : error.message
+        );
+        setMessageType('error');
+        return;
+      }
+      setMessage(`We sent a new code to ${confirmEmail}.`);
+      setMessageType('success');
+    } catch {
+      setMessage('We couldn’t send a new code. Check your connection and try again.');
+      setMessageType('error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
   /* ---------------------------------------------------------------- */
   /* UI — presentation only.                                          */
   /* ---------------------------------------------------------------- */
@@ -600,6 +683,63 @@ export default function AuthScreen() {
               onPress={handleUpdatePassword}
             />
           </Card>
+        </Screen>
+      </KeyboardAvoidingView>
+    );
+  }
+
+  if (confirmEmail) {
+    return (
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <Screen edges={['top', 'bottom']} contentStyle={styles.content}>
+          {brandBlock('Confirm your email', 'Enter the code we emailed you.')}
+          <Card>
+            <TextField
+              label="Code from the email"
+              value={code}
+              onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 10))}
+              placeholder="123456"
+              keyboardType="number-pad"
+              autoComplete="one-time-code"
+              textContentType="oneTimeCode"
+              maxLength={10}
+              editable={!loading}
+            />
+            {banner}
+            <Button
+              label={loading ? 'Please wait…' : 'Confirm'}
+              loading={loading}
+              disabled={loading}
+              fullWidth
+              onPress={handleConfirmCode}
+            />
+            <View style={styles.mt12}>
+              <Button
+                label="Send a new code"
+                variant="secondary"
+                fullWidth
+                disabled={loading}
+                onPress={handleResendCode}
+              />
+            </View>
+            <View style={styles.mt8}>
+              <Button
+                label="Use a different email"
+                variant="ghost"
+                fullWidth
+                disabled={loading}
+                onPress={() => {
+                  setConfirmEmail(null);
+                  setCode('');
+                  setMessage('');
+                  setMessageType('');
+                }}
+              />
+            </View>
+          </Card>
+          <AppText variant="caption" tone="subtle" align="center" style={styles.footer}>
+            Can’t find it? Check your spam folder. Tapping the link in the email also works.
+          </AppText>
         </Screen>
       </KeyboardAvoidingView>
     );
