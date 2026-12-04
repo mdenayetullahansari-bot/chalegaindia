@@ -58,6 +58,7 @@ found, why it matters, and what fixes it. Items are in the order to fix them.
     - 10 errors, all unescaped `'` inside text: cosmetic, the app works.
     - 59 warnings.
     - Run with `npx expo lint`.
+    - **Done:** ESLint is now a dev dependency (`eslint.config.js`) and runs in CI. All 10 errors were in `src/legacy/`, old copies nothing imports, which are now excluded. The app's own code has 0 errors and 54 warnings, mostly hook dependency hints and unused imports.
 12. **Logging:** 146 `console.log` calls. Some print error objects that can include personal details. Remove them from release builds, for example with `babel-plugin-transform-remove-console`.
     - **Done:** `src/lib/releaseLogging.ts` silences `log`, `info`, `debug` and `warn` in release builds. `console.error` stays on.
 13. **Exact alarms:**

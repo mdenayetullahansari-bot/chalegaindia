@@ -1,6 +1,7 @@
 name: Type check
 
-# Runs the TypeScript check from AGENTS.md on every pull request and on main.
+# Runs the TypeScript check from AGENTS.md and ESLint on every pull request
+# and on main.
 # No secrets are used.
 on:
   pull_request:
@@ -29,3 +30,5 @@ jobs:
       # Expo's types (for example CSS modules on web).
       - run: echo '/// <reference types="expo/types" />' > expo-env.d.ts
       - run: npx tsc --noEmit --pretty false
+      # Fails on lint errors only; warnings are listed but don't fail.
+      - run: npx expo lint
