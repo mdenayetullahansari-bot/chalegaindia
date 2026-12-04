@@ -13,6 +13,7 @@
  *                      (and create_chalega_order reading prices from it)
  * - foodDiary        → supabase/migrations/20261203130000_food_log_entries.sql
  * - familyCircle     → supabase/migrations/20261204100000_family_health_circle.sql
+ * - communityChallenges → supabase/migrations/20261204120000_community_challenges.sql
  *
  * While a switch is off, its entry points are hidden and its screens show a
  * "not available yet" state instead of calling the database.
@@ -73,6 +74,8 @@ export const FEATURES = {
   dailyPlan: true,
   /** Family Health Circle (Milestone 7). Its migration is applied in production (2026-12-04). */
   familyCircle: true,
+  /** Community challenges (Milestone 7). Its migration is applied in production (2026-12-04). */
+  communityChallenges: true,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;

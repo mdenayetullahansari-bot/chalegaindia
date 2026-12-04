@@ -272,6 +272,16 @@ export default function MoreScreen() {
             onPress={() => goTo('/family-circle')}
           />
         ) : null}
+        {FEATURES.communityChallenges ? (
+          <ListRow
+            divider
+            icon="trophy"
+            tone="warning"
+            title="Community challenges"
+            subtitle="Weekly and monthly goals, together"
+            onPress={() => goTo('/challenges')}
+          />
+        ) : null}
         {FEATURES.elderCheckIn ? (
           <ListRow
             divider
