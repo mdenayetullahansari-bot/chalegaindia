@@ -4,6 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
+import { LockGate } from '@/components/LockGate';
 import { confirmDestructive, showNotice } from '@/lib/confirm';
 import { FEATURES } from '@/lib/features';
 import { SignedOutError } from '@/services/healthProfileService';
@@ -85,6 +86,13 @@ const MOOD_STYLE: Record<string, { backgroundColor: string; borderColor: string 
 
 export default function MoodJournalScreen() {
   if (!FEATURES.moodJournal) return <FeatureUnavailable title="Mood & journal" fallbackHref="/explore" />;
+  if (FEATURES.appLock) {
+    return (
+      <LockGate title="Mood & journal" fallbackHref="/explore">
+        <MoodJournal />
+      </LockGate>
+    );
+  }
   return <MoodJournal />;
 }
 

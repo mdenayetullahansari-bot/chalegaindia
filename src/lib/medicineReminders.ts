@@ -23,7 +23,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 
-import { supabase } from '@/lib/supabase';
+import { localUserId } from '@/lib/localUser';
 
 export type NotificationsModule = typeof import('expo-notifications');
 
@@ -103,9 +103,9 @@ export function formatTime(hhmm: string): string {
 
 /* Storage -------------------------------------------------------------- */
 
+/** Works offline too: see localUser.ts. */
 export async function currentUserId(): Promise<string | null> {
-  const { data } = await supabase.auth.getSession();
-  return data.session?.user.id ?? null;
+  return localUserId();
 }
 
 function isMedicine(x: unknown): x is Medicine {

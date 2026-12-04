@@ -40,7 +40,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Chalega Kolkata to use your camera to scan food barcodes.",
+          "cameraPermission": "Allow Chalega Kolkata to use your camera to scan food barcodes and photograph medical documents.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -60,6 +60,20 @@
         {
           "androidAppId": "ca-app-pub-7471260232247954~5775964996",
           "iosAppId": "ca-app-pub-7471260232247954~9523638312"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Chalega Kolkata to use your photos to add medical documents.",
+          "cameraPermission": "Allow Chalega Kolkata to use your camera to scan food barcodes and photograph medical documents.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Chalega Kolkata to use Face ID to unlock your medical records."
         }
       ],
       [
