@@ -53,6 +53,18 @@ export const FEATURES = {
   moodJournal: true,
   /** Medical history, allergies, vaccinations and prescriptions, kept on this phone (no server table). */
   medicalRecords: true,
+  /**
+   * Photos of medical documents, kept in the app's private folder. Needs a
+   * build with expo-file-system and expo-image-picker; older builds show an
+   * "update the app" message.
+   */
+  medicalDocuments: true,
+  /**
+   * Fingerprint / face / screen-lock lock for medical records, documents and
+   * the journal. Needs a build with expo-local-authentication; older builds
+   * hide the setting.
+   */
+  appLock: true,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;

@@ -18,6 +18,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { localUserId } from '@/lib/localUser';
 import { supabase } from '@/lib/supabase';
 import { SignedOutError } from '@/services/healthProfileService';
 
@@ -107,8 +108,8 @@ const storageKey = (userId: string) => `sleep.v1.${userId}`;
 const KEEP_DAYS = 400;
 
 async function requireUserId(): Promise<string> {
-  const { data } = await supabase.auth.getSession();
-  const id = data.session?.user.id;
+  // Works offline too: see localUser.ts.
+  const id = await localUserId();
   if (!id) throw new SignedOutError();
   return id;
 }

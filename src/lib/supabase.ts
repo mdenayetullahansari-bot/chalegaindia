@@ -9,6 +9,9 @@ const SUPABASE_URL =
 const SUPABASE_PUBLISHABLE_KEY =
   'sb_publishable_eLE135t8JnUSVm3trvw9Pw_ouTREKZM';
 
+/** Where supabase-js saves the session on the phone (its default key, set explicitly). */
+export const SESSION_STORAGE_KEY = 'sb-duneqpybtgnzjjbgmbhm-auth-token';
+
 const storage =
   Platform.OS === 'web'
     ? undefined
@@ -45,6 +48,7 @@ export const supabase = createClient(
   {
     auth: {
       storage,
+      storageKey: SESSION_STORAGE_KEY,
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: true,

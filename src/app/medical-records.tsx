@@ -4,6 +4,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
+import { LockGate } from '@/components/LockGate';
+import { appLockAvailable, isAppLockOn, lockMessage, setAppLock } from '@/lib/appLock';
 import { confirmDestructive, showNotice } from '@/lib/confirm';
 import { FEATURES } from '@/lib/features';
 import { SignedOutError } from '@/services/healthProfileService';
@@ -93,6 +95,13 @@ const SEVERITY_TONE: Record<Severity, 'danger' | 'warning' | 'neutral'> = {
 
 export default function MedicalRecordsScreen() {
   if (!FEATURES.medicalRecords) return <FeatureUnavailable title="Medical records" fallbackHref="/explore" />;
+  if (FEATURES.appLock) {
+    return (
+      <LockGate title="Medical records" fallbackHref="/explore">
+        <MedicalRecordsView />
+      </LockGate>
+    );
+  }
   return <MedicalRecordsView />;
 }
 
@@ -102,12 +111,16 @@ function MedicalRecordsView() {
   const [records, setRecords] = useState<MedicalRecords>(emptyRecords());
   const [tab, setTab] = useState<Tab>('allergies');
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [lockOn, setLockOn] = useState(false);
+  const [lockBusy, setLockBusy] = useState(false);
+  const showLock = FEATURES.appLock && appLockAvailable();
   const scrollRef = useRef<ScrollView>(null);
   const formY = useRef(0);
 
   const load = useCallback(async () => {
     try {
       setRecords(await getMyRecords());
+      setLockOn(await isAppLockOn());
       setStatus('ready');
     } catch (error) {
       if (error instanceof SignedOutError) {
@@ -159,6 +172,21 @@ function MedicalRecordsView() {
       setRecords(await setNoKnownAllergies(!records.noKnownAllergies));
     } catch (error) {
       showNotice('Not saved', recordErrorMessage(error));
+    }
+  };
+
+  const toggleLock = async () => {
+    if (lockBusy) return;
+    setLockBusy(true);
+    try {
+      const r = await setAppLock(!lockOn);
+      if (r === 'ok') setLockOn(!lockOn);
+      else {
+        const m = lockMessage(r);
+        if (m) showNotice('Lock not changed', m);
+      }
+    } finally {
+      setLockBusy(false);
     }
   };
 
@@ -265,6 +293,23 @@ function MedicalRecordsView() {
             </>
           ) : null}
         </Card>
+
+        {FEATURES.medicalDocuments ? (
+          <Pressable
+            onPress={() => router.push('/medical-documents')}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.docLink, styles.mt12, pressed && styles.pressed]}
+          >
+            <Ionicons name="document-attach-outline" size={24} color={colors.primary} />
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong">Medical documents</AppText>
+              <AppText variant="caption" tone="muted">
+                Photos of prescriptions, reports and scans
+              </AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
 
         <View style={[styles.tabs, styles.mt16]} accessibilityRole="tablist">
           <TabButton label={`Allergies (${records.allergies.length})`} selected={tab === 'allergies'} onPress={() => switchTab('allergies')} />
@@ -445,6 +490,28 @@ function MedicalRecordsView() {
               Take medicines only as your doctor prescribed. To be reminded to take them, use Medicine reminders.
             </AppText>
           </>
+        ) : null}
+
+        {showLock ? (
+          <Card style={styles.mt16}>
+            <Pressable
+              onPress={toggleLock}
+              disabled={lockBusy}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: lockOn, disabled: lockBusy }}
+              style={styles.checkRow}
+            >
+              <Ionicons name={lockOn ? 'lock-closed' : 'lock-open-outline'} size={24} color={lockOn ? colors.primary : colors.textMuted} />
+              <View style={styles.flex}>
+                <AppText variant="bodyStrong">{lockOn ? 'Lock is on' : 'Lock these screens'}</AppText>
+                <AppText variant="caption" tone="muted">
+                  Ask for your fingerprint, face or phone screen lock before opening medical records, documents and
+                  your journal.
+                </AppText>
+              </View>
+              <Ionicons name={lockOn ? 'toggle' : 'toggle-outline'} size={36} color={lockOn ? colors.primary : colors.textMuted} />
+            </Pressable>
+          </Card>
         ) : null}
 
         <Card variant="outline" style={styles.mt16}>
@@ -933,6 +1000,17 @@ const styles = StyleSheet.create({
   addRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   dateRow: { flexDirection: 'row', gap: space.md },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touch.min },
+  docLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    minHeight: touch.min,
+    padding: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, paddingLeft: space.lg, paddingVertical: space.md, minHeight: touch.min },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
