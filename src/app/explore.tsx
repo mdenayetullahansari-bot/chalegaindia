@@ -124,7 +124,7 @@ const WELLNESS_TOOLS: {
   tone: Tone;
   title: string;
   description: string;
-  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi' | '/health-profile' | '/body-measurements' | '/food-diary' | '/medicines' | '/health-reminders' | '/sleep' | '/mood-journal';
+  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi' | '/health-profile' | '/body-measurements' | '/food-diary' | '/medicines' | '/health-reminders' | '/sleep' | '/mood-journal' | '/medical-records';
 }[] = [
   {
     icon: 'stats-chart',
@@ -201,6 +201,18 @@ const WELLNESS_TOOLS: {
           title: 'Mood & journal',
           description: 'Your mood over 30 days and a private journal.',
           route: '/mood-journal' as const,
+        },
+      ]
+    : []),
+  // Medical history and allergies, kept on this phone.
+  ...(FEATURES.medicalRecords
+    ? [
+        {
+          icon: 'document-text' as IconName,
+          tone: 'primary' as Tone,
+          title: 'Medical records',
+          description: 'Your conditions, past operations and allergies.',
+          route: '/medical-records' as const,
         },
       ]
     : []),
