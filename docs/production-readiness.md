@@ -20,6 +20,7 @@ found, why it matters, and what fixes it. Items are in the order to fix them.
    - The app has no privacy policy or terms, and both stores require a privacy policy URL.
    - The app handles health data, location (including background location for delivery partners), camera and photos, and ads, so the policy must cover each. It also has to match the Play Data safety form and the App Store privacy labels.
    - Fix: write the policy and terms, host them (the Vercel site can serve them), and link them from More and the sign-up screen.
+   - **Done:** `src/lib/legal.ts`, shown at `/privacy` and `/terms` in the app and on the website. Still needed: fill in `LEGAL_CONTACT` (who runs the app and a contact email), and ideally a lawyer's review.
 3. **Database security check.**
    - Older tables (shop, orders, delivery, kitchens, competitions) were built before these rules.
    - Run `supabase/checks/security_audit.sql`, one query at a time, and also Supabase → Advisors → Security. Fix anything they report.
@@ -38,6 +39,7 @@ found, why it matters, and what fixes it. Items are in the order to fix them.
 7. **Ads in a health app.**
    - Rewarded ads (`src/app/rewards.tsx`) request personalised ads by default.
    - Fix: ask for non-personalised ads only (`requestNonPersonalizedAdsOnly: true`), keep ads off health screens, and declare advertising in the Data safety form.
+   - **Done:** non-personalised ads only (`src/lib/rewardedAds.ts`). Still to do: the Data safety form.
    - Under India's DPDP Act, ads that use personal data need the person's consent.
 8. **Phone-only health data is lost on uninstall or a new phone.** Screens already say so. Later, consider an export, such as a PDF or a file the user keeps.
 9. **Features still switched off.** These need a decision each: apply and test the migration, or leave them out of the release. They are hidden, so they don't block it.

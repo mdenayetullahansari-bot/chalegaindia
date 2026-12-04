@@ -94,6 +94,8 @@ export const createRewardedAd = (): RewardedAdController | null => {
     const created = RewardedAd.createForAdRequest(
       REWARDED_AD_UNIT_ID,
       {
+        // Health app: no personalised ads (see the privacy policy).
+        requestNonPersonalizedAdsOnly: true,
         serverSideVerificationOptions: {
           userId: user.id,
           customData: sessionId,

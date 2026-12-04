@@ -412,6 +412,21 @@ export default function MoreScreen() {
         ) : null}
         <ListRow
           divider={!guestMode}
+          icon="shield-checkmark"
+          tone="neutral"
+          title="Privacy policy"
+          subtitle="What we collect and why"
+          onPress={() => goTo('/privacy')}
+        />
+        <ListRow
+          divider
+          icon="document-text"
+          tone="neutral"
+          title="Terms of use"
+          onPress={() => goTo('/terms')}
+        />
+        <ListRow
+          divider
           icon="log-out"
           title={signingOut ? 'Signing out…' : 'Sign out'}
           destructive
