@@ -425,6 +425,16 @@ export default function MoreScreen() {
           title="Terms of use"
           onPress={() => goTo('/terms')}
         />
+        {!guestMode && FEATURES.accountDeletion ? (
+          <ListRow
+            divider
+            icon="trash"
+            tone="neutral"
+            title="Delete my account"
+            subtitle="Remove your account and its data"
+            onPress={() => goTo('/delete-account')}
+          />
+        ) : null}
         <ListRow
           divider
           icon="log-out"

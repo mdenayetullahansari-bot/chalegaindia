@@ -16,6 +16,7 @@ found, why it matters, and what fixes it. Items are in the order to fix them.
    - Google Play and the App Store both require an in-app way to delete the account and its data. Play also requires a web link for deletion requests. The app has neither.
    - Some rows must be kept for tax and payment records (orders, payments), so this needs a design: delete or anonymise personal data, keep financial records without the person's details.
    - First step: run check 7 in `supabase/checks/security_audit.sql` to see which tables link to accounts.
+   - **Built:** `supabase/migrations/20261205090000_account_deletion.sql` (`delete_my_account()`) and the "Delete my account" screen, switched off with `FEATURES.accountDeletion` until the migration is applied.
 2. **Privacy policy and terms.**
    - The app has no privacy policy or terms, and both stores require a privacy policy URL.
    - The app handles health data, location (including background location for delivery partners), camera and photos, and ads, so the policy must cover each. It also has to match the Play Data safety form and the App Store privacy labels.
