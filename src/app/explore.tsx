@@ -6,6 +6,9 @@ import { FEATURES } from '@/lib/features';
 import { notificationsAvailable } from '@/lib/medicineReminders';
 import { supabase } from '@/lib/supabase';
 import { getHealthScoreBreakdown } from '@/lib/health/score';
+import type { PlanItem } from '@/lib/health/rules';
+import { DailyPlanCard } from '@/components/health/DailyPlanCard';
+import { loadDailyPlan, PlanBase } from '@/services/dailyPlanService';
 import {
   AppText,
   Button,
@@ -277,6 +280,18 @@ export default function ExploreScreen() {
 
   const [refreshing, setRefreshing] = useState(false);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  // Today's plan (null while loading). Built after the score data loads.
+  const [plan, setPlan] = useState<PlanItem[] | null>(null);
+
+  const refreshPlan = useCallback(async (base: PlanBase) => {
+    if (!FEATURES.dailyPlan) return;
+    try {
+      setPlan(await loadDailyPlan(base));
+    } catch (error) {
+      console.log('Could not build the daily plan:', error);
+      setPlan([]);
+    }
+  }, []);
 
   const todayKey = getLocalDateKey();
   const checkInCompletedToday = lastCheckInDate === todayKey;
@@ -301,6 +316,7 @@ export default function ExploreScreen() {
         setSteps(0);
         setGoal(4000);
         setStreak(0);
+        setPlan([]);
         setLoadState('ready');
         return;
       }
@@ -386,11 +402,23 @@ export default function ExploreScreen() {
         setLastCheckInDate('');
       }
       setLoadState('ready');
+      void refreshPlan({
+        steps: Math.max(0, Number(todaySteps) || 0),
+        stepGoal: dailyGoal,
+        checkIn: checkIn
+          ? {
+              mood: typeof checkIn.mood === 'string' ? checkIn.mood : null,
+              water: Math.max(0, Number(checkIn.water) || 0),
+              activity: typeof checkIn.activity === 'string' ? checkIn.activity : null,
+              sleep: typeof checkIn.sleep === 'string' ? checkIn.sleep : null,
+            }
+          : null,
+      });
     } catch (error) {
       console.log('Could not load health dashboard data:', error);
       setLoadState((s) => (s === 'ready' ? s : 'error'));
     }
-  }, [todayKey]);
+  }, [todayKey, refreshPlan]);
 
   useFocusEffect(
     useCallback(() => {
@@ -609,6 +637,14 @@ export default function ExploreScreen() {
             />
           </View>
 
+          {/* Today's plan */}
+          {FEATURES.dailyPlan ? (
+            <>
+              <SectionHeader title="Today’s plan" />
+              <DailyPlanCard items={plan} />
+            </>
+          ) : null}
+
           {/* Check-in */}
           <SectionHeader title="Daily check-in" />
           <Card>
@@ -717,20 +753,24 @@ export default function ExploreScreen() {
             ))}
           </View>
 
-          {/* Habits */}
-          <SectionHeader title="Build a healthier day" />
-          <Card padded={false}>
-            {HEALTHY_HABITS.map((habit, index) => (
-              <ListRow
-                key={habit.title}
-                divider={index > 0}
-                icon={habit.icon}
-                tone={habit.tone}
-                title={habit.title}
-                subtitle={habit.description}
-              />
-            ))}
-          </Card>
+          {/* Habits (replaced by Today's plan when that is on) */}
+          {!FEATURES.dailyPlan ? (
+            <>
+              <SectionHeader title="Build a healthier day" />
+              <Card padded={false}>
+                {HEALTHY_HABITS.map((habit, index) => (
+                  <ListRow
+                    key={habit.title}
+                    divider={index > 0}
+                    icon={habit.icon}
+                    tone={habit.tone}
+                    title={habit.title}
+                    subtitle={habit.description}
+                  />
+                ))}
+              </Card>
+            </>
+          ) : null}
 
           {/* Walk */}
           <Card onPress={openWalking} accessibilityLabel="Open Walk" style={styles.mt12}>
