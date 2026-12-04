@@ -20,7 +20,7 @@ export const LEGAL_CONTACT = {
   /** The person or business that runs Chalega Kolkata. */
   operator: '',
   /** Email for privacy questions, deletion requests and complaints. */
-  email: '',
+  email: 'chalegakolkata@gmail.com',
 };
 
 export const LAST_UPDATED = '4 December 2026';
