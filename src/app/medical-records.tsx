@@ -12,27 +12,46 @@ import {
   Allergy,
   AllergyInput,
   AllergyKind,
+  COMMON_VACCINES,
   HISTORY_KINDS,
   HISTORY_KIND_ORDER,
   HistoryInput,
   HistoryItem,
   HistoryKind,
   MedicalRecords,
+  Prescription,
+  PrescriptionInput,
   RECORD_LIMITS,
   SEVERITIES,
   Severity,
+  Vaccination,
+  VaccinationInput,
   deleteAllMyRecords,
   deleteAllergy,
   deleteHistory,
+  deletePrescription,
+  deleteVaccination,
+  emptyRecords,
+  formatDate,
   getMyRecords,
+  parseDmy,
   recordErrorMessage,
   saveAllergy,
   saveHistory,
+  savePrescription,
+  saveVaccination,
   setNoKnownAllergies,
   sortAllergies,
   sortHistory,
+  sortPrescriptions,
+  sortVaccinations,
+  toDmy,
+  todayIso,
+  vaccinesDue,
   validateAllergy,
   validateHistory,
+  validatePrescription,
+  validateVaccination,
 } from '@/services/medicalRecordsService';
 import {
   AppText,
@@ -53,12 +72,17 @@ import {
 } from '@/ui';
 
 /**
- * Medical records (Milestone 4): medical history and allergies, kept on this
- * phone only. The user's own notes; the app gives no advice.
+ * Medical records (Milestone 4): allergies, medical history, vaccinations and
+ * prescriptions, kept on this phone only. The user's own notes; the app gives
+ * no advice.
  */
 
-type Tab = 'allergies' | 'history';
-type Editing = { tab: 'allergies'; item: Allergy | null } | { tab: 'history'; item: HistoryItem | null; kind: HistoryKind };
+type Tab = 'allergies' | 'history' | 'vaccines' | 'prescriptions';
+type Editing =
+  | { tab: 'allergies'; item: Allergy | null }
+  | { tab: 'history'; item: HistoryItem | null; kind: HistoryKind }
+  | { tab: 'vaccines'; item: Vaccination | null }
+  | { tab: 'prescriptions'; item: Prescription | null };
 
 const SEVERITY_TONE: Record<Severity, 'danger' | 'warning' | 'neutral'> = {
   severe: 'danger',
@@ -75,7 +99,7 @@ export default function MedicalRecordsScreen() {
 function MedicalRecordsView() {
   const router = useRouter();
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'signedOut'>('loading');
-  const [records, setRecords] = useState<MedicalRecords>({ history: [], allergies: [], noKnownAllergies: false });
+  const [records, setRecords] = useState<MedicalRecords>(emptyRecords());
   const [tab, setTab] = useState<Tab>('allergies');
   const [editing, setEditing] = useState<Editing | null>(null);
   const scrollRef = useRef<ScrollView>(null);
@@ -112,28 +136,18 @@ function MedicalRecordsView() {
     setEditing(null);
   };
 
-  const removeAllergy = (a: Allergy) =>
-    confirmDestructive({
-      title: 'Delete this allergy?',
-      message: `${a.name}. This can’t be undone.`,
-      onConfirm: async () => {
-        try {
-          setRecords(await deleteAllergy(a.id));
-          setEditing(null);
-        } catch (error) {
-          showNotice('Not deleted', recordErrorMessage(error));
-        }
-      },
-    });
+  const saved = (r: MedicalRecords) => {
+    setRecords(r);
+    setEditing(null);
+  };
 
-  const removeHistory = (h: HistoryItem) =>
+  const confirmRemove = (name: string, action: () => Promise<MedicalRecords>) =>
     confirmDestructive({
       title: 'Delete this record?',
-      message: `${h.name}. This can’t be undone.`,
+      message: `${name}. This can’t be undone.`,
       onConfirm: async () => {
         try {
-          setRecords(await deleteHistory(h.id));
-          setEditing(null);
+          saved(await action());
         } catch (error) {
           showNotice('Not deleted', recordErrorMessage(error));
         }
@@ -151,20 +165,20 @@ function MedicalRecordsView() {
   const removeAll = () =>
     confirmDestructive({
       title: 'Delete all your medical records?',
-      message: 'Your medical history and allergies on this phone will be removed. This can’t be undone.',
+      message:
+        'Your allergies, medical history, vaccinations and prescriptions on this phone will be removed. This can’t be undone.',
       confirmLabel: 'Delete all',
       onConfirm: async () => {
         try {
           await deleteAllMyRecords();
-          setRecords({ history: [], allergies: [], noKnownAllergies: false });
-          setEditing(null);
+          saved(emptyRecords());
         } catch (error) {
           showNotice('Not deleted', recordErrorMessage(error));
         }
       },
     });
 
-  const header = <ScreenHeader title="Medical records" subtitle="History and allergies" fallbackHref="/explore" />;
+  const header = <ScreenHeader title="Medical records" subtitle="Kept on this phone" fallbackHref="/explore" />;
 
   if (status === 'loading') {
     return (
@@ -200,10 +214,21 @@ function MedicalRecordsView() {
     );
   }
 
+  const today = todayIso();
   const allergies = sortAllergies(records.allergies);
   const history = sortHistory(records.history);
+  const vaccinations = sortVaccinations(records.vaccinations);
+  const prescriptions = sortPrescriptions(records.prescriptions);
   const ongoing = history.filter((h) => h.kind === 'condition' && h.ongoing);
-  const hasAny = records.allergies.length > 0 || records.history.length > 0 || records.noKnownAllergies;
+  const due = vaccinesDue(records.vaccinations, today);
+  const hasAny =
+    records.allergies.length > 0 ||
+    records.history.length > 0 ||
+    records.vaccinations.length > 0 ||
+    records.prescriptions.length > 0 ||
+    records.noKnownAllergies;
+
+  const formProps = { onCancel: () => setEditing(null), onSaved: saved };
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -226,48 +251,46 @@ function MedicalRecordsView() {
           <AppText variant="bodyStrong" tone="onDark" style={styles.mt4}>
             {ongoing.length ? ongoing.map((h) => h.name).join(', ') : 'None recorded'}
           </AppText>
+          {due.overdue.length || due.upcoming.length ? (
+            <>
+              <AppText variant="overline" tone="onDarkMuted" style={styles.mt12}>
+                Vaccine doses due
+              </AppText>
+              <AppText variant="bodyStrong" tone="onDark" style={styles.mt4}>
+                {[
+                  ...due.overdue.map((v) => `${v.name}: was due ${formatDate(v.nextDue)}`),
+                  ...due.upcoming.slice(0, 2).map((v) => `${v.name}: ${formatDate(v.nextDue)}`),
+                ].join('\n')}
+              </AppText>
+            </>
+          ) : null}
         </Card>
 
         <View style={[styles.tabs, styles.mt16]} accessibilityRole="tablist">
           <TabButton label={`Allergies (${records.allergies.length})`} selected={tab === 'allergies'} onPress={() => switchTab('allergies')} />
           <TabButton label={`History (${records.history.length})`} selected={tab === 'history'} onPress={() => switchTab('history')} />
+          <TabButton label={`Vaccines (${records.vaccinations.length})`} selected={tab === 'vaccines'} onPress={() => switchTab('vaccines')} />
+          <TabButton
+            label={`Prescriptions (${records.prescriptions.length})`}
+            selected={tab === 'prescriptions'}
+            onPress={() => switchTab('prescriptions')}
+          />
         </View>
 
         <View onLayout={(ev) => (formY.current = ev.nativeEvent.layout.y)} />
-        {editing?.tab === 'allergies' ? (
-          <AllergyForm
-            key={editing.item?.id ?? 'new'}
-            item={editing.item}
-            onCancel={() => setEditing(null)}
-            onSaved={(r) => {
-              setRecords(r);
-              setEditing(null);
-            }}
-          />
-        ) : null}
+        {editing?.tab === 'allergies' ? <AllergyForm key={editing.item?.id ?? 'new'} item={editing.item} {...formProps} /> : null}
         {editing?.tab === 'history' ? (
-          <HistoryForm
-            key={editing.item?.id ?? `new-${editing.kind}`}
-            item={editing.item}
-            kind={editing.kind}
-            onCancel={() => setEditing(null)}
-            onSaved={(r) => {
-              setRecords(r);
-              setEditing(null);
-            }}
-          />
+          <HistoryForm key={editing.item?.id ?? `new-${editing.kind}`} item={editing.item} kind={editing.kind} {...formProps} />
+        ) : null}
+        {editing?.tab === 'vaccines' ? <VaccinationForm key={editing.item?.id ?? 'new'} item={editing.item} {...formProps} /> : null}
+        {editing?.tab === 'prescriptions' ? (
+          <PrescriptionForm key={editing.item?.id ?? 'new'} item={editing.item} {...formProps} />
         ) : null}
 
         {tab === 'allergies' ? (
           <>
             {editing ? null : (
-              <Button
-                label="Add an allergy"
-                icon="add"
-                variant="secondary"
-                onPress={() => startEdit({ tab: 'allergies', item: null })}
-                style={styles.mt12}
-              />
+              <Button label="Add an allergy" icon="add" variant="secondary" onPress={() => startEdit({ tab: 'allergies', item: null })} style={styles.mt12} />
             )}
             {allergies.length === 0 ? (
               <Card style={styles.mt12}>
@@ -298,13 +321,15 @@ function MedicalRecordsView() {
                     notes={a.notes}
                     pill={<StatusPill label={SEVERITIES[a.severity]} tone={SEVERITY_TONE[a.severity]} />}
                     onPress={() => startEdit({ tab: 'allergies', item: a })}
-                    onDelete={() => removeAllergy(a)}
+                    onDelete={() => confirmRemove(a.name, () => deleteAllergy(a.id))}
                   />
                 ))}
               </Card>
             )}
           </>
-        ) : (
+        ) : null}
+
+        {tab === 'history' ? (
           <>
             {editing ? null : (
               <View style={[styles.addRow, styles.mt12]}>
@@ -344,7 +369,7 @@ function MedicalRecordsView() {
                           notes={h.notes}
                           pill={k === 'condition' ? <StatusPill label={h.ongoing ? 'Ongoing' : 'Past'} tone={h.ongoing ? 'info' : 'neutral'} /> : null}
                           onPress={() => startEdit({ tab: 'history', item: h, kind: h.kind })}
-                          onDelete={() => removeHistory(h)}
+                          onDelete={() => confirmRemove(h.name, () => deleteHistory(h.id))}
                         />
                       ))}
                   </Card>
@@ -352,7 +377,75 @@ function MedicalRecordsView() {
               ))
             )}
           </>
-        )}
+        ) : null}
+
+        {tab === 'vaccines' ? (
+          <>
+            {editing ? null : (
+              <Button label="Add a vaccination" icon="add" variant="secondary" onPress={() => startEdit({ tab: 'vaccines', item: null })} style={styles.mt12} />
+            )}
+            {vaccinations.length === 0 ? (
+              <Card style={styles.mt12}>
+                <EmptyState
+                  icon="shield-checkmark-outline"
+                  title="No vaccinations yet"
+                  message="Add the vaccines you’ve had, from your vaccination card or certificate, and when the next dose is due."
+                />
+              </Card>
+            ) : (
+              <Card padded={false} style={styles.mt12}>
+                {vaccinations.map((v, i) => (
+                  <RecordRow
+                    key={v.id}
+                    first={i === 0}
+                    title={v.dose ? `${v.name}, ${v.dose}` : v.name}
+                    subtitle={[v.givenOn ? `Given ${formatDate(v.givenOn)}` : 'Date not known', v.place].filter(Boolean).join(' · ')}
+                    notes={[v.nextDue ? `Next dose due ${formatDate(v.nextDue)}` : '', v.notes].filter(Boolean).join('\n')}
+                    pill={v.nextDue && v.nextDue < today ? <StatusPill label="Dose due" tone="warning" /> : null}
+                    onPress={() => startEdit({ tab: 'vaccines', item: v })}
+                    onDelete={() => confirmRemove(v.name, () => deleteVaccination(v.id))}
+                  />
+                ))}
+              </Card>
+            )}
+          </>
+        ) : null}
+
+        {tab === 'prescriptions' ? (
+          <>
+            {editing ? null : (
+              <Button label="Add a prescription" icon="add" variant="secondary" onPress={() => startEdit({ tab: 'prescriptions', item: null })} style={styles.mt12} />
+            )}
+            {prescriptions.length === 0 ? (
+              <Card style={styles.mt12}>
+                <EmptyState
+                  icon="receipt-outline"
+                  title="No prescriptions yet"
+                  message="Copy the medicines from a prescription so you have them to hand at the pharmacy or your next visit."
+                />
+              </Card>
+            ) : (
+              <Card padded={false} style={styles.mt12}>
+                {prescriptions.map((p, i) => (
+                  <RecordRow
+                    key={p.id}
+                    first={i === 0}
+                    title={p.reason ? `${formatDate(p.date)}: ${p.reason}` : formatDate(p.date)}
+                    subtitle={p.doctor}
+                    notes={[p.medicines, p.notes].filter(Boolean).join('\n')}
+                    notesLines={6}
+                    pill={null}
+                    onPress={() => startEdit({ tab: 'prescriptions', item: p })}
+                    onDelete={() => confirmRemove(`Prescription from ${formatDate(p.date)}`, () => deletePrescription(p.id))}
+                  />
+                ))}
+              </Card>
+            )}
+            <AppText variant="caption" tone="subtle" style={styles.mt8}>
+              Take medicines only as your doctor prescribed. To be reminded to take them, use Medicine reminders.
+            </AppText>
+          </>
+        ) : null}
 
         <Card variant="outline" style={styles.mt16}>
           <AppText variant="caption" tone="muted">
@@ -389,7 +482,7 @@ function TabButton({ label, selected, onPress }: { label: string; selected: bool
       accessibilityState={{ selected }}
       style={[styles.tab, selected && styles.tabSelected]}
     >
-      <AppText variant="bodyStrong" tone={selected ? 'primary' : 'muted'}>
+      <AppText variant="bodyStrong" tone={selected ? 'primary' : 'muted'} numberOfLines={1}>
         {label}
       </AppText>
     </Pressable>
@@ -401,6 +494,7 @@ function RecordRow({
   title,
   subtitle,
   notes,
+  notesLines = 3,
   pill,
   onPress,
   onDelete,
@@ -409,6 +503,7 @@ function RecordRow({
   title: string;
   subtitle: string;
   notes: string;
+  notesLines?: number;
   pill: React.ReactNode;
   onPress: () => void;
   onDelete: () => void;
@@ -433,7 +528,7 @@ function RecordRow({
           </AppText>
         ) : null}
         {notes ? (
-          <AppText variant="caption" tone="subtle" numberOfLines={3} style={styles.mt4}>
+          <AppText variant="caption" tone="subtle" numberOfLines={notesLines} style={styles.mt4}>
             {notes}
           </AppText>
         ) : null}
@@ -475,35 +570,47 @@ function FormButtons({ saving, isNew, onCancel, onSave }: { saving: boolean; isN
   );
 }
 
-/* Forms ------------------------------------------------------------------ */
+function FormError({ error }: { error: string | null }) {
+  return error ? (
+    <AppText variant="caption" tone="danger">
+      {error}
+    </AppText>
+  ) : null;
+}
 
-function AllergyForm({ item, onCancel, onSaved }: { item: Allergy | null; onCancel: () => void; onSaved: (r: MedicalRecords) => void }) {
-  const [input, setInput] = useState<AllergyInput>(
-    item ?? { kind: 'medicine', name: '', reaction: '', severity: 'unknown', notes: '' },
-  );
+type FormProps<T> = { item: T | null; onCancel: () => void; onSaved: (r: MedicalRecords) => void };
+
+/** Shared form state: the input, an error, and a save that validates first. */
+function useRecordForm<I>(initial: I) {
+  const [input, setInput] = useState<I>(initial);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const set = (patch: Partial<AllergyInput>) => {
+  const set = (patch: Partial<I>) => {
     setInput((prev) => ({ ...prev, ...patch }));
     setError(null);
   };
-
-  const save = async () => {
-    const problem = validateAllergy(input);
+  const run = async (problem: string | null, action: () => Promise<MedicalRecords>, onSaved: (r: MedicalRecords) => void) => {
     if (problem) {
       setError(problem);
       return;
     }
     setSaving(true);
     try {
-      onSaved(await saveAllergy(input, item?.id));
+      onSaved(await action());
     } catch (e) {
       setError(recordErrorMessage(e));
     } finally {
       setSaving(false);
     }
   };
+  return { input, set, error, setError, saving, run };
+}
 
+/* Forms ------------------------------------------------------------------ */
+
+function AllergyForm({ item, onCancel, onSaved }: FormProps<Allergy>) {
+  const f = useRecordForm<AllergyInput>(item ?? { kind: 'medicine', name: '', reaction: '', severity: 'unknown', notes: '' });
+  const { input, set } = f;
   return (
     <Card style={styles.mt12}>
       <AppText variant="bodyStrong" style={styles.mb12}>
@@ -547,55 +654,27 @@ function AllergyForm({ item, onCancel, onSaved }: { item: Allergy | null; onCanc
         multiline
         maxLength={RECORD_LIMITS.notesMax}
       />
-      {error ? (
-        <AppText variant="caption" tone="danger">
-          {error}
-        </AppText>
-      ) : null}
-      <FormButtons saving={saving} isNew={!item} onCancel={onCancel} onSave={save} />
+      <FormError error={f.error} />
+      <FormButtons
+        saving={f.saving}
+        isNew={!item}
+        onCancel={onCancel}
+        onSave={() => f.run(validateAllergy(input), () => saveAllergy(input, item?.id), onSaved)}
+      />
     </Card>
   );
 }
 
-function HistoryForm({
-  item,
-  kind,
-  onCancel,
-  onSaved,
-}: {
-  item: HistoryItem | null;
-  kind: HistoryKind;
-  onCancel: () => void;
-  onSaved: (r: MedicalRecords) => void;
-}) {
-  const [input, setInput] = useState<HistoryInput>(
-    item ?? { kind, name: '', year: null, ongoing: true, relation: '', notes: '' },
-  );
+function HistoryForm({ item, kind, onCancel, onSaved }: FormProps<HistoryItem> & { kind: HistoryKind }) {
+  const f = useRecordForm<HistoryInput>(item ?? { kind, name: '', year: null, ongoing: true, relation: '', notes: '' });
+  const { input, set } = f;
   const [yearText, setYearText] = useState(item?.year ? String(item.year) : '');
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const set = (patch: Partial<HistoryInput>) => {
-    setInput((prev) => ({ ...prev, ...patch }));
-    setError(null);
-  };
 
-  const save = async () => {
+  const save = () => {
     const t = yearText.trim();
-    const year = t === '' ? null : /^\d{4}$/.test(t) ? Number(t) : NaN;
-    const next = { ...input, year: Number.isNaN(year) ? -1 : year };
-    const problem = validateHistory(next);
-    if (problem) {
-      setError(problem);
-      return;
-    }
-    setSaving(true);
-    try {
-      onSaved(await saveHistory(next, item?.id));
-    } catch (e) {
-      setError(recordErrorMessage(e));
-    } finally {
-      setSaving(false);
-    }
+    const year = t === '' ? null : /^\d{4}$/.test(t) ? Number(t) : -1;
+    const next = { ...input, year };
+    return f.run(validateHistory(next), () => saveHistory(next, item?.id), onSaved);
   };
 
   const meta = HISTORY_KINDS[input.kind];
@@ -625,7 +704,7 @@ function HistoryForm({
           value={yearText}
           onChangeText={(v) => {
             setYearText(v);
-            setError(null);
+            f.setError(null);
           }}
           placeholder="e.g. 2018"
           keyboardType="number-pad"
@@ -646,12 +725,176 @@ function HistoryForm({
         multiline
         maxLength={RECORD_LIMITS.notesMax}
       />
-      {error ? (
-        <AppText variant="caption" tone="danger">
-          {error}
-        </AppText>
-      ) : null}
-      <FormButtons saving={saving} isNew={!item} onCancel={onCancel} onSave={save} />
+      <FormError error={f.error} />
+      <FormButtons saving={f.saving} isNew={!item} onCancel={onCancel} onSave={save} />
+    </Card>
+  );
+}
+
+/** Reads a DD/MM/YYYY field: null when blank, an ISO date, or undefined when it isn't a real date. */
+function dateField(text: string, required: boolean, label: string): { value: string | null; problem: string | null } {
+  const v = parseDmy(text);
+  if (v === undefined) return { value: null, problem: `Enter ${label} as DD/MM/YYYY.` };
+  if (v === null && required) return { value: null, problem: `Enter ${label} as DD/MM/YYYY.` };
+  return { value: v, problem: null };
+}
+
+function VaccinationForm({ item, onCancel, onSaved }: FormProps<Vaccination>) {
+  const f = useRecordForm<VaccinationInput>(
+    item ?? { name: '', dose: '', givenOn: null, place: '', nextDue: null, notes: '' },
+  );
+  const { input, set } = f;
+  const [givenText, setGivenText] = useState(toDmy(item?.givenOn ?? null));
+  const [dueText, setDueText] = useState(toDmy(item?.nextDue ?? null));
+
+  const save = () => {
+    const given = dateField(givenText, false, 'the date given');
+    const due = dateField(dueText, false, 'the next due date');
+    const next = { ...input, givenOn: given.value, nextDue: due.value };
+    return f.run(given.problem ?? due.problem ?? validateVaccination(next), () => saveVaccination(next, item?.id), onSaved);
+  };
+
+  return (
+    <Card style={styles.mt12}>
+      <AppText variant="bodyStrong" style={styles.mb12}>
+        {item ? 'Change vaccination' : 'Add a vaccination'}
+      </AppText>
+      {item ? null : (
+        <View style={[styles.chips, styles.mb12]}>
+          {COMMON_VACCINES.map((v) => (
+            <Chip key={v} label={v} selected={input.name === v} onPress={() => set({ name: v })} />
+          ))}
+        </View>
+      )}
+      <TextField
+        label="Vaccine"
+        value={input.name}
+        onChangeText={(v) => set({ name: v })}
+        placeholder="Choose above or type the name"
+        maxLength={RECORD_LIMITS.nameMax}
+      />
+      <TextField
+        label="Dose (optional)"
+        value={input.dose}
+        onChangeText={(v) => set({ dose: v })}
+        placeholder="e.g. Dose 2, Booster"
+        maxLength={RECORD_LIMITS.detailMax}
+      />
+      <View style={styles.dateRow}>
+        <View style={styles.flex}>
+          <TextField
+            label="Date given"
+            value={givenText}
+            onChangeText={(v) => {
+              setGivenText(v);
+              f.setError(null);
+            }}
+            placeholder="DD/MM/YYYY"
+            keyboardType="numbers-and-punctuation"
+            maxLength={10}
+          />
+        </View>
+        <View style={styles.flex}>
+          <TextField
+            label="Next dose due"
+            value={dueText}
+            onChangeText={(v) => {
+              setDueText(v);
+              f.setError(null);
+            }}
+            placeholder="DD/MM/YYYY"
+            keyboardType="numbers-and-punctuation"
+            maxLength={10}
+          />
+        </View>
+      </View>
+      <AppText variant="caption" tone="subtle" style={styles.hint}>
+        Both dates are optional. Copy them from your vaccination card or certificate.
+      </AppText>
+      <TextField
+        label="Where (optional)"
+        value={input.place}
+        onChangeText={(v) => set({ place: v })}
+        placeholder="e.g. Ward health centre"
+        maxLength={RECORD_LIMITS.detailMax}
+      />
+      <TextField
+        label="Notes (optional)"
+        value={input.notes}
+        onChangeText={(v) => set({ notes: v })}
+        placeholder="e.g. Batch number"
+        multiline
+        maxLength={RECORD_LIMITS.notesMax}
+      />
+      <FormError error={f.error} />
+      <FormButtons saving={f.saving} isNew={!item} onCancel={onCancel} onSave={save} />
+    </Card>
+  );
+}
+
+function PrescriptionForm({ item, onCancel, onSaved }: FormProps<Prescription>) {
+  const f = useRecordForm<PrescriptionInput>(
+    item ?? { date: todayIso(), doctor: '', reason: '', medicines: '', notes: '' },
+  );
+  const { input, set } = f;
+  const [dateText, setDateText] = useState(toDmy(item?.date ?? todayIso()));
+
+  const save = () => {
+    const d = dateField(dateText, true, 'the prescription date');
+    const next = { ...input, date: d.value ?? '' };
+    return f.run(d.problem ?? validatePrescription(next), () => savePrescription(next, item?.id), onSaved);
+  };
+
+  return (
+    <Card style={styles.mt12}>
+      <AppText variant="bodyStrong" style={styles.mb12}>
+        {item ? 'Change prescription' : 'Add a prescription'}
+      </AppText>
+      <TextField
+        label="Date on the prescription"
+        value={dateText}
+        onChangeText={(v) => {
+          setDateText(v);
+          f.setError(null);
+        }}
+        placeholder="DD/MM/YYYY"
+        keyboardType="numbers-and-punctuation"
+        maxLength={10}
+      />
+      <TextField
+        label="Doctor (optional)"
+        value={input.doctor}
+        onChangeText={(v) => set({ doctor: v })}
+        placeholder="e.g. Dr A. Sen, City Clinic"
+        maxLength={RECORD_LIMITS.detailMax}
+      />
+      <TextField
+        label="For (optional)"
+        value={input.reason}
+        onChangeText={(v) => set({ reason: v })}
+        placeholder="e.g. Chest infection"
+        maxLength={RECORD_LIMITS.detailMax}
+      />
+      <TextField
+        label="Medicines"
+        value={input.medicines}
+        onChangeText={(v) => set({ medicines: v })}
+        placeholder={'One per line, as written, e.g.\nAmoxicillin 500 mg, 1 tablet 3 times a day for 5 days'}
+        multiline
+        maxLength={RECORD_LIMITS.medicinesMax}
+        style={styles.textArea}
+        textAlignVertical="top"
+      />
+      <TextField
+        label="Notes (optional)"
+        value={input.notes}
+        onChangeText={(v) => set({ notes: v })}
+        placeholder="e.g. Follow-up in 2 weeks"
+        multiline
+        maxLength={RECORD_LIMITS.notesMax}
+      />
+      <FormError error={f.error} />
+      <FormButtons saving={f.saving} isNew={!item} onCancel={onCancel} onSave={save} />
     </Card>
   );
 }
@@ -661,15 +904,34 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   bold: { fontWeight: '700' },
   label: { fontWeight: '700', color: colors.text, marginBottom: space.xs + 2 },
+  hint: { marginTop: -space.sm, marginBottom: space.md },
   mt4: { marginTop: space.xs },
   mt8: { marginTop: space.sm },
   mt12: { marginTop: space.md },
   mt16: { marginTop: space.lg },
   mb12: { marginBottom: space.md },
-  tabs: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, padding: 4 },
-  tab: { flex: 1, minHeight: touch.min, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
+  tabs: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 4,
+  },
+  tab: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    minHeight: touch.min,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    paddingHorizontal: space.sm,
+  },
   tabSelected: { backgroundColor: colors.primarySoft },
   addRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  dateRow: { flexDirection: 'row', gap: space.md },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touch.min },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, paddingLeft: space.lg, paddingVertical: space.md, minHeight: touch.min },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
@@ -687,5 +949,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   chipSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  textArea: { minHeight: 110 },
   formButtons: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm },
 });

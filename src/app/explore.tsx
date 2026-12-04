@@ -204,14 +204,14 @@ const WELLNESS_TOOLS: {
         },
       ]
     : []),
-  // Medical history and allergies, kept on this phone.
+  // Medical history, allergies, vaccinations and prescriptions, kept on this phone.
   ...(FEATURES.medicalRecords
     ? [
         {
           icon: 'document-text' as IconName,
           tone: 'primary' as Tone,
           title: 'Medical records',
-          description: 'Your conditions, past operations and allergies.',
+          description: 'Allergies, history, vaccines and prescriptions.',
           route: '/medical-records' as const,
         },
       ]
