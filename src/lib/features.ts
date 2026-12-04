@@ -82,8 +82,8 @@ export const FEATURES = {
    * plans. Progress is kept on the phone (AsyncStorage). No new tables.
    */
   fitnessProgrammes: true,
-  /** Community health events (Milestone 7). Off until its migration is applied. */
-  communityEvents: false,
+  /** Community health events (Milestone 7). Its migration is applied in production (2026-12-04). */
+  communityEvents: true,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;
