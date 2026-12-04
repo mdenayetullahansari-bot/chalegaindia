@@ -24,6 +24,8 @@ type ScreenProps = {
   /** Tab screens sit above the tab bar, so they don't need a bottom inset. */
   edges?: Edge[];
   background?: string;
+  /** Lets a screen scroll itself, e.g. up to a form when editing. */
+  scrollRef?: React.Ref<ScrollView>;
 };
 
 /**
@@ -40,9 +42,11 @@ export function Screen({
   contentStyle,
   edges = ['top'],
   background = colors.background,
+  scrollRef,
 }: ScreenProps) {
   const body = scroll ? (
     <ScrollView
+      ref={scrollRef}
       style={styles.flex}
       contentContainerStyle={[styles.content, contentStyle]}
       showsVerticalScrollIndicator={false}

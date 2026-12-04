@@ -49,6 +49,8 @@ export const FEATURES = {
   careReminders: true,
   /** Sleep log and history, kept on this phone (no server table). */
   sleepLog: true,
+  /** Mood trend (from the daily check-in) and a journal kept on this phone. */
+  moodJournal: true,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;

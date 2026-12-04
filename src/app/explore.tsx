@@ -124,7 +124,7 @@ const WELLNESS_TOOLS: {
   tone: Tone;
   title: string;
   description: string;
-  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi' | '/health-profile' | '/body-measurements' | '/food-diary' | '/medicines' | '/health-reminders' | '/sleep';
+  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi' | '/health-profile' | '/body-measurements' | '/food-diary' | '/medicines' | '/health-reminders' | '/sleep' | '/mood-journal';
 }[] = [
   {
     icon: 'stats-chart',
@@ -189,6 +189,18 @@ const WELLNESS_TOOLS: {
           title: 'Sleep log',
           description: 'Bedtimes, wake-ups and your sleep history.',
           route: '/sleep' as const,
+        },
+      ]
+    : []),
+  // Mood trend and journal; the journal is kept on this phone.
+  ...(FEATURES.moodJournal
+    ? [
+        {
+          icon: 'happy' as IconName,
+          tone: 'streak' as Tone,
+          title: 'Mood & journal',
+          description: 'Your mood over 30 days and a private journal.',
+          route: '/mood-journal' as const,
         },
       ]
     : []),
