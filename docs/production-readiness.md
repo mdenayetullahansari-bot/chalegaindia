@@ -1,0 +1,72 @@
+# Production readiness (Milestone 8)
+
+Audit of the app on 2026-12-04, at `main` c6de91e. Each item says what was
+found, why it matters, and what fixes it. Items are in the order to fix them.
+
+## Already in good shape
+
+- **No secrets in the app.** No service-role key, Razorpay live key or other secret in `src/` or `app.json`. The app uses only the Supabase publishable key.
+- **Health features from Milestones 6–7:** new tables have RLS on with direct access revoked, and their functions are `SECURITY DEFINER` with `search_path = ''`. Each was tested in PGlite before release.
+- **Permission messages** for camera, photos, location and Face ID are set in `app.json`, and the microphone is blocked.
+- **Phone-only health data** (sleep, mood, records, documents, fitness) is stored per account, and each screen says it stays on the phone.
+
+## Must fix before a store release
+
+1. **Delete my account.**
+   - Google Play and the App Store both require an in-app way to delete the account and its data. Play also requires a web link for deletion requests. The app has neither.
+   - Some rows must be kept for tax and payment records (orders, payments), so this needs a design: delete or anonymise personal data, keep financial records without the person's details.
+   - First step: run check 7 in `supabase/checks/security_audit.sql` to see which tables link to accounts.
+2. **Privacy policy and terms.**
+   - The app has no privacy policy or terms, and both stores require a privacy policy URL.
+   - The app handles health data, location (including background location for delivery partners), camera and photos, and ads, so the policy must cover each. It also has to match the Play Data safety form and the App Store privacy labels.
+   - Fix: write the policy and terms, host them (the Vercel site can serve them), and link them from More and the sign-up screen.
+3. **Database security check.**
+   - Older tables (shop, orders, delivery, kitchens, competitions) were built before these rules.
+   - Run `supabase/checks/security_audit.sql`, one query at a time, and also Supabase → Advisors → Security. Fix anything they report.
+4. **Background location disclosure.**
+   - Delivery partners are asked for background location with no explanation screen first (`src/services/deliveryLocation.ts`).
+   - Google Play requires a prominent in-app disclosure before that request, plus a declaration form with a video.
+   - Fix: add a short screen saying what is collected, when, and why, with "Continue" and "Not now", before calling `requestBackgroundPermissionsAsync`.
+
+## Should fix soon after
+
+5. **Crash screen.**
+   - A crash while drawing a screen shows a blank or red screen, because there is no error boundary.
+   - Fix: add expo-router's `ErrorBoundary` export to `src/app/_layout.tsx` with a "Try again" button.
+   - Remote crash reporting (for example Sentry's free tier) is a separate decision, because it sends device data to a third party.
+6. **Type check in CI.** Added in this change (`.github/workflows/typecheck.yml`). It runs `tsc` on every pull request.
+7. **Ads in a health app.**
+   - Rewarded ads (`src/app/rewards.tsx`) request personalised ads by default.
+   - Fix: ask for non-personalised ads only (`requestNonPersonalizedAdsOnly: true`), keep ads off health screens, and declare advertising in the Data safety form.
+   - Under India's DPDP Act, ads that use personal data need the person's consent.
+8. **Phone-only health data is lost on uninstall or a new phone.** Screens already say so. Later, consider an export, such as a PDF or a file the user keeps.
+9. **Features still switched off.** These need a decision each: apply and test the migration, or leave them out of the release. They are hidden, so they don't block it.
+   - `wardSkills`, `bazaarPrices`, `elderCheckIn`, `walkGroups`, `remoteCatalog`, `payItForward`, `payItForwardPayments`
+10. **Clinical review.** A clinician should review:
+    - the health education topics (`src/lib/health/education.ts`)
+    - the daily plan thresholds (`src/lib/health/rules.ts`)
+    - the fitness programmes (`src/lib/fitness/programmes.ts`), ideally also with a physiotherapist
+
+## Tidy-ups
+
+11. **Lint:**
+    - 10 errors, all unescaped `'` inside text: cosmetic, the app works.
+    - 59 warnings.
+    - Run with `npx expo lint`.
+12. **Logging:** 146 `console.log` calls. Some print error objects that can include personal details. Remove them from release builds, for example with `babel-plugin-transform-remove-console`.
+13. **Exact alarms:**
+    - Android 14 turns `SCHEDULE_EXACT_ALARM` off by default.
+    - Check that medicine and appointment reminders still arrive when it is off.
+    - Explain the permission in the Play listing.
+14. **Supabase plan.**
+    - The project is on the free plan: it pauses after a week with no activity, and has limited backups.
+    - Before real users rely on stored data, decide on backups. Paid plans include daily backups.
+    - Also check Auth settings: leaked-password protection, rate limits and email confirmation.
+
+## Order of work
+
+1. Run the database check (item 3) and send back the results.
+2. Privacy policy and terms pages, linked in the app (item 2).
+3. Delete my account (item 1), designed after check 7's results.
+4. Background location disclosure (item 4) and the crash screen (item 5).
+5. Ads, logging, alarms and lint (items 7, 11–13).
