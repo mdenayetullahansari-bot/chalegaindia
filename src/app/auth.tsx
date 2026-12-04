@@ -719,6 +719,20 @@ export default function AuthScreen() {
             fullWidth
             onPress={handleAuth}
           />
+
+          {!isLogin ? (
+            <AppText variant="caption" tone="subtle" align="center" style={styles.mt12}>
+              By creating an account, you agree to our{' '}
+              <AppText variant="caption" tone="primary" style={styles.bold} accessibilityRole="link" onPress={() => router.push('/terms')}>
+                Terms of use
+              </AppText>{' '}
+              and{' '}
+              <AppText variant="caption" tone="primary" style={styles.bold} accessibilityRole="link" onPress={() => router.push('/privacy')}>
+                Privacy policy
+              </AppText>
+              .
+            </AppText>
+          ) : null}
         </Card>
 
         {!isLogin ? (

@@ -152,10 +152,15 @@ export default function RootLayout() {
     pathname === '/delivery-dashboard' ||
     pathname === '/delivery-partner';
 
+  // The privacy policy and terms must be readable before signing up, and on
+  // the website for the app stores.
+  const isLegalRoute = pathname === '/privacy' || pathname === '/terms';
+
   if (
     !session &&
     !guestMode &&
     !isDeliveryRoute &&
+    !isLegalRoute &&
     pathname !== '/auth' &&
     pathname !== '/reset-password'
   ) {

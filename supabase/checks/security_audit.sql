@@ -18,7 +18,12 @@ select schemaname, tablename, policyname, cmd, roles::text, qual, with_check
   from pg_policies
  where schemaname = 'public'
    and (roles && array['anon', 'public']::name[])
-   and (coalesce(qual, 'true') = 'true' or coalesce(with_check, 'true') = 'true')
+   and (
+     -- reads, updates and deletes of every row
+     (cmd <> 'INSERT' and coalesce(qual, 'true') = 'true')
+     -- writes of any row (an UPDATE without WITH CHECK reuses USING)
+     or (cmd in ('INSERT', 'UPDATE', 'ALL') and coalesce(with_check, qual, 'true') = 'true')
+   )
  order by tablename, policyname;
 
 -- 3. SECURITY DEFINER functions in public without a fixed search_path.
