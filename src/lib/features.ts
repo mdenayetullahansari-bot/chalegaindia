@@ -14,6 +14,7 @@
  * - foodDiary        → supabase/migrations/20261203130000_food_log_entries.sql
  * - familyCircle     → supabase/migrations/20261204100000_family_health_circle.sql
  * - communityChallenges → supabase/migrations/20261204120000_community_challenges.sql
+ * - accountDeletion  → supabase/migrations/20261205090000_account_deletion.sql
  * - communityEvents  → supabase/migrations/20261204140000_community_events.sql
  *
  * While a switch is off, its entry points are hidden and its screens show a
@@ -84,6 +85,11 @@ export const FEATURES = {
   fitnessProgrammes: true,
   /** Community health events (Milestone 7). Its migration is applied in production (2026-12-04). */
   communityEvents: true,
+  /**
+   * "Delete my account" in More (Milestone 8). Needs
+   * 20261205090000_account_deletion.sql applied; off until then.
+   */
+  accountDeletion: false,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;
