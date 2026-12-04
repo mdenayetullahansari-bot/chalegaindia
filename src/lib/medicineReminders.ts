@@ -25,7 +25,7 @@ import { requireOptionalNativeModule } from 'expo';
 
 import { supabase } from '@/lib/supabase';
 
-type NotificationsModule = typeof import('expo-notifications');
+export type NotificationsModule = typeof import('expo-notifications');
 
 export type Medicine = {
   id: string;
@@ -54,7 +54,8 @@ const storageKey = (userId: string) => `medicines.v1.${userId}`;
 
 let cached: NotificationsModule | null | undefined;
 
-function loadNotifications(): NotificationsModule | null {
+/** The expo-notifications module, or null when this app build doesn't include it. */
+export function loadNotifications(): NotificationsModule | null {
   if (cached !== undefined) return cached;
   cached = null;
   if (Platform.OS === 'web') return cached;
@@ -102,7 +103,7 @@ export function formatTime(hhmm: string): string {
 
 /* Storage -------------------------------------------------------------- */
 
-async function currentUserId(): Promise<string | null> {
+export async function currentUserId(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
   return data.session?.user.id ?? null;
 }
