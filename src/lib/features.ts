@@ -65,6 +65,11 @@ export const FEATURES = {
    * hide the setting.
    */
   appLock: true,
+  /**
+   * "Today's plan" on the Health tab: suggestions from fixed rules
+   * (src/lib/health/rules.ts) using data the app already has. No new tables.
+   */
+  dailyPlan: true,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;
