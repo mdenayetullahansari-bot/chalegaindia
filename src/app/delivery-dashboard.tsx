@@ -18,7 +18,13 @@ import {
   updateMyDeliveryJobStatus,
   markMyCODOrderCollected,
 } from '@/services/deliveryService';
-import { startDeliveryLocationTracking, stopDeliveryLocationTracking } from '@/services/deliveryLocation';
+import {
+  LocationDisclosureNeeded,
+  acceptLocationDisclosure,
+  startDeliveryLocationTracking,
+  stopDeliveryLocationTracking,
+} from '@/services/deliveryLocation';
+import { LocationDisclosure } from '@/components/LocationDisclosure';
 import {
   AppText,
   Button,
@@ -58,6 +64,7 @@ export default function DeliveryDashboard() {
   const [deliveryActionError, setDeliveryActionError] = useState('');
   const [deliveryActionLoading, setDeliveryActionLoading] = useState('');
   const [loadError, setLoadError] = useState('');
+  const [showDisclosure, setShowDisclosure] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -144,6 +151,10 @@ export default function DeliveryDashboard() {
       } else {
         setAvailabilityError(error?.message || 'Live location could not be refreshed.');
       }
+      if (error instanceof LocationDisclosureNeeded) {
+        setShowDisclosure(true);
+        return;
+      }
       Alert.alert(
         'Location required',
         error?.message || 'Live location is required while you are online.'
@@ -209,6 +220,10 @@ export default function DeliveryDashboard() {
       await setMyDeliveryAvailability('online');
       setPartner(prev => prev ? { ...prev, availability: 'online' } : prev);
     } catch (error: any) {
+      if (error instanceof LocationDisclosureNeeded) {
+        setShowDisclosure(true);
+        return;
+      }
       const message = error?.message || 'Please allow location access and try again.';
       setAvailabilityError(message);
       Alert.alert('Could not change availability', message);
@@ -451,6 +466,15 @@ export default function DeliveryDashboard() {
 
   return (
     <Screen edges={['top', 'bottom']} header={header} refreshing={false} onRefresh={load}>
+      <LocationDisclosure
+        visible={showDisclosure}
+        onNotNow={() => setShowDisclosure(false)}
+        onContinue={async () => {
+          setShowDisclosure(false);
+          await acceptLocationDisclosure();
+          await changeAvailability();
+        }}
+      />
       {/* Status */}
       <Card variant="hero" style={styles.hero}>
         <View style={styles.rowBetween}>

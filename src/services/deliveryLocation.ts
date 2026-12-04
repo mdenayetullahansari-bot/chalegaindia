@@ -1,10 +1,36 @@
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 
 import { supabase } from '@/lib/supabase';
 
 export const DELIVERY_LOCATION_TASK = 'chalega-delivery-location';
+
+// Google Play requires a prominent in-app disclosure before asking for
+// background location. The person must accept it (Continue) before the
+// app asks Android for any location permission for deliveries.
+const DISCLOSURE_KEY = 'delivery.locationDisclosure.v1';
+
+/** Thrown when the disclosure must be shown before asking for location. */
+export class LocationDisclosureNeeded extends Error {
+  constructor() {
+    super('Please read how Chalega uses your location before going online.');
+    this.name = 'LocationDisclosureNeeded';
+  }
+}
+
+export async function hasAcceptedLocationDisclosure(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(DISCLOSURE_KEY)) === 'accepted';
+  } catch {
+    return false;
+  }
+}
+
+export async function acceptLocationDisclosure(): Promise<void> {
+  await AsyncStorage.setItem(DISCLOSURE_KEY, 'accepted');
+}
 
 let webLocationSubscription: Location.LocationSubscription | null = null;
 
@@ -63,6 +89,13 @@ export async function stopDeliveryLocationTracking(): Promise<void> {
 export async function startDeliveryLocationTracking(): Promise<{
   backgroundEnabled: boolean;
 }> {
+  // On phones, show the disclosure first unless background location is
+  // already allowed (for example, accepted before this check existed).
+  if (Platform.OS !== 'web' && !(await hasAcceptedLocationDisclosure())) {
+    const existing = await Location.getBackgroundPermissionsAsync();
+    if (!existing.granted) throw new LocationDisclosureNeeded();
+  }
+
   const foreground = await Location.requestForegroundPermissionsAsync();
 
   if (!foreground.granted) {

@@ -28,12 +28,14 @@ found, why it matters, and what fixes it. Items are in the order to fix them.
    - Delivery partners are asked for background location with no explanation screen first (`src/services/deliveryLocation.ts`).
    - Google Play requires a prominent in-app disclosure before that request, plus a declaration form with a video.
    - Fix: add a short screen saying what is collected, when, and why, with "Continue" and "Not now", before calling `requestBackgroundPermissionsAsync`.
+   - **Done:** `src/components/LocationDisclosure.tsx`, shown before any delivery location request until accepted. Still to do: the Play Console location declaration and its video.
 
 ## Should fix soon after
 
 5. **Crash screen.**
    - A crash while drawing a screen shows a blank or red screen, because there is no error boundary.
    - Fix: add expo-router's `ErrorBoundary` export to `src/app/_layout.tsx` with a "Try again" button.
+   - **Done:** `src/components/CrashScreen.tsx`, with "Try again" and "Go to Home".
    - Remote crash reporting (for example Sentry's free tier) is a separate decision, because it sends device data to a third party.
 6. **Type check in CI.** Added in this change (`.github/workflows/typecheck.yml`). It runs `tsc` on every pull request.
 7. **Ads in a health app.**
