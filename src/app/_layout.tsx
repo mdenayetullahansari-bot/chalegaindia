@@ -34,6 +34,9 @@ import { restoreAllReminders } from '@/lib/reminders';
 import { BRAND } from '@/lib/brand';
 import { colors } from '@/ui/tokens';
 
+// A screen that crashes while drawing shows this instead of a blank screen.
+export { CrashScreen as ErrorBoundary } from '@/components/CrashScreen';
+
 // Make "/" always open Home, even when other routes are registered first.
 export const unstable_settings = {
   initialRouteName: 'index',
