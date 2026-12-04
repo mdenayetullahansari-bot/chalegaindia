@@ -272,6 +272,16 @@ export default function MoreScreen() {
             onPress={() => goTo('/family-circle')}
           />
         ) : null}
+        {FEATURES.communityEvents ? (
+          <ListRow
+            divider
+            icon="calendar"
+            tone="info"
+            title="Community events"
+            subtitle="Free health camps, walks, yoga and talks"
+            onPress={() => goTo('/events')}
+          />
+        ) : null}
         {FEATURES.communityChallenges ? (
           <ListRow
             divider

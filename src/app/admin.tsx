@@ -48,6 +48,9 @@ const SECTIONS: { title: string; items: { icon: IconName; tone: Tone; title: str
       ...(FEATURES.walkGroups
         ? [{ icon: 'walk' as IconName, tone: 'success' as Tone, title: 'Walk groups', sub: 'Approve community walk groups', path: '/admin-walk-groups' as Href }]
         : []),
+      ...(FEATURES.communityEvents
+        ? [{ icon: 'calendar' as IconName, tone: 'info' as Tone, title: 'Community events', sub: 'Publish free health camps, walks and talks', path: '/admin-events' as Href }]
+        : []),
     ],
   },
   {
