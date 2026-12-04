@@ -377,7 +377,8 @@ export default function HealthHistoryScreen() {
                 {range} vs the 7 days before
               </AppText>
             </View>
-            {report.map((r) => (
+            {/* Rows with no data in either week only add noise. */}
+            {report.filter((r) => r.value !== '—' || r.previous !== null).map((r) => (
               <View
                 key={r.id}
                 style={[styles.reportRow, styles.divider]}
