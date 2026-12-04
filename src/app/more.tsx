@@ -262,6 +262,16 @@ export default function MoreScreen() {
             onPress={() => goTo('/walk-groups')}
           />
         ) : null}
+        {FEATURES.familyCircle ? (
+          <ListRow
+            divider
+            icon="people"
+            tone="primary"
+            title="Family Health Circle"
+            subtitle="See your family’s steps and cheer each other on"
+            onPress={() => goTo('/family-circle')}
+          />
+        ) : null}
         {FEATURES.elderCheckIn ? (
           <ListRow
             divider

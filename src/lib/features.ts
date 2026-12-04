@@ -12,6 +12,7 @@
  * - remoteCatalog    → supabase/migrations/20261202100000_product_catalog.sql
  *                      (and create_chalega_order reading prices from it)
  * - foodDiary        → supabase/migrations/20261203130000_food_log_entries.sql
+ * - familyCircle     → supabase/migrations/20261204100000_family_health_circle.sql
  *
  * While a switch is off, its entry points are hidden and its screens show a
  * "not available yet" state instead of calling the database.
@@ -70,6 +71,8 @@ export const FEATURES = {
    * (src/lib/health/rules.ts) using data the app already has. No new tables.
    */
   dailyPlan: true,
+  /** Family Health Circle (Milestone 7). Off until its migration is applied. */
+  familyCircle: false,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;
