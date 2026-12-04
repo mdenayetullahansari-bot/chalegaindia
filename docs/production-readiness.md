@@ -58,10 +58,12 @@ found, why it matters, and what fixes it. Items are in the order to fix them.
     - 59 warnings.
     - Run with `npx expo lint`.
 12. **Logging:** 146 `console.log` calls. Some print error objects that can include personal details. Remove them from release builds, for example with `babel-plugin-transform-remove-console`.
+    - **Done:** `src/lib/releaseLogging.ts` silences `log`, `info`, `debug` and `warn` in release builds. `console.error` stays on.
 13. **Exact alarms:**
     - Android 14 turns `SCHEDULE_EXACT_ALARM` off by default.
     - Check that medicine and appointment reminders still arrive when it is off.
     - Explain the permission in the Play listing.
+    - **Checked:** when the permission is off, expo-notifications falls back to an inexact alarm (`ExpoSchedulingDelegate.setupAlarm`), so reminders still arrive, sometimes a few minutes late. The Medicines screen already tells people how to turn on "Alarms & reminders". No code change needed. The app uses `SCHEDULE_EXACT_ALARM`, which the user grants, not the restricted `USE_EXACT_ALARM`.
 14. **Supabase plan.**
     - The project is on the free plan: it pauses after a week with no activity, and has limited backups.
     - Before real users rely on stored data, decide on backups. Paid plans include daily backups.
