@@ -124,7 +124,7 @@ const WELLNESS_TOOLS: {
   tone: Tone;
   title: string;
   description: string;
-  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi' | '/health-profile' | '/body-measurements' | '/food-diary' | '/medicines' | '/health-reminders';
+  route: '/health-history' | '/breathing' | '/stretch-break' | '/bmi' | '/health-profile' | '/body-measurements' | '/food-diary' | '/medicines' | '/health-reminders' | '/sleep';
 }[] = [
   {
     icon: 'stats-chart',
@@ -177,6 +177,18 @@ const WELLNESS_TOOLS: {
           title: 'Food diary',
           description: 'Log meals; see calories and macros.',
           route: '/food-diary' as const,
+        },
+      ]
+    : []),
+  // Sleep log, kept on this phone.
+  ...(FEATURES.sleepLog
+    ? [
+        {
+          icon: 'moon' as IconName,
+          tone: 'info' as Tone,
+          title: 'Sleep log',
+          description: 'Bedtimes, wake-ups and your sleep history.',
+          route: '/sleep' as const,
         },
       ]
     : []),

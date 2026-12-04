@@ -47,6 +47,8 @@ export const FEATURES = {
    * notifications. Same build requirement as medicineReminders.
    */
   careReminders: true,
+  /** Sleep log and history, kept on this phone (no server table). */
+  sleepLog: true,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;
