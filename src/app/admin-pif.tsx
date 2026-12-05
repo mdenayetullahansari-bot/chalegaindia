@@ -28,6 +28,7 @@ import {
   kolkataToday,
   listPifBaskets,
 } from '@/services/payItForwardService';
+import { adminMarkPifGiftRefunded } from '@/services/pifGiftService';
 import { errorMessage } from '@/services/skillsService';
 import {
   AppText,
@@ -230,13 +231,46 @@ function DonationsTab({ summary, donations, onChanged }: { summary: PifSummary; 
                   {d.note ? ` · ${d.note}` : ''}
                 </AppText>
               </View>
-              <AdminStatus status={d.status} />
+              <View style={styles.refundCol}>
+                <AdminStatus status={d.status} />
+                {FEATURES.payItForwardPayments && d.source === 'basket' && d.status === 'confirmed' && d.reference ? (
+                  <RefundGiftButton orderId={d.reference} onChanged={onChanged} />
+                ) : null}
+              </View>
             </View>
           ))}
         </Card>
       )}
     </>
   );
+}
+
+/**
+ * A bought basket (gift order). The money is refunded in the Razorpay
+ * dashboard; this records it, so the ledger and the buyer's order show it.
+ * The server allows it only while every basket of the order is still waiting.
+ */
+function RefundGiftButton({ orderId, onChanged }: { orderId: string; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false);
+
+  const refund = async () => {
+    const ok = await confirmAction(
+      `First refund order ${orderId} in the Razorpay dashboard. Then mark every basket in this order as refunded? This can’t be undone.`,
+      'Mark refunded',
+    );
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await adminMarkPifGiftRefunded(orderId);
+      onChanged();
+    } catch (e) {
+      notify(errorMessage(e, 'Could not mark the order refunded.'), 'Not refunded');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <Button label="Mark refunded" variant="ghost" size="sm" loading={busy} onPress={refund} />;
 }
 
 /* ------------------------------------------------------------------ */
@@ -601,6 +635,7 @@ function PlannedCard({ delivery: d, onChanged }: { delivery: PifDistribution; on
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  refundCol: { alignItems: 'flex-end', gap: space.xs },
   bold: { fontWeight: '700' },
   mt8: { marginTop: space.sm },
   mt16: { marginTop: space.lg },

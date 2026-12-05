@@ -28,13 +28,14 @@ export const FEATURES = {
   /** Read products and prices from the database instead of the built-in list. */
   remoteCatalog: true,
   /** Pay It Forward board, beneficiaries and deliveries (20261202110000_pay_it_forward.sql). */
-  payItForward: false,
+  payItForward: true,
   /**
-   * In-app giving (round-up, gift a basket, any amount). Needs a registered NGO
-   * partner, Razorpay approval for donations, and a checkout change. Until then
-   * the giving options show "opens soon" and donations are recorded by admins.
+   * Buy a Pay It Forward basket for a neighbour (20261203110000_pif_basket_gifts.sql).
+   * A normal Chalega sale paid with Razorpay, not a donation, so no NGO is needed.
+   * Off: the board says donations are received by a partner and recorded by admins.
+   * Round-up and "give any amount" (real donations) would need a registered NGO.
    */
-  payItForwardPayments: false,
+  payItForwardPayments: true,
   /**
    * Food diary: home foods and Open Food Facts barcode lookup
    * (20261203130000_food_log_entries.sql). Calories and macros only.
