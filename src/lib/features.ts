@@ -26,7 +26,7 @@ export const FEATURES = {
   elderCheckIn: true,
   walkGroups: true,
   /** Read products and prices from the database instead of the built-in list. */
-  remoteCatalog: false,
+  remoteCatalog: true,
   /** Pay It Forward board, beneficiaries and deliveries (20261202110000_pay_it_forward.sql). */
   payItForward: false,
   /**
