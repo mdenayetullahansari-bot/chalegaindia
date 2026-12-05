@@ -3,7 +3,10 @@ import { StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 import { supabase } from '@/lib/supabase';
+import { localUserId } from '@/lib/localUser';
 import { AajKolkataCard } from '@/components/home/AajKolkataCard';
 import { FEATURES } from '@/lib/features';
 import {
@@ -178,6 +181,56 @@ async function fetchHomeData(): Promise<HomeData> {
   };
 }
 
+/* Last good numbers, kept on the phone per account ------------------ */
+
+type SavedHome = { data: HomeData; savedAt: string };
+
+const savedKey = (userId: string) => `home.v1.${userId}`;
+
+async function saveHome(data: HomeData) {
+  if (!data.signedIn) return;
+  try {
+    const userId = await localUserId();
+    if (!userId) return;
+    const saved: SavedHome = { data, savedAt: new Date().toISOString() };
+    await AsyncStorage.setItem(savedKey(userId), JSON.stringify(saved));
+  } catch {
+    // Saving is a convenience; Home works without it.
+  }
+}
+
+/**
+ * The numbers saved by the last good load, for when the app opens without a
+ * working connection. Day-specific numbers from an earlier day are cleared so
+ * yesterday's steps are never shown as today's.
+ */
+async function readSavedHome(): Promise<SavedHome | null> {
+  try {
+    const userId = await localUserId();
+    if (!userId) return null;
+    const raw = await AsyncStorage.getItem(savedKey(userId));
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as SavedHome;
+    if (!saved?.data?.signedIn || typeof saved.savedAt !== 'string') return null;
+    const sameDay = new Date(saved.savedAt).toDateString() === new Date().toDateString();
+    if (sameDay) return saved;
+    return {
+      savedAt: saved.savedAt,
+      data: { ...saved.data, steps: 0, water: 0, mood: '', activity: '', sleep: '' },
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** "9:14 pm", or "4 Dec, 9:14 pm" for an earlier day. */
+function savedAtLabel(iso: string): string {
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === new Date().toDateString()) return time;
+  return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${time}`;
+}
+
 /**
  * Canonical Health Score — same model as the Health tab.
  * Walking 30 · Hydration 20 · Mood 15 · Activity 15 · Sleep 10 · Streak 5 · Check-in 5
@@ -209,18 +262,39 @@ export default function HomeScreen() {
   const [data, setData] = useState<HomeData>(EMPTY);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [refreshing, setRefreshing] = useState(false);
+  /** When set, the numbers shown are not fresh: the time they were saved. */
+  const [staleSince, setStaleSince] = useState<string | null>(null);
   const hasLoaded = useRef(false);
+  const lastGoodAt = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       const next = await fetchHomeData();
       setData(next);
       setStatus('ready');
+      setStaleSince(null);
       hasLoaded.current = true;
+      lastGoodAt.current = new Date().toISOString();
+      void saveHome(next);
     } catch (error) {
       console.log('Could not load Chalega home data:', error);
-      // Keep showing the last good data on a background refresh failure.
-      if (!hasLoaded.current) setStatus('error');
+      if (hasLoaded.current) {
+        // Keep showing the last good numbers, and say they are not fresh.
+        setStaleSince((prev) => prev ?? lastGoodAt.current);
+        return;
+      }
+      // Opened without a working connection: show the numbers saved on
+      // this phone by the last good load, if there are any.
+      const saved = await readSavedHome();
+      if (saved) {
+        setData(saved.data);
+        setStatus('ready');
+        setStaleSince(saved.savedAt);
+        hasLoaded.current = true;
+        lastGoodAt.current = saved.savedAt;
+        return;
+      }
+      setStatus('error');
     }
   }, []);
 
@@ -273,6 +347,22 @@ export default function HomeScreen() {
           </AppText>
         </Card>
       </View>
+
+      {staleSince && status === 'ready' ? (
+        <Card
+          variant="muted"
+          onPress={onRefresh}
+          accessibilityLabel="Can't refresh right now. Tap to try again"
+          style={styles.staleNote}
+        >
+          <View style={styles.rowGap}>
+            <Ionicons name="cloud-offline-outline" size={18} color={colors.textMuted} />
+            <AppText variant="caption" tone="muted" style={styles.flex}>
+              Can’t refresh right now. Showing your numbers from {savedAtLabel(staleSince)}. Tap to try again.
+            </AppText>
+          </View>
+        </Card>
+      ) : null}
 
       {status === 'error' ? (
         <Card>
@@ -520,6 +610,7 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  staleNote: { marginBottom: space.md },
   bold: { fontWeight: '700' },
   tabular: { fontVariant: ['tabular-nums'] },
   mt4: { marginTop: space.xs },
