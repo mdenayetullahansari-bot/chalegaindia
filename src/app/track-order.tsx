@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
@@ -8,6 +8,7 @@ import {
 } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { isPifGiftOrder } from '@/services/pifGiftService';
+import { enableOrderUpdates, getPushPermission, type PushPermission } from '@/lib/pushNotifications';
 import {
   AppText,
   Button,
@@ -65,6 +66,57 @@ const STATUS = {
   COMPLETED: 'Completed',
   CANCELLED: 'Cancelled',
 };
+
+/** Offers order notifications while an order is still on its way. */
+function OrderUpdatesCard() {
+  const [permission, setPermission] = useState<PushPermission | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [justEnabled, setJustEnabled] = useState(false);
+
+  useEffect(() => {
+    getPushPermission()
+      .then(setPermission)
+      .catch(() => setPermission('unavailable'));
+  }, []);
+
+  if (justEnabled) {
+    return (
+      <Card variant="muted" style={styles.mt12}>
+        <AppText variant="caption" tone="muted">
+          Done. We’ll send a notification when your order is prepared, on its way, delivered or cancelled.
+        </AppText>
+      </Card>
+    );
+  }
+
+  if (permission !== 'undetermined') return null;
+
+  const turnOn = async () => {
+    setBusy(true);
+    try {
+      const result = await enableOrderUpdates();
+      setPermission(result);
+      if (result === 'granted') setJustEnabled(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card style={styles.mt12}>
+      <View style={styles.updatesRow}>
+        <IconBadge name="notifications" tone="primary" />
+        <View style={styles.flex}>
+          <AppText variant="bodyStrong">Get updates on this order</AppText>
+          <AppText variant="caption" tone="muted">
+            A notification when it’s on its way and when it arrives.
+          </AppText>
+        </View>
+      </View>
+      <Button label="Turn on" variant="secondary" fullWidth loading={busy} onPress={turnOn} style={styles.mt12} />
+    </Card>
+  );
+}
 
 export default function TrackOrderScreen() {
   const router = useRouter();
@@ -484,6 +536,10 @@ export default function TrackOrderScreen() {
         </View>
       </Card>
 
+      {!isCancelled && order.status !== STATUS.DELIVERED && order.status !== STATUS.COMPLETED ? (
+        <OrderUpdatesCard />
+      ) : null}
+
       {/* Timeline */}
       <AppText variant="heading" accessibilityRole="header" style={styles.section}>
         Order status
@@ -565,6 +621,7 @@ export default function TrackOrderScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  updatesRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   tabular: { fontVariant: ['tabular-nums'] },
   mt12: { marginTop: space.md },
   hero: { padding: space.xl, borderRadius: radius.xl },
