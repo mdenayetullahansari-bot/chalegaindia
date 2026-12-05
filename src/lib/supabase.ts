@@ -23,6 +23,11 @@ const storage =
  * sign-out or token refresh on a flaky connection) would block every later
  * request until the app restarts. Give every request a time limit so a stalled
  * one fails and frees the lock instead.
+ *
+ * Aborting only cancels the one request. On Android, a connection left dead
+ * by a mobile-network switch would stay pooled and stall the next requests
+ * too; modules/network-recovery drops such connections natively. Requests are
+ * never retried here: orders and payments must stay single-shot.
  */
 const REQUEST_TIMEOUT_MS = 30000;
 
