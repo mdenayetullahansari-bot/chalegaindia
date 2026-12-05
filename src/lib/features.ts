@@ -21,7 +21,7 @@
  * "not available yet" state instead of calling the database.
  */
 export const FEATURES = {
-  wardSkills: false,
+  wardSkills: true,
   bazaarPrices: true,
   elderCheckIn: true,
   walkGroups: true,
