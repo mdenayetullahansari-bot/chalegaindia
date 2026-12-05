@@ -31,6 +31,16 @@ const REWARDED_AD_UNIT_ID =
       ? 'ca-app-pub-7471260232247954/1235093912'
       : 'ca-app-pub-7471260232247954/6487420596';
 
+/** The server credits at most this many rewarded ads per person per day. */
+export const REWARDED_ADS_PER_DAY = 5;
+
+/** Thrown when today's rewarded-ad limit is already used. */
+export class AdDailyLimitError extends Error {
+  constructor() {
+    super(`You've earned points from ${REWARDED_ADS_PER_DAY} ads today. Come back tomorrow for more.`);
+  }
+}
+
 const POLL_ATTEMPTS = 15;
 const POLL_INTERVAL_MS = 1000;
 
@@ -196,7 +206,7 @@ export const createRewardedAd = (): RewardedAdController | null => {
     for (let attempt = 0; attempt < POLL_ATTEMPTS; attempt += 1) {
       const { data, error } = await supabase
         .from('chalega_reward_events')
-        .select('id, status, coins')
+        .select('id, status, coins, metadata')
         .eq('user_id', user.id)
         .eq('event_type', 'rewarded_ad')
         .filter(
@@ -217,6 +227,8 @@ export const createRewardedAd = (): RewardedAdController | null => {
       }
 
       if (data?.status === 'rejected') {
+        const reason = (data.metadata as { reason?: unknown } | null)?.reason;
+        if (reason === 'daily_limit') throw new AdDailyLimitError();
         throw new Error('The ad reward was rejected.');
       }
 
