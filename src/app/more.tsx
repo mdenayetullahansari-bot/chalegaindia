@@ -410,8 +410,18 @@ export default function MoreScreen() {
             onPress={() => goTo('/profile-settings')}
           />
         ) : null}
+        {Platform.OS !== 'web' ? (
+          <ListRow
+            divider={!guestMode}
+            icon="cloud-download"
+            tone="neutral"
+            title="Back up health data"
+            subtitle="Save or restore what's kept on this phone"
+            onPress={() => goTo('/health-backup')}
+          />
+        ) : null}
         <ListRow
-          divider={!guestMode}
+          divider={!guestMode || Platform.OS !== 'web'}
           icon="shield-checkmark"
           tone="neutral"
           title="Privacy policy"

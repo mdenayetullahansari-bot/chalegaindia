@@ -44,8 +44,8 @@ found, why it matters, and what fixes it. Items are in the order to fix them.
    - Fix: ask for non-personalised ads only (`requestNonPersonalizedAdsOnly: true`), keep ads off health screens, and declare advertising in the Data safety form.
    - **Done:** non-personalised ads only (`src/lib/rewardedAds.ts`). Still to do: the Data safety form.
    - Under India's DPDP Act, ads that use personal data need the person's consent.
-8. **Phone-only health data is lost on uninstall or a new phone.** Screens already say so. Later, consider an export, such as a PDF or a file the user keeps.
-9. **Features still switched off.** These need a decision each: apply and test the migration, or leave them out of the release. They are hidden, so they don't block it.
+8. **Phone-only health data is lost on uninstall or a new phone.** Done: More → Back up health data saves a JSON file to a folder the person picks and restores it on a new phone (`src/app/health-backup.tsx`). It is not encrypted, which the screen says. Document photos and app lock are not included.
+9. **Features still switched off.** Done: every flag in `src/lib/features.ts` is now on, each after its migration was applied and tested live.
    - `wardSkills`, `bazaarPrices`, `elderCheckIn`, `walkGroups`, `remoteCatalog`, `payItForward`, `payItForwardPayments`
 10. **Clinical review.** A clinician should review:
     - the health education topics (`src/lib/health/education.ts`)
