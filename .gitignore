@@ -101,3 +101,6 @@ ward-rpc.txt
 
 # Deno (npm is the package manager; see AGENTS.md)
 deno.lock
+
+# Gradle output of local Expo modules
+/modules/*/android/build
