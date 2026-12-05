@@ -22,7 +22,7 @@
  */
 export const FEATURES = {
   wardSkills: false,
-  bazaarPrices: false,
+  bazaarPrices: true,
   elderCheckIn: true,
   walkGroups: true,
   /** Read products and prices from the database instead of the built-in list. */
