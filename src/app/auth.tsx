@@ -116,7 +116,8 @@ export default function AuthScreen() {
     if (!url) return;
 
     try {
-      console.log('AUTH DEEP LINK:', url);
+      // Only the path: the query and #fragment can hold sign-in tokens.
+      console.log('AUTH DEEP LINK:', url.split(/[?#]/)[0]);
 
       const parsed = Linking.parse(url);
       let params: Record<string, any> = parsed.queryParams || {};
@@ -349,7 +350,7 @@ export default function AuthScreen() {
           });
 
         console.log('Login result:', {
-          user: data.user?.email,
+          signedIn: Boolean(data.user),
           error: error?.message,
         });
 
