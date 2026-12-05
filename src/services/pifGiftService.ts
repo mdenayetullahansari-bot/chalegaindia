@@ -121,9 +121,13 @@ export async function buyPifGift(basketId: string, quantity: number): Promise<{ 
     throw new PifGiftError('web', 'Buying a basket is available in the Chalega Android app.');
   }
 
+  // The sign-in saved on this phone, not a server round trip: on a slow
+  // connection that call can fail and would look like "not signed in".
+  // The server refuses guests itself (create_pif_gift_order).
   const {
-    data: { user },
-  } = await supabase.auth.getUser();
+    data: { session },
+  } = await supabase.auth.getSession();
+  const user = session?.user;
   if (!user || user.is_anonymous) {
     throw new PifGiftError('guest', 'Please create a Chalega account to buy a basket.');
   }
@@ -135,7 +139,13 @@ export async function buyPifGift(basketId: string, quantity: number): Promise<{ 
   });
   if (createError) {
     console.error('Pay It Forward: create order failed', createError);
-    throw new PifGiftError('start', createError.message || 'We could not start your order. Please try again.');
+    const slow = /abort|network request failed|failed to fetch|timed? ?out/i.test(createError.message || '');
+    throw new PifGiftError(
+      'start',
+      slow
+        ? 'The connection is slow or offline. Nothing was charged. Please try again.'
+        : createError.message || 'We could not start your order. Please try again.',
+    );
   }
   const row = ((created ?? [])[0] ?? null) as { id?: string; order_id?: string; total?: number } | null;
   if (!row?.id || !row.order_id) {

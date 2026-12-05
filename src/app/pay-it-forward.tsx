@@ -90,7 +90,8 @@ function PayItForward() {
         getMyPifImpact().catch(() => null),
         gifts ? getPifGiftSummary().catch(() => null) : Promise.resolve(null),
         gifts ? listMyPifGifts().catch(() => []) : Promise.resolve([]),
-        gifts ? supabase.auth.getUser().then((r) => r.data.user).catch(() => null) : Promise.resolve(null),
+        // Saved sign-in, so a slow connection doesn't make a member look like a guest.
+        gifts ? supabase.auth.getSession().then((r) => r.data.session?.user ?? null).catch(() => null) : Promise.resolve(null),
       ]);
       setSummary(s);
       setMonths(m);
@@ -309,7 +310,9 @@ function PayItForward() {
       <SectionHeader title="How it works" />
       <Card>
         {[
-          { icon: 'basket' as IconName, title: 'Baskets, not cash', copy: 'Donations buy essentials from the Bazaar, delivered to the door by Chalega partners.' },
+          { icon: 'basket' as IconName, title: 'Baskets, not cash', copy: FEATURES.payItForwardPayments
+            ? 'Every basket bought here is filled with essentials from the Bazaar and delivered to the door by Chalega partners.'
+            : 'Donations buy essentials from the Bazaar, delivered to the door by Chalega partners.' },
           { icon: 'shield-checkmark' as IconName, title: 'Verified, not self-declared', copy: 'BPL ration cards, UDID disability cards, widow pension cards and children’s home registrations are checked before anyone is helped.' },
           { icon: 'eye-off' as IconName, title: 'Dignity first', copy: 'We never show names or photos of the people who receive help. Only totals are public.' },
           { icon: 'key' as IconName, title: 'Confirmed on delivery', copy: 'Each basket counts as given only when the recipient shares their 4-digit code.' },
