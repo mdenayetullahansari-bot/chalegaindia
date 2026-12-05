@@ -23,7 +23,7 @@
 export const FEATURES = {
   wardSkills: false,
   bazaarPrices: false,
-  elderCheckIn: false,
+  elderCheckIn: true,
   walkGroups: false,
   /** Read products and prices from the database instead of the built-in list. */
   remoteCatalog: false,
