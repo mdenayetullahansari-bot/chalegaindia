@@ -4,7 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { supabase } from '../lib/supabase';
-import { createRewardedAd } from '@/lib/rewardedAds';
+import { AdDailyLimitError, createRewardedAd } from '@/lib/rewardedAds';
 import { withTimeout } from '@/lib/withTimeout';
 import { getLevel } from '@/lib/levels';
 import {
@@ -267,7 +267,10 @@ export default function RewardsScreen() {
     } catch (error) {
       console.warn('[REWARDED AD] Error:', error);
 
-      if (error instanceof Error && /sign in/i.test(error.message)) {
+      if (error instanceof AdDailyLimitError) {
+        setAdStatus('error');
+        Alert.alert('Daily limit reached', error.message);
+      } else if (error instanceof Error && /sign in/i.test(error.message)) {
         signInRequired = true;
         setAdStatus('sign-in');
         Alert.alert(
