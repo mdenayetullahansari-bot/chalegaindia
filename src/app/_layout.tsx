@@ -10,7 +10,9 @@ import {
   Tabs,
   Redirect,
   usePathname,
+  useRouter,
 } from 'expo-router';
+import type { Href } from 'expo-router';
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,6 +36,7 @@ import {
 } from '@/lib/guest-session';
 
 import { restoreAllReminders } from '@/lib/reminders';
+import { listenForNotificationTaps, registerPushIfAllowed } from '@/lib/pushNotifications';
 import { BRAND } from '@/lib/brand';
 import { colors } from '@/ui/tokens';
 
@@ -57,6 +60,7 @@ function tabIcon(
 export default function RootLayout() {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
+  const router = useRouter();
 
   const [
     session,
@@ -95,6 +99,10 @@ export default function RootLayout() {
         );
       }
 
+      if (data.session && !data.session.user.is_anonymous) {
+        void registerPushIfAllowed();
+      }
+
       if (mounted) {
         setSession(data.session);
         setGuestMode(isGuest);
@@ -121,6 +129,9 @@ export default function RootLayout() {
             // Deferred: Supabase calls made inside this callback can deadlock.
             setTimeout(() => {
               void restoreAllReminders();
+              if (newSession && !newSession.user.is_anonymous) {
+                void registerPushIfAllowed();
+              }
             }, 0);
           }
         }
@@ -138,6 +149,12 @@ export default function RootLayout() {
       unsubscribeGuest();
     };
   }, []);
+
+  // Tapping an order notification opens that order.
+  useEffect(
+    () => listenForNotificationTaps((url) => router.push(url as Href)),
+    [router],
+  );
 
   if (loading) {
     return (

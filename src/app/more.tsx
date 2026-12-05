@@ -13,6 +13,7 @@ import { FEATURES } from '@/lib/features';
 import { supabase } from '@/lib/supabase';
 import { relock } from '@/lib/appLock';
 import { cancelAllReminders, restoreAllReminders } from '@/lib/reminders';
+import { unregisterPush } from '@/lib/pushNotifications';
 import {
   AppText,
   Button,
@@ -103,6 +104,8 @@ export default function MoreScreen() {
     setSigningOut(true);
     // Reminders belong to one person; stop them before anyone else signs in here.
     await cancelAllReminders();
+    // Stop this person's order updates on this phone (needs the session).
+    await unregisterPush();
     relock();
     const { error } = await supabase.auth.signOut();
     setSigningOut(false);
