@@ -282,9 +282,16 @@ export const requestStatusTone: Record<
   done: 'success',
 };
 
-/** Supabase raises plain messages from the functions; show them as-is. */
+/**
+ * Supabase raises plain messages from the functions; show them as-is.
+ * Timeouts and lost connections come through as technical text
+ * ("AbortError: Aborted", "Network request failed"), so say that plainly.
+ */
 export const errorMessage = (error: unknown, fallback: string) => {
   const message =
     error && typeof error === 'object' && 'message' in error ? String((error as { message: unknown }).message) : '';
+  if (/abort|network request failed|failed to fetch|timed? ?out/i.test(message)) {
+    return 'The connection is slow or offline. Check it and try again.';
+  }
   return message && message.length < 200 ? message : fallback;
 };
