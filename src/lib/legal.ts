@@ -23,7 +23,7 @@ export const LEGAL_CONTACT = {
   email: 'chalegakolkata@gmail.com',
 };
 
-export const LAST_UPDATED = '4 December 2026';
+export const LAST_UPDATED = '5 December 2026';
 
 export const PRIVACY_URL = 'https://chalegaindia.vercel.app/privacy';
 export const TERMS_URL = 'https://chalegaindia.vercel.app/terms';
@@ -50,7 +50,7 @@ export function privacySections(): LegalSection[] {
       title: 'What stays on your phone',
       body: [
         'Some health features keep everything on your phone. We never receive this information, and it is lost if you uninstall the app or change phones:',
-        '• Sleep log, mood journal and food diary',
+        '• Sleep log and mood journal',
         '• Medical records, medicines and their reminders',
         '• Medical documents and photos you add',
         '• Fitness programme progress',
@@ -62,7 +62,8 @@ export function privacySections(): LegalSection[] {
       body: [
         '• Account: your email address and password (stored only in a scrambled form we cannot read).',
         '• Profile: your name, username, area or ward, age, gender, height and daily step goal, if you add them.',
-        '• Activity: daily step counts (counted by your phone’s motion sensor), daily health check-ins, missions, points, rewards, competitions, challenges you join, walk groups, family circles and events you say you’re going to.',
+        '• Activity: daily step counts (counted by your phone’s motion sensor), missions, points, rewards, competitions, challenges you join, walk groups, family circles and events you say you’re going to.',
+        '• Health, if you add it: your date of birth, activity level, health goal, target weight, and water and sleep goals; measurements you log (weight, waist, blood pressure, resting heart rate, blood glucose and any note); your food diary (what you ate, how much and at which meal); and daily check-ins (mood, water, sleep and activity). We use these only for the health features you use. Family circle members see only what you choose to share.',
         '• Orders: the name, phone number and delivery address you enter at checkout, what you order, and the payment status. If you tap to pin your location at checkout, we also receive that point so the delivery partner can find you.',
         '• Find my ward: if you use it, your location is sent once to look up your KMC ward.',
         '• Selling and delivering: if you sell food, produce or skills, or deliver orders, the business details you give us (such as your kitchen or shop name, FSSAI number, vehicle and phone number) and your sales and payouts.',
