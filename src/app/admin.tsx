@@ -26,6 +26,7 @@ const SECTIONS: { title: string; items: { icon: IconName; tone: Tone; title: str
     title: 'Orders & delivery',
     items: [
       { icon: 'receipt', tone: 'primary', title: 'Orders & delivery', sub: 'Every order with payment and delivery status; assign partners', path: '/admin-orders' },
+      { icon: 'alert-circle', tone: 'warning', title: 'Order problems', sub: 'Problems customers reported; reply and resolve', path: '/admin-order-issues' },
       { icon: 'bicycle', tone: 'primary', title: 'Delivery partners', sub: 'Approve partners and review performance', path: '/admin-delivery-partners' },
       { icon: 'cash', tone: 'points', title: 'Delivery payouts', sub: 'Review and settle partner payouts', path: '/admin-payouts' },
     ],

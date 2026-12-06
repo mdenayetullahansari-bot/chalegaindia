@@ -438,6 +438,14 @@ export default function MoreScreen() {
           title="Terms of use"
           onPress={() => goTo('/terms')}
         />
+        <ListRow
+          divider
+          icon="help-buoy"
+          tone="neutral"
+          title="Help & support"
+          subtitle="Order problems and contacting us"
+          onPress={() => goTo('/help')}
+        />
         {!guestMode && FEATURES.accountDeletion ? (
           <ListRow
             divider
