@@ -8,6 +8,7 @@ import {
   listMyIssues,
   reasonTitle,
   supportEmailUrl,
+  supportWhatsAppUrl,
   type OrderIssue,
 } from '@/services/orderIssueService';
 import { AppText, Button, Card, IconBadge, ListRow, LoadingState, Screen, ScreenHeader, SectionHeader, StatusPill, space } from '@/ui';
@@ -28,6 +29,7 @@ export default function HelpScreen() {
   );
 
   const emailUrl = supportEmailUrl();
+  const whatsAppUrl = supportWhatsAppUrl();
 
   return (
     <Screen edges={['top', 'bottom']} header={<ScreenHeader title="Help & support" fallbackHref="/more" />}>
@@ -50,25 +52,38 @@ export default function HelpScreen() {
         />
       </Card>
 
-      {emailUrl ? (
+      {emailUrl || whatsAppUrl ? (
         <Card style={styles.mt}>
           <View style={styles.row}>
             <IconBadge name="mail" tone="info" />
             <View style={styles.flex}>
               <AppText variant="bodyStrong">Anything else</AppText>
               <AppText variant="caption" tone="muted" selectable>
-                Email us at {LEGAL_CONTACT.email}. We usually reply within a day.
+                {whatsAppUrl ? 'WhatsApp or email' : 'Email'} us
+                {LEGAL_CONTACT.email ? ` at ${LEGAL_CONTACT.email}` : ''}. We usually reply within a day.
               </AppText>
             </View>
           </View>
-          <Button
-            label="Email us"
-            icon="mail-outline"
-            variant="ghost"
-            fullWidth
-            onPress={() => Linking.openURL(emailUrl)}
-            style={styles.mt}
-          />
+          {whatsAppUrl ? (
+            <Button
+              label="WhatsApp us"
+              icon="logo-whatsapp"
+              variant="secondary"
+              fullWidth
+              onPress={() => Linking.openURL(whatsAppUrl)}
+              style={styles.mt}
+            />
+          ) : null}
+          {emailUrl ? (
+            <Button
+              label="Email us"
+              icon="mail-outline"
+              variant="ghost"
+              fullWidth
+              onPress={() => Linking.openURL(emailUrl)}
+              style={styles.mtSm}
+            />
+          ) : null}
         </Card>
       ) : null}
 
@@ -107,4 +122,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   flex: { flex: 1 },
   mt: { marginTop: space.md },
+  mtSm: { marginTop: space.sm },
 });

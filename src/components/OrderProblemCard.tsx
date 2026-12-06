@@ -13,6 +13,7 @@ import {
   reasonTitle,
   reportOrderIssue,
   supportEmailUrl,
+  supportWhatsAppUrl,
   type IssueReason,
   type OrderIssue,
   type OrderSource,
@@ -58,6 +59,7 @@ export function OrderProblemCard({ source, orderId }: { source: OrderSource; ord
   }, [load]);
 
   const emailUrl = supportEmailUrl(orderId);
+  const whatsAppUrl = supportWhatsAppUrl(orderId);
 
   const submit = async () => {
     if (!reason) {
@@ -113,16 +115,28 @@ export function OrderProblemCard({ source, orderId }: { source: OrderSource; ord
               : 'Thanks for telling us. Our team will look at it and reply here, usually within a day.'}
         </AppText>
         {unresolved ? (
-          emailUrl ? (
-            <Button
-              label="Email us about it"
-              icon="mail-outline"
-              variant="ghost"
-              fullWidth
-              onPress={() => Linking.openURL(emailUrl)}
-              style={styles.mt}
-            />
-          ) : null
+          <>
+            {whatsAppUrl ? (
+              <Button
+                label="WhatsApp us about it"
+                icon="logo-whatsapp"
+                variant="secondary"
+                fullWidth
+                onPress={() => Linking.openURL(whatsAppUrl)}
+                style={styles.mt}
+              />
+            ) : null}
+            {emailUrl ? (
+              <Button
+                label="Email us about it"
+                icon="mail-outline"
+                variant="ghost"
+                fullWidth
+                onPress={() => Linking.openURL(emailUrl)}
+                style={whatsAppUrl ? styles.mtSm : styles.mt}
+              />
+            ) : null}
+          </>
         ) : (
           <Button label="Report another problem" variant="ghost" fullWidth onPress={() => setOpen(true)} style={styles.mt} />
         )}
