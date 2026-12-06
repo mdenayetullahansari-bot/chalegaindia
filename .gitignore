@@ -104,3 +104,6 @@ deno.lock
 
 # Gradle output of local Expo modules
 /modules/*/android/build
+
+# Firebase config: public repo, so EAS gets it from the GOOGLE_SERVICES_JSON file variable
+google-services.json
