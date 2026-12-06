@@ -21,6 +21,8 @@ export const LEGAL_CONTACT = {
   operator: '',
   /** Email for privacy questions, deletion requests and complaints. */
   email: 'chalegakolkata@gmail.com',
+  /** WhatsApp support number with country code, digits only (empty hides it). */
+  whatsapp: '919836448469',
 };
 
 export const LAST_UPDATED = '5 December 2026';

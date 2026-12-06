@@ -119,6 +119,14 @@ export async function adminUpdateOrderIssue(id: string, status: IssueStatus, not
   return data as OrderIssue;
 }
 
+/** WhatsApp chat link to support, with the order number in the message. */
+export function supportWhatsAppUrl(orderId?: string): string | null {
+  const number = LEGAL_CONTACT.whatsapp.replace(/\D/g, '');
+  if (!number) return null;
+  const text = orderId ? `Hi, I need help with my Chalega Kolkata order ${orderId}.` : 'Hi, I need help with Chalega Kolkata.';
+  return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+}
+
 /** mailto: link to support, with the order number in the subject. */
 export function supportEmailUrl(orderId?: string): string | null {
   const email = LEGAL_CONTACT.email;
