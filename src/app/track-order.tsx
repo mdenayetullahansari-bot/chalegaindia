@@ -9,6 +9,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { isPifGiftOrder } from '@/services/pifGiftService';
 import { enableOrderUpdates, getPushPermission, type PushPermission } from '@/lib/pushNotifications';
+import { OrderProblemCard } from '@/components/OrderProblemCard';
 import {
   AppText,
   Button,
@@ -54,6 +55,8 @@ type Order = {
   createdAt?: string;
   /** Pay It Forward basket bought for a neighbour: not tracked here. */
   isGift?: boolean;
+  /** Which table the order lives in (for Report a problem). */
+  source: 'shop' | 'home_kitchen';
 };
 
 const STATUS = {
@@ -243,6 +246,7 @@ export default function TrackOrderScreen() {
           delivery: 'Home Kitchen Delivery',
           status: homeStatus,
           createdAt: homeOrder.created_at,
+          source: 'home_kitchen',
         });
         return;
       }
@@ -270,6 +274,7 @@ export default function TrackOrderScreen() {
         status: data.status || STATUS.RECEIVED,
         createdAt: data.created_at,
         isGift: isPifGiftOrder(data),
+        source: 'shop',
       });
     } catch (error) {
       console.log(
@@ -603,6 +608,8 @@ export default function TrackOrderScreen() {
           </View>
         </View>
       </Card>
+
+      {order.orderId ? <OrderProblemCard source={order.source} orderId={order.orderId} /> : null}
 
       <View style={styles.actions}>
         <Button
