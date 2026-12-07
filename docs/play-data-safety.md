@@ -59,7 +59,7 @@ Not collected: credit score.
 | Type | Collected | Shared | Required? | Purposes | Where |
 |---|---|---|---|---|---|
 | Health info | Yes | No | Optional | App functionality | Health profile (date of birth, activity level, goal, target weight, water and sleep goals); measurements (weight, waist, blood pressure, resting heart rate, blood glucose, notes); food diary; daily check-ins (mood, water, sleep, activity). |
-| Fitness info | Yes | No | Optional | App functionality | Daily steps, walking missions, competitions, challenges. |
+| Fitness info | Yes | No | Optional | App functionality | Daily steps (phone sensor, or read from Health Connect if the person connects it), walking missions, competitions, challenges. |
 
 ### Messages, photos and videos, audio, files and docs, calendar, contacts
 

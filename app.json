@@ -25,7 +25,8 @@
       "package": "com.enayetansari.WalkWard54",
       "permissions": [
         "android.permission.ACTIVITY_RECOGNITION",
-        "android.permission.SCHEDULE_EXACT_ALARM"
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.health.READ_STEPS"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
@@ -82,6 +83,15 @@
           "backgroundColor": "#061B2E",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
+        }
+      ],
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
         }
       ]
     ],
