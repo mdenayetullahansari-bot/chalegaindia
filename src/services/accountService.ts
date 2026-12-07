@@ -14,6 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { localUserId } from '@/lib/localUser';
 import { cancelAllReminders } from '@/lib/reminders';
+import { getStrings } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { deleteAllMyDocuments } from '@/services/medicalDocumentsService';
 
@@ -25,7 +26,7 @@ export async function deleteMyAccount(): Promise<DeleteAccountResult> {
   if (error) throw error;
   const result = data as { ok?: boolean; message?: string } | null;
   if (result?.ok) return { ok: true };
-  return { ok: false, message: result?.message || 'Your account could not be deleted. Please try again.' };
+  return { ok: false, message: result?.message || getStrings().deleteAccount.failedRetry };
 }
 
 /**

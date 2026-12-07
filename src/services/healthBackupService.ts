@@ -21,6 +21,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
+import { getStrings } from '@/lib/i18n';
 import { localUserId } from '@/lib/localUser';
 import { restoreAllReminders } from '@/lib/reminders';
 
@@ -31,6 +32,9 @@ const KIND = 'health-backup';
 const VERSION = 1;
 /** A real backup is a few hundred KB at most; refuse anything far bigger. */
 const MAX_BYTES = 5 * 1024 * 1024;
+
+/** Error text in the app's language (read when the error happens). */
+const errorText = () => getStrings().backup.errors;
 
 /** What a backup holds, in the order shown. `prefix` + ".<userId>" is the storage key. */
 export const BACKUP_SECTIONS = [
@@ -84,7 +88,7 @@ export function backupAvailable(): boolean {
 
 async function requireUserId(): Promise<string> {
   const id = await localUserId();
-  if (!id) throw new BackupError('Please sign in first.');
+  if (!id) throw new BackupError(errorText().signIn);
   return id;
 }
 
@@ -128,7 +132,7 @@ export async function summariseThisPhone(): Promise<SectionSummary[]> {
  */
 export async function saveBackup(): Promise<{ fileName: string; sections: SectionSummary[] }> {
   const mod = load();
-  if (!mod) throw new BackupError('Please update the app to save a copy.');
+  if (!mod) throw new BackupError(errorText().updateSave);
   const userId = await requireUserId();
 
   const pairs = await AsyncStorage.multiGet(BACKUP_SECTIONS.map((s) => `${s.prefix}.${userId}`));
@@ -138,7 +142,7 @@ export async function saveBackup(): Promise<{ fileName: string; sections: Sectio
     if (raw) data[s.id] = raw;
   });
   if (Object.keys(data).length === 0) {
-    throw new BackupError('There is nothing on this phone to save yet.');
+    throw new BackupError(errorText().nothing);
   }
 
   const backup: BackupFile = { app: APP, kind: KIND, version: VERSION, exportedAt: new Date().toISOString(), data };
@@ -148,7 +152,7 @@ export async function saveBackup(): Promise<{ fileName: string; sections: Sectio
     folder = await mod.Directory.pickDirectoryAsync();
   } catch (e) {
     if (isCancel(e)) throw new BackupCancelled();
-    throw new BackupError('We couldn’t open that folder. Please choose another one.');
+    throw new BackupError(errorText().folderOpen);
   }
   if (!folder) throw new BackupCancelled();
 
@@ -159,14 +163,14 @@ export async function saveBackup(): Promise<{ fileName: string; sections: Sectio
     return { fileName, sections: summarise(data) };
   } catch (e) {
     console.log('Health backup: write failed', e);
-    throw new BackupError('We couldn’t save the file in that folder. Please choose another one.');
+    throw new BackupError(errorText().folderSave);
   }
 }
 
 /** Asks for a backup file, reads and checks it. Nothing is changed yet. */
 export async function openBackup(): Promise<{ backup: BackupFile; sections: SectionSummary[] }> {
   const mod = load();
-  if (!mod) throw new BackupError('Please update the app to restore a copy.');
+  if (!mod) throw new BackupError(errorText().updateRestore);
   await requireUserId();
 
   let picked: Awaited<ReturnType<FileSystemModule['File']['pickFileAsync']>>;
@@ -174,17 +178,17 @@ export async function openBackup(): Promise<{ backup: BackupFile; sections: Sect
     picked = await mod.File.pickFileAsync(undefined, 'application/json');
   } catch (e) {
     if (isCancel(e)) throw new BackupCancelled();
-    throw new BackupError('We couldn’t open that file.');
+    throw new BackupError(errorText().fileOpen);
   }
   const file = Array.isArray(picked) ? picked[0] : picked;
   if (!file) throw new BackupCancelled();
-  if (file.size > MAX_BYTES) throw new BackupError('That file is too big to be a Chalega backup.');
+  if (file.size > MAX_BYTES) throw new BackupError(errorText().tooBig);
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(await file.text());
   } catch {
-    throw new BackupError('That file isn’t a Chalega health backup.');
+    throw new BackupError(errorText().notBackup);
   }
   const backup = validateBackup(parsed);
   return { backup, sections: summarise(backup.data) };
@@ -194,27 +198,27 @@ export async function openBackup(): Promise<{ backup: BackupFile; sections: Sect
 export function validateBackup(parsed: unknown): BackupFile {
   const b = parsed as Partial<BackupFile> | null;
   if (!b || typeof b !== 'object' || b.app !== APP || b.kind !== KIND) {
-    throw new BackupError('That file isn’t a Chalega health backup.');
+    throw new BackupError(errorText().notBackup);
   }
   if (typeof b.version !== 'number' || b.version > VERSION) {
-    throw new BackupError('This backup is from a newer version of Chalega. Please update the app first.');
+    throw new BackupError(errorText().newer);
   }
   if (!b.data || typeof b.data !== 'object') {
-    throw new BackupError('That backup is empty.');
+    throw new BackupError(errorText().empty);
   }
   const data: Partial<Record<SectionId, string>> = {};
   for (const s of BACKUP_SECTIONS) {
     const raw = (b.data as Record<string, unknown>)[s.id];
     if (raw === undefined) continue;
-    if (typeof raw !== 'string') throw new BackupError('That backup is damaged.');
+    if (typeof raw !== 'string') throw new BackupError(errorText().damaged);
     try {
       JSON.parse(raw);
     } catch {
-      throw new BackupError('That backup is damaged.');
+      throw new BackupError(errorText().damaged);
     }
     data[s.id] = raw;
   }
-  if (Object.keys(data).length === 0) throw new BackupError('That backup is empty.');
+  if (Object.keys(data).length === 0) throw new BackupError(errorText().empty);
   return { app: APP, kind: KIND, version: b.version, exportedAt: String(b.exportedAt ?? ''), data };
 }
 

@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { FEATURES } from '@/lib/features';
+import { useT } from '@/lib/i18n';
 import { LEGAL_CONTACT } from '@/lib/legal';
 import { supabase } from '@/lib/supabase';
 import { deleteMyAccount, wipeThisPhoneForAccount } from '@/services/accountService';
@@ -17,11 +18,13 @@ const CONFIRM_WORD = 'DELETE';
  * (an order, a delivery, unpaid earnings) and says what.
  */
 export default function DeleteAccountScreen() {
-  if (!FEATURES.accountDeletion) return <FeatureUnavailable title="Delete my account" />;
+  const t = useT();
+  if (!FEATURES.accountDeletion) return <FeatureUnavailable title={t.deleteAccount.title} />;
   return <DeleteAccount />;
 }
 
 function DeleteAccount() {
+  const w = useT().deleteAccount;
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -43,7 +46,7 @@ function DeleteAccount() {
       // there here as well fails, because that navigator is already gone.
       await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     } catch {
-      setMessage('Your account could not be deleted. Check your connection and try again.');
+      setMessage(w.failed);
     } finally {
       setBusy(false);
     }
@@ -53,22 +56,21 @@ function DeleteAccount() {
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen
         edges={['top', 'bottom']}
-        header={<ScreenHeader title="Delete my account" subtitle="This can’t be undone" fallbackHref="/more" />}
+        header={<ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/more" />}
       >
         <Card>
-          <AppText variant="bodyStrong">What is deleted</AppText>
-          <Point text="Your account, profile and sign-in" />
-          <Point text="Your steps, points, rewards, missions and competition entries" />
-          <Point text="Your family circles, challenges, events and other community activity" />
-          <Point text="Your kitchen, shop or delivery partner profile, if you have one" />
-          <Point text="Everything the app keeps on this phone for your account: sleep, journal, medical records and documents, medicines and reminders" />
+          <AppText variant="bodyStrong">{w.deletedTitle}</AppText>
+          <Point text={w.deleted1} />
+          <Point text={w.deleted2} />
+          <Point text={w.deleted3} />
+          <Point text={w.deleted4} />
+          <Point text={w.deleted5} />
         </Card>
 
         <Card style={styles.mt12}>
-          <AppText variant="bodyStrong">What is kept</AppText>
+          <AppText variant="bodyStrong">{w.keptTitle}</AppText>
           <AppText variant="body" tone="muted" style={styles.mt8}>
-            Records of orders, payments and payouts are kept as tax and accounting law requires, with your name, phone
-            number, address and location removed.
+            {w.kept}
           </AppText>
         </Card>
 
@@ -76,15 +78,15 @@ function DeleteAccount() {
           <View style={styles.row}>
             <Ionicons name="information-circle-outline" size={20} color={colors.textMuted} />
             <AppText variant="caption" tone="muted" style={styles.flex}>
-              If you have an order or delivery in progress, or earnings still to be paid, finish those first.
-              {LEGAL_CONTACT.email ? ` Questions? Email ${LEGAL_CONTACT.email}.` : ''}
+              {w.finishFirst}
+              {LEGAL_CONTACT.email ? w.questions(LEGAL_CONTACT.email) : ''}
             </AppText>
           </View>
         </Card>
 
         <Card style={styles.mt12}>
           <TextField
-            label={`Type ${CONFIRM_WORD} to confirm`}
+            label={w.typeToConfirm(CONFIRM_WORD)}
             value={typed}
             onChangeText={setTyped}
             autoCapitalize="characters"
@@ -99,7 +101,7 @@ function DeleteAccount() {
           ) : null}
           <View style={styles.mt12}>
             <Button
-              label="Delete my account"
+              label={w.title}
               icon="trash-outline"
               variant="danger"
               fullWidth
