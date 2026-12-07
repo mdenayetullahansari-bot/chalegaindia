@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { FEATURES } from '@/lib/features';
+import { getStrings, useLanguage, useT } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import {
   BazaarMarket,
@@ -31,11 +32,15 @@ import {
 } from '@/ui';
 
 export default function BazaarPricesScreen() {
-  if (!FEATURES.bazaarPrices) return <FeatureUnavailable title="Bazaar prices" fallbackHref="/" />;
+  const t = useT();
+  if (!FEATURES.bazaarPrices) return <FeatureUnavailable title={t.bazaar.title} fallbackHref="/" />;
   return <BazaarPriceBoard />;
 }
 
 function BazaarPriceBoard() {
+  const w = useT().bazaar;
+  const lang = useLanguage();
+  const unitText = (unit: string) => w.units[unit] ?? unit;
   const [markets, setMarkets] = useState<BazaarMarket[]>([]);
   const [marketId, setMarketId] = useState<string | null>(null);
   const [prices, setPrices] = useState<BazaarPrice[]>([]);
@@ -83,7 +88,7 @@ function BazaarPriceBoard() {
   const save = async (item: BazaarPrice) => {
     const price = Number(value);
     if (!marketId || !Number.isFinite(price) || price <= 0) {
-      setError('Please enter a price in rupees.');
+      setError(getStrings().bazaar.enterPrice);
       return;
     }
     setSaving(true);
@@ -94,20 +99,20 @@ function BazaarPriceBoard() {
       setValue('');
       await loadPrices(marketId);
     } catch (e) {
-      setError(errorMessage(e, 'We couldn’t save that price. Please try again.'));
+      setError(errorMessage(e, getStrings().bazaar.saveFailed));
     } finally {
       setSaving(false);
     }
   };
 
-  const header = <ScreenHeader title="Bazaar prices" subtitle="Today, from your neighbours" fallbackHref="/" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/" />;
   const market = markets.find((m) => m.id === marketId);
   const reported = prices.filter((p) => p.today_price != null).length;
 
   if (state === 'loading') {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Checking today’s prices…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -116,7 +121,7 @@ function BazaarPriceBoard() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <ErrorState title="We couldn’t load prices" onRetry={() => { setState('loading'); load(); }} />
+          <ErrorState title={w.loadError} onRetry={() => { setState('loading'); load(); }} />
         </Card>
       </Screen>
     );
@@ -141,37 +146,37 @@ function BazaarPriceBoard() {
       </ScrollView>
 
       <Card style={styles.mt12}>
-        <AppText variant="subheading">{market?.name ?? 'Market'}</AppText>
+        <AppText variant="subheading">{market?.name ?? w.market}</AppText>
         <AppText variant="caption" tone="muted" style={styles.mt4}>
-          {reported > 0
-            ? `${reported} of ${prices.length} items reported today. Prices are the typical (middle) price neighbours saw.`
-            : 'No prices reported yet today. Be the first after your bazaar run.'}
+          {reported > 0 ? w.reported(reported, prices.length) : w.noneYet}
         </AppText>
         {isGuest ? (
           <AppText variant="caption" tone="subtle" style={styles.mt8}>
-            Create a free account to share prices.
+            {w.guest}
           </AppText>
         ) : null}
       </Card>
 
-      <SectionHeader title="Today’s prices" />
+      <SectionHeader title={w.today} />
       <Card padded={false}>
         {prices.map((p, index) => {
           const change =
             p.today_price != null && p.yesterday_price != null ? p.today_price - p.yesterday_price : null;
           const isEditing = editing === p.item_id;
+          // Bengali first in Bengali; English first otherwise (there is no Hindi name).
+          const [main, other] = lang === 'bn' ? [p.name_bn, p.name_en] : [p.name_en, p.name_bn];
           return (
             <View key={p.item_id} style={[styles.item, index > 0 && styles.divider]}>
               <View style={styles.row}>
                 <AppText style={styles.emoji}>{p.emoji}</AppText>
                 <View style={styles.flex}>
                   <AppText variant="bodyStrong">
-                    {p.name_en} <AppText variant="caption" tone="muted">{p.name_bn}</AppText>
+                    {main} <AppText variant="caption" tone="muted">{other}</AppText>
                   </AppText>
                   <AppText variant="caption" tone="muted">
-                    {p.unit}
-                    {p.today_reports > 0 ? ` · ${p.today_reports} ${p.today_reports === 1 ? 'report' : 'reports'}` : ''}
-                    {p.my_price != null ? ` · you said ₹${p.my_price}` : ''}
+                    {unitText(p.unit)}
+                    {p.today_reports > 0 ? w.reports(p.today_reports) : ''}
+                    {p.my_price != null ? w.youSaid(p.my_price) : ''}
                   </AppText>
                 </View>
                 <View style={styles.priceCol}>
@@ -191,7 +196,7 @@ function BazaarPriceBoard() {
                     </View>
                   ) : change === 0 ? (
                     <AppText variant="caption" tone="muted">
-                      same as yesterday
+                      {w.same}
                     </AppText>
                   ) : null}
                 </View>
@@ -205,12 +210,12 @@ function BazaarPriceBoard() {
                     setError(null);
                   }}
                   accessibilityRole="button"
-                  accessibilityLabel={`Share today's price for ${p.name_en}`}
+                  accessibilityLabel={w.shareLabel(main)}
                   hitSlop={6}
                   style={styles.shareLink}
                 >
                   <AppText variant="caption" tone="primary" style={styles.bold}>
-                    {p.my_price != null ? 'Update my price' : 'I saw a price'}
+                    {p.my_price != null ? w.update : w.saw}
                   </AppText>
                 </Pressable>
               ) : null}
@@ -218,7 +223,7 @@ function BazaarPriceBoard() {
               {isEditing ? (
                 <View style={styles.mt8}>
                   <TextField
-                    label={`Price ${p.unit}`}
+                    label={w.priceLabel(unitText(p.unit))}
                     value={value}
                     onChangeText={setValue}
                     keyboardType="decimal-pad"
@@ -227,8 +232,8 @@ function BazaarPriceBoard() {
                     error={error}
                   />
                   <View style={styles.buttonRow}>
-                    <Button label="Cancel" size="sm" variant="secondary" onPress={() => setEditing(null)} style={styles.flex} />
-                    <Button label="Share price" size="sm" loading={saving} onPress={() => save(p)} style={styles.flex} />
+                    <Button label={w.cancel} size="sm" variant="secondary" onPress={() => setEditing(null)} style={styles.flex} />
+                    <Button label={w.share} size="sm" loading={saving} onPress={() => save(p)} style={styles.flex} />
                   </View>
                 </View>
               ) : null}
@@ -239,8 +244,7 @@ function BazaarPriceBoard() {
 
       <Card variant="muted" style={styles.mt24}>
         <AppText variant="caption" tone="muted">
-          Prices are shared by residents and may differ by shop and quality. Unusual prices are
-          rejected automatically. Who shared a price is never shown.
+          {w.note}
         </AppText>
       </Card>
     </Screen>
