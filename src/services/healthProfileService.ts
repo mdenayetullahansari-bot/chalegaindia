@@ -1,3 +1,4 @@
+import { getStrings } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -118,7 +119,7 @@ const toMeasurement = (row: Record<string, unknown>): BodyMeasurement => ({
 
 export class SignedOutError extends Error {
   constructor() {
-    super('Please sign in to use your health profile.');
+    super(getStrings().healthData.signedOut);
     this.name = 'SignedOutError';
   }
 }
@@ -138,14 +139,14 @@ export function healthDataErrorMessage(error: unknown): string {
   if (error instanceof SignedOutError) return error.message;
   const e = error as { code?: string; message?: string } | null;
   if (e?.code === '42501') {
-    return 'Saving is not allowed. Please give consent on the Health profile screen first.';
+    return getStrings().healthData.consent;
   }
   if (e?.code === '23514') {
-    return 'One of the values is outside the allowed range. Please check and try again.';
+    return getStrings().healthData.range;
   }
   if (e?.code === 'P0001' && e.message) return e.message;
   if (e instanceof Error && e.name === 'NothingChangedError') return e.message;
-  return 'Something went wrong. Check your connection and try again.';
+  return getStrings().healthData.generic;
 }
 
 class NothingChangedError extends Error {
@@ -201,7 +202,7 @@ export async function saveMyHealthProfile(fields: HealthProfileFields): Promise<
     .select(PROFILE_COLUMNS);
   if (error) throw error;
   if (!data || data.length === 0) {
-    throw new NothingChangedError('Your profile was not saved. Please give consent first.');
+    throw new NothingChangedError(getStrings().healthData.profileNoConsent);
   }
   return toProfile(data[0] as Record<string, unknown>);
 }
@@ -219,7 +220,7 @@ export async function withdrawHealthConsent(): Promise<HealthProfile> {
     .select(PROFILE_COLUMNS);
   if (error) throw error;
   if (!data || data.length === 0) {
-    throw new NothingChangedError('There was no consent to withdraw.');
+    throw new NothingChangedError(getStrings().healthData.noConsentToWithdraw);
   }
   return toProfile(data[0] as Record<string, unknown>);
 }
@@ -288,6 +289,6 @@ export async function deleteMyMeasurement(id: number): Promise<void> {
     .select('id');
   if (error) throw error;
   if (!data || data.length === 0) {
-    throw new NothingChangedError('This reading could not be deleted. It may already be gone.');
+    throw new NothingChangedError(getStrings().healthData.readingGone);
   }
 }

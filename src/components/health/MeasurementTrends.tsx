@@ -3,6 +3,8 @@ import { StyleSheet, View } from 'react-native';
 
 import type { BodyMeasurement } from '@/services/healthProfileService';
 import { AppText, Card, colors, radius, space } from '@/ui';
+import { useT } from '@/lib/i18n';
+import type { Strings } from '@/lib/i18n/en';
 
 /**
  * Weight and blood-pressure trends drawn with plain Views (no chart
@@ -13,8 +15,11 @@ import { AppText, Card, colors, radius, space } from '@/ui';
 const MAX_POINTS = 14;
 const CHART_HEIGHT = 120;
 
-const shortDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+/** "7 Dec" in the app language. */
+const shortDate = (iso: string, t: Strings) => {
+  const d = new Date(iso);
+  return `${d.getDate()} ${t.dates.monthsShort[d.getMonth()]}`;
+};
 
 const fmtKg = (n: number) => String(Math.round(n * 10) / 10);
 
@@ -49,6 +54,7 @@ function DateLabels({ first, last }: { first: string; last: string }) {
 }
 
 function WeightTrend({ points }: { points: BodyMeasurement[] }) {
+  const t = useT();
   const values = points.map((p) => p.weight_kg as number);
   const min = Math.min(...values);
   const max = Math.max(...values);
@@ -62,13 +68,13 @@ function WeightTrend({ points }: { points: BodyMeasurement[] }) {
   const change = (last.weight_kg as number) - (first.weight_kg as number);
   const changeText =
     Math.abs(change) < 0.05
-      ? `No change since ${shortDate(first.measured_at)}`
-      : `${change > 0 ? '+' : '−'}${fmtKg(Math.abs(change))} kg since ${shortDate(first.measured_at)}`;
+      ? t.measure.noChange(shortDate(first.measured_at, t))
+      : t.measure.changeSince(change > 0 ? '+' : '−', fmtKg(Math.abs(change)), shortDate(first.measured_at, t));
 
   return (
     <Card>
       <View style={styles.titleRow}>
-        <AppText variant="subheading">Weight</AppText>
+        <AppText variant="subheading">{t.measure.trendWeight}</AppText>
         <AppText variant="caption" tone="muted">
           {changeText}
         </AppText>
@@ -76,9 +82,15 @@ function WeightTrend({ points }: { points: BodyMeasurement[] }) {
       <View
         style={styles.chartRow}
         accessible
-        accessibilityLabel={`Weight over your last ${points.length} readings, from ${fmtKg(values[0])} kilograms on ${shortDate(first.measured_at)} to ${fmtKg(values[values.length - 1])} kilograms on ${shortDate(last.measured_at)}.`}
+        accessibilityLabel={t.measure.weightA11y(
+          points.length,
+          fmtKg(values[0]),
+          shortDate(first.measured_at, t),
+          fmtKg(values[values.length - 1]),
+          shortDate(last.measured_at, t),
+        )}
       >
-        <AxisLabels top={`${fmtKg(hi)} kg`} bottom={`${fmtKg(lo)} kg`} />
+        <AxisLabels top={t.measure.axisKg(fmtKg(hi))} bottom={t.measure.axisKg(fmtKg(lo))} />
         <View style={styles.plot}>
           <View style={[styles.gridLine, { top: 0 }]} />
           <View style={[styles.gridLine, { bottom: 0 }]} />
@@ -100,12 +112,13 @@ function WeightTrend({ points }: { points: BodyMeasurement[] }) {
           })}
         </View>
       </View>
-      <DateLabels first={shortDate(first.measured_at)} last={shortDate(last.measured_at)} />
+      <DateLabels first={shortDate(first.measured_at, t)} last={shortDate(last.measured_at, t)} />
     </Card>
   );
 }
 
 function BloodPressureTrend({ points }: { points: BodyMeasurement[] }) {
+  const t = useT();
   const sys = points.map((p) => p.systolic_bp as number);
   const dia = points.map((p) => p.diastolic_bp as number);
   const lo = Math.min(60, ...dia) - 5;
@@ -116,15 +129,15 @@ function BloodPressureTrend({ points }: { points: BodyMeasurement[] }) {
   return (
     <Card style={styles.mt12}>
       <View style={styles.titleRow}>
-        <AppText variant="subheading">Blood pressure</AppText>
+        <AppText variant="subheading">{t.measure.trendBp}</AppText>
         <AppText variant="caption" tone="muted" style={styles.tabular}>
-          Latest {last.systolic_bp}/{last.diastolic_bp}
+          {t.measure.latestBp(last.systolic_bp as number, last.diastolic_bp as number)}
         </AppText>
       </View>
       <View
         style={styles.chartRow}
         accessible
-        accessibilityLabel={`Blood pressure over your last ${points.length} readings. Latest ${last.systolic_bp} over ${last.diastolic_bp} on ${shortDate(last.measured_at)}.`}
+        accessibilityLabel={t.measure.bpA11y(points.length, last.systolic_bp as number, last.diastolic_bp as number, shortDate(last.measured_at, t))}
       >
         <AxisLabels top={String(hi)} bottom={String(lo)} />
         <View style={styles.plot}>
@@ -142,15 +155,16 @@ function BloodPressureTrend({ points }: { points: BodyMeasurement[] }) {
           })}
         </View>
       </View>
-      <DateLabels first={shortDate(first.measured_at)} last={shortDate(last.measured_at)} />
+      <DateLabels first={shortDate(first.measured_at, t)} last={shortDate(last.measured_at, t)} />
       <AppText variant="caption" tone="subtle" style={styles.mt8}>
-        Each bar runs from the bottom number to the top number. Faint lines mark 120 and 80 for reference only.
+        {t.measure.bpNote}
       </AppText>
     </Card>
   );
 }
 
 export function MeasurementTrends({ readings }: { readings: BodyMeasurement[] }) {
+  const t = useT();
   // readings arrive newest first; charts read oldest to newest.
   const weights = readings
     .filter((r) => r.weight_kg != null)
@@ -165,7 +179,7 @@ export function MeasurementTrends({ readings }: { readings: BodyMeasurement[] })
     return (
       <Card variant="muted">
         <AppText variant="caption" tone="muted">
-          Add at least two weight or blood pressure readings to see a trend here.
+          {t.measure.needTwo}
         </AppText>
       </Card>
     );
@@ -176,7 +190,7 @@ export function MeasurementTrends({ readings }: { readings: BodyMeasurement[] })
       {weights.length >= 2 ? <WeightTrend points={weights} /> : null}
       {bps.length >= 2 ? <BloodPressureTrend points={bps} /> : null}
       <AppText variant="caption" tone="subtle" style={styles.mt8}>
-        Showing up to your last {MAX_POINTS} readings of each. Trends are for your own tracking, not a diagnosis.
+        {t.measure.showing(MAX_POINTS)}
       </AppText>
     </View>
   );

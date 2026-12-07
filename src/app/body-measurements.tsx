@@ -13,6 +13,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { MeasurementTrends } from '@/components/health/MeasurementTrends';
 import { calculateBmi } from '@/lib/health/bmi';
 import { confirmDestructive, showNotice } from '@/lib/confirm';
+import { useT } from '@/lib/i18n';
+import type { Strings } from '@/lib/i18n/en';
 import {
   HEALTH_LIMITS,
   SignedOutError,
@@ -49,11 +51,10 @@ import {
  * health-data consent).
  */
 
-const GLUCOSE_CONTEXTS: { value: GlucoseContext; label: string }[] = [
-  { value: 'fasting', label: 'Fasting' },
-  { value: 'after_meal', label: 'After a meal' },
-  { value: 'random', label: 'Any time' },
-];
+/** Labels are in t.measure.glucose. */
+const GLUCOSE_CONTEXTS: GlucoseContext[] = ['fasting', 'after_meal', 'random'];
+
+type T = Strings;
 
 const parseNumber = (v: string) => {
   const t = v.trim().replace(',', '.');
@@ -66,35 +67,33 @@ const rangeError = (
   value: number | null,
   limits: { min: number; max: number },
   what: string,
+  t: T,
   integer = false,
 ): string | null => {
   if (value === null) return null;
   if (Number.isNaN(value) || value < limits.min || value > limits.max || (integer && !Number.isInteger(value))) {
-    return `Enter ${what} (${limits.min}–${limits.max}).`;
+    return t.measure.rangeError(what, limits.min, limits.max);
   }
   return null;
 };
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100));
 
-const formatWhen = (iso: string) =>
-  new Date(iso).toLocaleString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+/** "7 Dec 2026, 9:14 pm" in the app language. */
+const formatWhen = (iso: string, t: T) => {
+  const d = new Date(iso);
+  return `${d.getDate()} ${t.dates.monthsShort[d.getMonth()]} ${d.getFullYear()}, ${t.dates.time(d.getHours(), d.getMinutes())}`;
+};
 
-const summarise = (m: BodyMeasurement): string[] => {
+const summarise = (m: BodyMeasurement, t: T): string[] => {
   const parts: string[] = [];
-  if (m.weight_kg != null) parts.push(`${fmt(m.weight_kg)} kg`);
-  if (m.waist_cm != null) parts.push(`Waist ${fmt(m.waist_cm)} cm`);
-  if (m.systolic_bp != null && m.diastolic_bp != null) parts.push(`BP ${m.systolic_bp}/${m.diastolic_bp}`);
-  if (m.resting_heart_rate != null) parts.push(`${m.resting_heart_rate} bpm`);
+  if (m.weight_kg != null) parts.push(t.measure.sumKg(fmt(m.weight_kg)));
+  if (m.waist_cm != null) parts.push(t.measure.sumWaist(fmt(m.waist_cm)));
+  if (m.systolic_bp != null && m.diastolic_bp != null) parts.push(t.measure.sumBp(m.systolic_bp, m.diastolic_bp));
+  if (m.resting_heart_rate != null) parts.push(t.measure.sumBpm(m.resting_heart_rate));
   if (m.blood_glucose_mg_dl != null) {
-    const ctx = GLUCOSE_CONTEXTS.find((c) => c.value === m.glucose_context)?.label;
-    parts.push(`Sugar ${m.blood_glucose_mg_dl} mg/dL${ctx ? ` (${ctx.toLowerCase()})` : ''}`);
+    const ctx = m.glucose_context ? t.measure.glucose[m.glucose_context] : undefined;
+    parts.push(t.measure.sumSugar(m.blood_glucose_mg_dl, ctx ? ctx.toLowerCase() : null));
   }
   return parts;
 };
@@ -123,6 +122,7 @@ const EMPTY_FORM: Form = {
 
 export default function BodyMeasurementsScreen() {
   const router = useRouter();
+  const t = useT();
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'signedOut'>('loading');
   const [profile, setProfile] = useState<HealthProfile | null>(null);
   const [readings, setReadings] = useState<BodyMeasurement[]>([]);
@@ -168,20 +168,20 @@ export default function BodyMeasurementsScreen() {
   const heartRate = parseNumber(form.heartRate);
   const glucose = parseNumber(form.glucose);
 
-  const weightError = rangeError(weight, HEALTH_LIMITS.weightKg, 'weight in kg');
-  const waistError = rangeError(waist, HEALTH_LIMITS.waistCm, 'waist in cm');
-  const systolicError = rangeError(systolic, HEALTH_LIMITS.systolic, 'the top number', true);
-  const diastolicError = rangeError(diastolic, HEALTH_LIMITS.diastolic, 'the bottom number', true);
+  const weightError = rangeError(weight, HEALTH_LIMITS.weightKg, t.measure.whatWeight, t);
+  const waistError = rangeError(waist, HEALTH_LIMITS.waistCm, t.measure.whatWaist, t);
+  const systolicError = rangeError(systolic, HEALTH_LIMITS.systolic, t.measure.whatTop, t, true);
+  const diastolicError = rangeError(diastolic, HEALTH_LIMITS.diastolic, t.measure.whatBottom, t, true);
   let bpError: string | null = null;
   if (!systolicError && !diastolicError) {
-    if ((systolic === null) !== (diastolic === null)) bpError = 'Enter both blood pressure numbers.';
+    if ((systolic === null) !== (diastolic === null)) bpError = t.measure.bpBoth;
     else if (systolic !== null && diastolic !== null && systolic <= diastolic) {
-      bpError = 'The top number should be higher than the bottom number.';
+      bpError = t.measure.bpOrder;
     }
   }
-  const heartRateError = rangeError(heartRate, HEALTH_LIMITS.restingHeartRate, 'beats per minute', true);
-  const glucoseError = rangeError(glucose, HEALTH_LIMITS.glucoseMgDl, 'blood sugar in mg/dL', true);
-  const noteError = form.note.length > HEALTH_LIMITS.noteLength ? `Keep the note under ${HEALTH_LIMITS.noteLength} characters.` : null;
+  const heartRateError = rangeError(heartRate, HEALTH_LIMITS.restingHeartRate, t.measure.whatHeart, t, true);
+  const glucoseError = rangeError(glucose, HEALTH_LIMITS.glucoseMgDl, t.measure.whatSugar, t, true);
+  const noteError = form.note.length > HEALTH_LIMITS.noteLength ? t.measure.noteLong(HEALTH_LIMITS.noteLength) : null;
 
   const anyValue = [weight, waist, systolic, heartRate, glucose].some((v) => v !== null);
   const errors = [weightError, waistError, systolicError, diastolicError, bpError, heartRateError, glucoseError, noteError];
@@ -191,7 +191,7 @@ export default function BodyMeasurementsScreen() {
   const save = async () => {
     setSubmitted(true);
     if (!anyValue) {
-      showNotice('Nothing to save', 'Enter at least one measurement.');
+      showNotice(t.measure.nothingTitle, t.measure.nothingBody);
       return;
     }
     if (!formValid) return;
@@ -214,7 +214,7 @@ export default function BodyMeasurementsScreen() {
       setSubmitted(false);
     } catch (error) {
       console.log('Body measurement save error:', error);
-      showNotice('Reading not saved', healthDataErrorMessage(error));
+      showNotice(t.measure.notSaved, healthDataErrorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -223,8 +223,8 @@ export default function BodyMeasurementsScreen() {
   const remove = (m: BodyMeasurement) => {
     if (deletingId !== null) return;
     confirmDestructive({
-      title: 'Delete this reading?',
-      message: `${formatWhen(m.measured_at)}: ${summarise(m).join(' · ')}. This can’t be undone.`,
+      title: t.measure.deleteTitle,
+      message: t.measure.deleteBody(formatWhen(m.measured_at, t), summarise(m, t).join(' · ')),
       onConfirm: async () => {
         setDeletingId(m.id);
         try {
@@ -232,7 +232,7 @@ export default function BodyMeasurementsScreen() {
           setReadings((prev) => prev.filter((r) => r.id !== m.id));
         } catch (error) {
           console.log('Body measurement delete error:', error);
-          showNotice('Reading not deleted', healthDataErrorMessage(error));
+          showNotice(t.measure.notDeleted, healthDataErrorMessage(error));
         } finally {
           setDeletingId(null);
         }
@@ -242,13 +242,13 @@ export default function BodyMeasurementsScreen() {
 
   /* Render --------------------------------------------------------- */
   const header = (
-    <ScreenHeader title="Body measurements" subtitle="Weight, BP, heart rate, sugar" fallbackHref="/explore" />
+    <ScreenHeader title={t.measure.title} subtitle={t.measure.subtitle} fallbackHref="/explore" />
   );
 
   if (status === 'loading' && readings.length === 0 && !profile) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading your measurements…" />
+        <LoadingState label={t.measure.loading} />
       </Screen>
     );
   }
@@ -259,9 +259,9 @@ export default function BodyMeasurementsScreen() {
         <Card>
           <EmptyState
             icon="person-outline"
-            title="Sign in to track measurements"
-            message="Your readings are saved to your own account."
-            actionLabel="Sign in"
+            title={t.measure.signInTitle}
+            message={t.measure.signInBody}
+            actionLabel={t.measure.signIn}
             onAction={() => router.replace('/auth')}
           />
         </Card>
@@ -273,7 +273,7 @@ export default function BodyMeasurementsScreen() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <ErrorState title="We couldn’t load your measurements" message="Check your connection and try again." onRetry={load} />
+          <ErrorState title={t.measure.loadError} message={t.measure.loadErrorBody} onRetry={load} />
         </Card>
       </Screen>
     );
@@ -288,21 +288,21 @@ export default function BodyMeasurementsScreen() {
             <IconBadge name="scale" tone="info" />
             <View style={styles.flex}>
               <AppText variant="caption" tone="muted">
-                Latest weight
+                {t.measure.latestWeight}
               </AppText>
               <AppText variant="metricSm" style={styles.tabular}>
-                {latestWeight?.weight_kg != null ? `${fmt(latestWeight.weight_kg)} kg` : '—'}
+                {latestWeight?.weight_kg != null ? t.measure.sumKg(fmt(latestWeight.weight_kg)) : '—'}
               </AppText>
               {latestWeight ? (
                 <AppText variant="caption" tone="subtle">
-                  {formatWhen(latestWeight.measured_at)}
+                  {formatWhen(latestWeight.measured_at, t)}
                 </AppText>
               ) : null}
             </View>
             {bmi ? (
               <View style={styles.bmiBox}>
                 <AppText variant="caption" tone="muted">
-                  BMI
+                  {t.measure.bmi}
                 </AppText>
                 <AppText variant="metricSm" style={styles.tabular}>
                   {bmi.bmi}
@@ -312,24 +312,23 @@ export default function BodyMeasurementsScreen() {
           </View>
           {bmi ? (
             <View style={styles.mt12}>
-              <StatusPill label={bmi.band.label} tone={bmi.band.tone} />
+              <StatusPill label={t.bmi.bands[bmi.band.id].label} tone={bmi.band.tone} />
               <AppText variant="caption" tone="muted" style={styles.mt8}>
-                {bmi.band.note} For your height, a healthy weight is roughly {bmi.healthyLowKg}–{bmi.healthyHighKg} kg.
+                {t.bmi.bands[bmi.band.id].note} {t.bmi.healthyBefore} {t.bmi.kgRange(bmi.healthyLowKg, bmi.healthyHighKg)}
+                {t.bmi.healthyAfter}
               </AppText>
             </View>
           ) : (
             <AppText variant="caption" tone="muted" style={styles.mt12}>
-              {profile?.height_cm == null
-                ? 'Add your height in your Health profile to see your BMI.'
-                : 'Add a weight reading to see your BMI.'}
+              {profile?.height_cm == null ? t.measure.noHeight : t.measure.noWeight}
             </AppText>
           )}
           <AppText variant="caption" tone="subtle" style={styles.mt8}>
-            BMI is calculated on your phone using cut-offs for Asian adults. It is a screening number, not a diagnosis.
+            {t.measure.bmiNote}
           </AppText>
           {profile?.height_cm == null && hasConsent ? (
             <Button
-              label="Add height"
+              label={t.measure.addHeight}
               icon="person-circle-outline"
               variant="secondary"
               size="sm"
@@ -340,27 +339,27 @@ export default function BodyMeasurementsScreen() {
         </Card>
 
         {/* Add a reading */}
-        <SectionHeader title="Add a reading" />
+        <SectionHeader title={t.measure.addReading} />
         {hasConsent ? (
           <Card>
             <View style={styles.pair}>
               <View style={styles.flex}>
-                <TextField label="Weight (kg)" value={form.weight} onChangeText={(v) => set('weight', v)} keyboardType="decimal-pad" placeholder="e.g. 62.5" maxLength={6} error={weightError} />
+                <TextField label={t.measure.weightLabel} value={form.weight} onChangeText={(v) => set('weight', v)} keyboardType="decimal-pad" placeholder={t.measure.weightPlaceholder} maxLength={6} error={weightError} />
               </View>
               <View style={styles.flex}>
-                <TextField label="Waist (cm)" value={form.waist} onChangeText={(v) => set('waist', v)} keyboardType="decimal-pad" placeholder="e.g. 82" maxLength={5} error={waistError} />
+                <TextField label={t.measure.waistLabel} value={form.waist} onChangeText={(v) => set('waist', v)} keyboardType="decimal-pad" placeholder={t.measure.waistPlaceholder} maxLength={5} error={waistError} />
               </View>
             </View>
 
             <AppText variant="caption" style={styles.label}>
-              Blood pressure (mmHg)
+              {t.measure.bpLabel}
             </AppText>
             <View style={styles.pair}>
               <View style={styles.flex}>
-                <TextField label="Top (systolic)" value={form.systolic} onChangeText={(v) => set('systolic', v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="e.g. 120" maxLength={3} error={systolicError} />
+                <TextField label={t.measure.topLabel} value={form.systolic} onChangeText={(v) => set('systolic', v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder={t.measure.topPlaceholder} maxLength={3} error={systolicError} />
               </View>
               <View style={styles.flex}>
-                <TextField label="Bottom (diastolic)" value={form.diastolic} onChangeText={(v) => set('diastolic', v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="e.g. 80" maxLength={3} error={diastolicError} />
+                <TextField label={t.measure.bottomLabel} value={form.diastolic} onChangeText={(v) => set('diastolic', v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder={t.measure.bottomPlaceholder} maxLength={3} error={diastolicError} />
               </View>
             </View>
             {bpError && (submitted || (form.systolic.length >= 2 && form.diastolic.length >= 2)) ? (
@@ -370,39 +369,39 @@ export default function BodyMeasurementsScreen() {
             ) : null}
 
             <TextField
-              label="Resting heart rate (beats per minute)"
+              label={t.measure.heartLabel}
               value={form.heartRate}
               onChangeText={(v) => set('heartRate', v.replace(/\D/g, ''))}
               keyboardType="number-pad"
-              placeholder="e.g. 72"
+              placeholder={t.measure.heartPlaceholder}
               maxLength={3}
               error={heartRateError}
             />
 
             <TextField
-              label="Blood sugar (mg/dL)"
+              label={t.measure.sugarLabel}
               value={form.glucose}
               onChangeText={(v) => set('glucose', v.replace(/\D/g, ''))}
               keyboardType="number-pad"
-              placeholder="e.g. 95"
+              placeholder={t.measure.sugarPlaceholder}
               maxLength={3}
               error={glucoseError}
             />
             {form.glucose.trim() ? (
               <View style={styles.chips}>
                 {GLUCOSE_CONTEXTS.map((c) => {
-                  const selected = form.glucoseContext === c.value;
+                  const selected = form.glucoseContext === c;
                   return (
                     <Pressable
-                      key={c.value}
-                      onPress={() => set('glucoseContext', selected ? null : c.value)}
+                      key={c}
+                      onPress={() => set('glucoseContext', selected ? null : c)}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: selected }}
                       aria-checked={selected}
                       style={({ pressed }) => [styles.chip, selected && styles.chipOn, pressed && styles.pressed]}
                     >
                       <AppText variant="caption" tone={selected ? 'primary' : 'default'} style={styles.bold}>
-                        {c.label}
+                        {t.measure.glucose[c]}
                       </AppText>
                     </Pressable>
                   );
@@ -411,17 +410,17 @@ export default function BodyMeasurementsScreen() {
             ) : null}
 
             <TextField
-              label="Note (optional)"
+              label={t.measure.noteLabel}
               value={form.note}
               onChangeText={(v) => set('note', v)}
-              placeholder="e.g. after morning walk"
+              placeholder={t.measure.notePlaceholder}
               multiline
               maxLength={HEALTH_LIMITS.noteLength}
               error={noteError}
             />
 
             <Button
-              label={saving ? 'Saving…' : 'Save reading'}
+              label={saving ? t.measure.saving : t.measure.save}
               icon="add"
               loading={saving}
               disabled={saving || !anyValue}
@@ -429,16 +428,16 @@ export default function BodyMeasurementsScreen() {
               fullWidth
             />
             <AppText variant="caption" tone="subtle" align="center" style={styles.mt8}>
-              Saved with today’s date and time. Fill in only what you measured.
+              {t.measure.saveHint}
             </AppText>
           </Card>
         ) : (
           <Card>
             <EmptyState
               icon="lock-closed-outline"
-              title="Give consent to add readings"
-              message="Your measurements are private. Read how we use them and agree in your Health profile first."
-              actionLabel="Open Health profile"
+              title={t.measure.consentTitle}
+              message={t.measure.consentBody}
+              actionLabel={t.measure.openProfile}
               onAction={() => router.push('/health-profile')}
             />
           </Card>
@@ -447,17 +446,17 @@ export default function BodyMeasurementsScreen() {
         {/* Trends */}
         {readings.length > 0 ? (
           <>
-            <SectionHeader title="Trends" />
+            <SectionHeader title={t.measure.trends} />
             <MeasurementTrends readings={readings} />
           </>
         ) : null}
 
         {/* History */}
-        <SectionHeader title="History" />
+        <SectionHeader title={t.measure.history} />
         {readings.length === 0 ? (
           <Card variant="muted">
             <AppText variant="caption" tone="muted">
-              No readings yet.
+              {t.measure.noReadings}
             </AppText>
           </Card>
         ) : (
@@ -466,9 +465,9 @@ export default function BodyMeasurementsScreen() {
               <View key={m.id} style={[styles.historyRow, i > 0 && styles.divider]}>
                 <View style={styles.flex}>
                   <AppText variant="caption" tone="muted">
-                    {formatWhen(m.measured_at)}
+                    {formatWhen(m.measured_at, t)}
                   </AppText>
-                  <AppText variant="bodyStrong">{summarise(m).join(' · ')}</AppText>
+                  <AppText variant="bodyStrong">{summarise(m, t).join(' · ')}</AppText>
                   {m.note ? (
                     <AppText variant="caption" tone="subtle" numberOfLines={2}>
                       {m.note}
@@ -480,7 +479,7 @@ export default function BodyMeasurementsScreen() {
                   disabled={deletingId !== null}
                   hitSlop={8}
                   accessibilityRole="button"
-                  accessibilityLabel={`Delete reading from ${formatWhen(m.measured_at)}`}
+                  accessibilityLabel={t.measure.deleteA11y(formatWhen(m.measured_at, t))}
                   accessibilityState={{ disabled: deletingId !== null, busy: deletingId === m.id }}
                   style={({ pressed }) => [styles.deleteBtn, pressed && styles.pressed]}
                 >
@@ -496,7 +495,7 @@ export default function BodyMeasurementsScreen() {
         )}
 
         <AppText variant="caption" tone="subtle" align="center" style={styles.note}>
-          These numbers are for your own tracking and are not a medical assessment. If a reading worries you, talk to a doctor.
+          {t.measure.footer}
         </AppText>
       </Screen>
     </KeyboardAvoidingView>
