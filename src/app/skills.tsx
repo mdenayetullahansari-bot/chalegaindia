@@ -4,10 +4,10 @@ import { useFocusEffect, useRouter } from 'expo-router';
 
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { FEATURES } from '@/lib/features';
+import { useLanguage, useT } from '@/lib/i18n';
 import {
   SkillCategory,
   SkillProviderPublic,
-  formatPrice,
   getMySkillProvider,
   getMyWardId,
   getSkillCategories,
@@ -34,12 +34,15 @@ import {
 import type { IconName } from '@/ui';
 
 export default function SkillsScreen() {
-  if (!FEATURES.wardSkills) return <FeatureUnavailable title="Ward Skills" />;
+  const t = useT();
+  if (!FEATURES.wardSkills) return <FeatureUnavailable title={t.skills.title} />;
   return <SkillsBrowse />;
 }
 
 function SkillsBrowse() {
   const router = useRouter();
+  const w = useT().skills;
+  const lang = useLanguage();
   const [categories, setCategories] = useState<SkillCategory[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [providers, setProviders] = useState<SkillProviderPublic[]>([]);
@@ -82,8 +85,8 @@ function SkillsBrowse() {
   );
 
   const categoryName = useMemo(
-    () => Object.fromEntries(categories.map((c) => [c.id, c.name_en])),
-    [categories],
+    () => Object.fromEntries(categories.map((c) => [c.id, lang === 'bn' ? c.name_bn || c.name_en : c.name_en])),
+    [categories, lang],
   );
 
   const pickCategory = (id: string | null) => {
@@ -91,12 +94,12 @@ function SkillsBrowse() {
     loadProviders(id, wardId).catch(() => setState('error'));
   };
 
-  const header = <ScreenHeader title="Ward Skills" subtitle="Skilled neighbours you can book" fallbackHref="/more" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/more" />;
 
   if (state === 'loading') {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Finding skilled neighbours…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -106,8 +109,8 @@ function SkillsBrowse() {
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
           <ErrorState
-            title="We couldn’t load Ward Skills"
-            message="Check your connection and try again."
+            title={w.errorTitle}
+            message={w.errorBody}
             onRetry={() => {
               setState('loading');
               load();
@@ -122,14 +125,13 @@ function SkillsBrowse() {
     <Screen edges={['top', 'bottom']} header={header}>
       <Card variant="hero">
         <AppText variant="overline" tone="onDarkMuted">
-          {wardId ? `Ward ${wardId} first` : 'Across Kolkata'}
+          {wardId ? w.wardFirst(wardId) : w.acrossKolkata}
         </AppText>
         <AppText variant="title" tone="onDark" style={styles.mt8}>
-          Book a neighbour’s skill
+          {w.heroTitle}
         </AppText>
         <AppText tone="onDarkMuted" style={styles.mt8}>
-          Cooks, painters, decorators, cobblers, AC repair and more. Every provider is checked by
-          Chalega before they appear here. You pay them directly after the job.
+          {w.heroBody}
         </AppText>
       </Card>
 
@@ -137,17 +139,17 @@ function SkillsBrowse() {
         <ListRow
           icon="briefcase"
           tone="points"
-          title={mine ? 'Your skill profile' : 'Offer your skills'}
+          title={mine ? w.yourProfile : w.offer}
           subtitle={
             mine
               ? mine.status === 'approved'
-                ? 'Live in Ward Skills'
+                ? w.live
                 : mine.status === 'pending'
-                  ? 'Waiting for Chalega review'
+                  ? w.pending
                   : mine.status === 'rejected'
-                    ? 'Needs changes before it can go live'
-                    : 'Suspended'
-              : 'Earn by helping neighbours'
+                    ? w.rejected
+                    : w.suspended
+              : w.earn
           }
           onPress={() => router.push('/skill-register')}
         />
@@ -155,19 +157,19 @@ function SkillsBrowse() {
           divider
           icon="calendar"
           tone="primary"
-          title="My bookings"
-          subtitle="Requests you sent and received"
+          title={w.bookings}
+          subtitle={w.bookingsSub}
           onPress={() => router.push('/skill-requests')}
         />
       </Card>
 
-      <SectionHeader title="Categories" />
+      <SectionHeader title={w.categories} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        <CategoryChip label="All" icon="apps" active={selected === null} onPress={() => pickCategory(null)} />
+        <CategoryChip label={w.all} icon="apps" active={selected === null} onPress={() => pickCategory(null)} />
         {categories.map((c) => (
           <CategoryChip
             key={c.id}
-            label={c.name_en}
+            label={categoryName[c.id]}
             icon={c.icon as IconName}
             active={selected === c.id}
             onPress={() => pickCategory(c.id)}
@@ -175,18 +177,18 @@ function SkillsBrowse() {
         ))}
       </ScrollView>
 
-      <SectionHeader title={selected ? categoryName[selected] ?? 'Providers' : 'All providers'} />
+      <SectionHeader title={selected ? categoryName[selected] ?? w.providers : w.allProviders} />
       {listLoading ? (
         <Card>
-          <LoadingState label="Loading providers…" />
+          <LoadingState label={w.loadingProviders} />
         </Card>
       ) : providers.length === 0 ? (
         <Card>
           <EmptyState
             icon="people-outline"
-            title="No providers here yet"
-            message="We’re inviting skilled people from each ward. Know someone? Ask them to offer their skills."
-            actionLabel="Offer your skills"
+            title={w.emptyTitle}
+            message={w.emptyBody}
+            actionLabel={w.offer}
             onAction={() => router.push('/skill-register')}
           />
         </Card>
@@ -196,7 +198,7 @@ function SkillsBrowse() {
             <Card
               key={p.id}
               onPress={() => router.push({ pathname: '/skill-provider', params: { id: p.id } })}
-              accessibilityLabel={`${p.display_name}, ${categoryName[p.category_id] ?? ''}. Open profile`}
+              accessibilityLabel={w.openLabel(p.display_name, categoryName[p.category_id] ?? '')}
             >
               <View style={styles.row}>
                 <IconBadge
@@ -208,18 +210,20 @@ function SkillsBrowse() {
                     {p.display_name}
                   </AppText>
                   <AppText variant="caption" tone="muted" numberOfLines={1}>
-                    {categoryName[p.category_id] ?? 'Skill'}
+                    {categoryName[p.category_id] ?? w.skill}
                     {p.area ? ` · ${p.area}` : ''}
-                    {p.ward_id ? ` · Ward ${p.ward_id}` : ''}
+                    {p.ward_id ? w.ward(p.ward_id) : ''}
                   </AppText>
                 </View>
-                {p.same_ward ? <StatusPill label="Your ward" tone="success" /> : null}
+                {p.same_ward ? <StatusPill label={w.yourWard} tone="success" /> : null}
               </View>
               <View style={[styles.rowBetween, styles.mt12]}>
-                <AppText variant="bodyStrong">{formatPrice(p)}</AppText>
+                <AppText variant="bodyStrong">
+                  {p.price_from == null ? w.priceOnRequest : w.priceFrom(p.price_from.toLocaleString('en-IN'), p.price_unit)}
+                </AppText>
                 <AppText variant="caption" tone="muted">
-                  {p.rating_count > 0 ? `★ ${p.rating_avg.toFixed(1)} (${p.rating_count})` : 'New'}
-                  {p.jobs_done > 0 ? ` · ${p.jobs_done} jobs` : ''}
+                  {p.rating_count > 0 ? `★ ${p.rating_avg.toFixed(1)} (${p.rating_count})` : w.newProvider}
+                  {p.jobs_done > 0 ? w.jobs(p.jobs_done) : ''}
                 </AppText>
               </View>
             </Card>
@@ -229,9 +233,7 @@ function SkillsBrowse() {
 
       <Card variant="muted" style={styles.mt24}>
         <AppText variant="caption" tone="muted">
-          Chalega connects you with neighbours; it does not employ them. Contact details are shared
-          only after a provider accepts your request. If anything goes wrong, use “Report a problem”
-          on the provider’s page.
+          {w.note}
         </AppText>
       </Card>
     </Screen>
