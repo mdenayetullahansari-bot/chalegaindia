@@ -223,7 +223,7 @@ export const en = {
   nudges: {
     title: 'Walk nudges',
     subtitle: 'Short reminders to get moving',
-    rowSub: 'Up to 3 walk reminders a day',
+    rowSub: 'Walk reminders and an evening summary',
     loading: 'Loading your nudges…',
     signInTitle: 'Sign in to use walk nudges',
     signInBody: 'Walk nudges are kept on this phone for your account.',
@@ -242,6 +242,17 @@ export const en = {
     channelName: 'Walk nudges',
     channelDescription: 'Short reminders to go for a walk at times you chose.',
     notifTitle: 'Time for a walk',
+    eveningSection: 'Evening summary',
+    eveningIntro: "One message in the evening with today's steps and your streak.",
+    eveningOff: 'Off',
+    eveningTitle: 'Your day in steps',
+    eveningDone: (steps: string, streak: number): string =>
+      streak > 1
+        ? `Goal reached with ${steps} steps today, and a ${streak}-day streak. Well walked!`
+        : `Goal reached with ${steps} steps today. Well walked!`,
+    eveningSoFar: (steps: string, goal: string): string =>
+      `Last count today: ${steps} of ${goal} steps. A short walk after dinner still counts.`,
+    eveningGeneric: 'How did today go? Open Chalega Kolkata to see your steps and streak.',
     messages: [
       'A 10-minute walk now is about 1,000 steps.',
       'Stretch your legs: walk to the end of the lane and back.',

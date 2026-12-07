@@ -15,7 +15,15 @@ import {
   notificationsAvailable,
   requestReminderPermission,
 } from '@/lib/medicineReminders';
-import { NUDGE_MAX, NUDGE_TIMES, getWalkNudgeTimes, setWalkNudgeTimes, syncWalkNudges } from '@/lib/walkNudges';
+import {
+  EVENING_TIMES,
+  NUDGE_MAX,
+  NUDGE_TIMES,
+  WalkNudgeSettings,
+  getWalkNudgeSettings,
+  setWalkNudgeSettings,
+  syncWalkNudges,
+} from '@/lib/walkNudges';
 import {
   AppText,
   Button,
@@ -36,18 +44,18 @@ export default function WalkNudgesScreen() {
   const t = useT();
   const w = t.nudges;
   const available = notificationsAvailable();
-  const [times, setTimes] = useState<string[] | null | 'loading'>('loading');
+  const [settings, setSettings] = useState<WalkNudgeSettings | null | 'loading'>('loading');
   const [permission, setPermission] = useState<ReminderPermission>('undetermined');
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [saved, perm] = await Promise.all([getWalkNudgeTimes(), getReminderPermission()]);
-      setTimes(saved);
+      const [saved, perm] = await Promise.all([getWalkNudgeSettings(), getReminderPermission()]);
+      setSettings(saved);
       setPermission(perm);
     } catch (e) {
       console.log('Walk nudges load failed:', e);
-      setTimes([]);
+      setSettings({ times: [], evening: null });
     }
   }, []);
 
@@ -74,7 +82,7 @@ export default function WalkNudgesScreen() {
     );
   }
 
-  if (times === 'loading') {
+  if (settings === 'loading') {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
         <LoadingState label={w.loading} />
@@ -82,7 +90,7 @@ export default function WalkNudgesScreen() {
     );
   }
 
-  if (times === null) {
+  if (settings === null) {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
@@ -92,17 +100,23 @@ export default function WalkNudgesScreen() {
     );
   }
 
-  const toggle = async (time: string) => {
-    const next = times.includes(time) ? times.filter((x) => x !== time) : [...times, time];
-    if (next.length > NUDGE_MAX) return;
+  const { times, evening } = settings;
+
+  const save = async (change: Partial<WalkNudgeSettings>) => {
     setSaving(true);
     try {
-      setTimes(await setWalkNudgeTimes(next));
+      setSettings(await setWalkNudgeSettings(change));
     } catch (e) {
       showNotice(w.notSaved, e instanceof Error ? e.message : w.tryAgain);
     } finally {
       setSaving(false);
     }
+  };
+
+  const toggle = (time: string) => {
+    const next = times.includes(time) ? times.filter((x) => x !== time) : [...times, time];
+    if (next.length > NUDGE_MAX) return;
+    void save({ times: next });
   };
 
   const askPermission = async () => {
@@ -157,6 +171,28 @@ export default function WalkNudgesScreen() {
                 selected={selected}
                 disabled={saving || (!selected && full)}
                 onPress={() => toggle(time)}
+              />
+            );
+          })}
+        </View>
+      </Card>
+
+      <SectionHeader title={w.eveningSection} />
+      <Card>
+        <AppText variant="caption" tone="muted">
+          {w.eveningIntro}
+        </AppText>
+        <View style={[styles.chips, styles.mt12]}>
+          <Chip label={w.eveningOff} selected={evening === null} disabled={saving} onPress={() => save({ evening: null })} />
+          {EVENING_TIMES.map((time) => {
+            const [h, m] = time.split(':').map(Number);
+            return (
+              <Chip
+                key={time}
+                label={t.dates.time(h, m)}
+                selected={evening === time}
+                disabled={saving}
+                onPress={() => save({ evening: time })}
               />
             );
           })}

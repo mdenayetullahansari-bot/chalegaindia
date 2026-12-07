@@ -263,7 +263,7 @@ export default function HomeScreen() {
       const next = await fetchHomeData();
       setData(next);
       // Moves walk nudges forward once a day and quiets them once today's goal is reached.
-      void keepWalkNudgesFresh(next.steps >= (next.goal > 0 ? next.goal : 4000));
+      void keepWalkNudgesFresh({ steps: next.steps, goal: next.goal > 0 ? next.goal : 4000, streak: next.streak });
       setStatus('ready');
       setStaleSince(null);
       hasLoaded.current = true;
