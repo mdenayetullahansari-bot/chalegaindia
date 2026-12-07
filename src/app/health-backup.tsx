@@ -3,7 +3,8 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { confirmAction } from '@/components/admin/adminDialogs';
+import { confirmDestructive } from '@/lib/confirm';
+import { getStrings, useT } from '@/lib/i18n';
 import {
   BackupCancelled,
   BackupError,
@@ -21,13 +22,16 @@ type Message = { text: string; tone: 'success' | 'danger' };
 
 const messageOf = (e: unknown, fallback: string) => (e instanceof BackupError ? e.message : fallback);
 
-const countText = (s: SectionSummary) => (s.items === 0 ? 'empty' : s.items === 1 ? '1 item' : `${s.items} items`);
 
 /**
  * Save a copy of the health data kept only on this phone, or restore one on a
  * new phone. See src/services/healthBackupService.ts.
  */
 export default function HealthBackupScreen() {
+  const t = useT();
+  const w = t.backup;
+  const label = (s: SectionSummary) => w.sections[s.id] ?? s.label;
+  const countText = (s: SectionSummary) => (s.items === 0 ? w.empty : w.items(s.items));
   const [onPhone, setOnPhone] = useState<SectionSummary[] | null>(null);
   const [pending, setPending] = useState<{ backup: BackupFile; sections: SectionSummary[] } | null>(null);
   const [busy, setBusy] = useState<'save' | 'open' | 'restore' | null>(null);
@@ -55,9 +59,9 @@ export default function HealthBackupScreen() {
     setMessage(null);
     try {
       const { fileName } = await saveBackup();
-      setMessage({ text: `Saved as ${fileName}. Keep it somewhere private.`, tone: 'success' });
+      setMessage({ text: getStrings().backup.saved(fileName), tone: 'success' });
     } catch (e) {
-      if (!(e instanceof BackupCancelled)) setMessage({ text: messageOf(e, 'The copy could not be saved. Please try again.'), tone: 'danger' });
+      if (!(e instanceof BackupCancelled)) setMessage({ text: messageOf(e, getStrings().backup.saveFailed), tone: 'danger' });
     } finally {
       setBusy(null);
     }
@@ -70,45 +74,55 @@ export default function HealthBackupScreen() {
     try {
       setPending(await openBackup());
     } catch (e) {
-      if (!(e instanceof BackupCancelled)) setMessage({ text: messageOf(e, 'That file could not be opened.'), tone: 'danger' });
+      if (!(e instanceof BackupCancelled)) setMessage({ text: messageOf(e, getStrings().backup.openFailed), tone: 'danger' });
     } finally {
       setBusy(null);
     }
   };
 
-  const restore = async () => {
+  const restore = () => {
     if (!pending) return;
-    const names = pending.sections.map((s) => s.label.toLowerCase()).join(', ');
-    const ok = await confirmAction(
-      `Replace your ${names} on this phone with the copy? What is on this phone now for these will be lost.`,
-      'Restore',
-    );
-    if (!ok) return;
+    const b = getStrings().backup;
+    const names = pending.sections.map((s) => b.sections[s.id] ?? s.label).join(', ');
+    confirmDestructive({
+      title: b.restoreTitle,
+      message: b.restoreConfirm(names),
+      confirmLabel: b.restore,
+      onConfirm: () => void doRestore(),
+    });
+  };
+
+  const doRestore = async () => {
+    if (!pending) return;
     setBusy('restore');
     setMessage(null);
     try {
       await restoreBackup(pending.backup);
       setPending(null);
-      setMessage({ text: 'Restored. Your medicine and check-up reminders are set again.', tone: 'success' });
+      setMessage({ text: getStrings().backup.restored, tone: 'success' });
       await load();
     } catch (e) {
-      setMessage({ text: messageOf(e, 'The copy could not be restored. Please try again.'), tone: 'danger' });
+      setMessage({ text: messageOf(e, getStrings().backup.restoreFailed), tone: 'danger' });
     } finally {
       setBusy(null);
     }
   };
 
-  const header = <ScreenHeader title="Back up health data" subtitle="Kept only on this phone" fallbackHref="/more" />;
+  const exportedOn = (iso?: string) => {
+    if (!iso) return null;
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? null : `${d.getDate()} ${t.dates.monthsShort[d.getMonth()]} ${d.getFullYear()}`;
+  };
+
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/more" />;
 
   if (!available) {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <AppText variant="bodyStrong">Available in the Android app</AppText>
+          <AppText variant="bodyStrong">{w.androidOnly}</AppText>
           <AppText variant="body" tone="muted" style={styles.mt8}>
-            {Platform.OS === 'web'
-              ? 'Your sleep log, journal and medical records are kept on your phone, so back them up from the Chalega app.'
-              : 'Please update the Chalega app to back up your health data.'}
+            {Platform.OS === 'web' ? w.webBody : w.updateBody}
           </AppText>
         </Card>
       </Screen>
@@ -119,17 +133,16 @@ export default function HealthBackupScreen() {
     <Screen edges={['top', 'bottom']} header={header}>
       <Card>
         <AppText variant="body" tone="muted">
-          Your sleep log, journal, medical records, medicines and check-ups are kept only on this phone. If you uninstall
-          the app or change phones, they are lost. Save a copy to keep them, and restore it on your new phone.
+          {w.intro}
         </AppText>
       </Card>
 
-      <SectionHeader title="On this phone" />
+      <SectionHeader title={w.onPhone} />
       <Card padded={false}>
         {(onPhone ?? []).map((s, index) => (
           <View key={s.id} style={[styles.row, index > 0 && styles.divider]}>
             <AppText variant="body" style={styles.flex}>
-              {s.label}
+              {label(s)}
             </AppText>
             <AppText variant="caption" tone="muted">
               {countText(s)}
@@ -138,19 +151,18 @@ export default function HealthBackupScreen() {
         ))}
       </Card>
       <AppText variant="caption" tone="muted" style={styles.mt8}>
-        Document photos and app lock are not included.
+        {w.notIncluded}
       </AppText>
 
       <View style={styles.mt12}>
-        <Button label="Save a copy" icon="download-outline" fullWidth loading={busy === 'save'} disabled={!!busy} onPress={save} />
+        <Button label={w.save} icon="download-outline" fullWidth loading={busy === 'save'} disabled={!!busy} onPress={save} />
       </View>
 
       <Card variant="muted" style={styles.mt12}>
         <View style={styles.noteRow}>
           <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} />
           <AppText variant="caption" tone="muted" style={styles.flex}>
-            The copy is a file you choose where to keep, such as Downloads or Google Drive. It is not locked with a
-            password, so anyone who opens it can read your health records. Don’t share it.
+            {w.privateNote}
           </AppText>
         </View>
       </Card>
@@ -161,16 +173,16 @@ export default function HealthBackupScreen() {
         </AppText>
       ) : null}
 
-      <SectionHeader title="Restore on this phone" />
+      <SectionHeader title={w.restoreSection} />
       {pending ? (
         <Card>
           <AppText variant="bodyStrong">
-            Copy from {pending.backup.exportedAt ? new Date(pending.backup.exportedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'an earlier date'}
+            {w.copyFrom(exportedOn(pending.backup.exportedAt) ?? w.earlierDate)}
           </AppText>
           {pending.sections.map((s) => (
             <View key={s.id} style={styles.pendingRow}>
               <AppText variant="body" style={styles.flex}>
-                {s.label}
+                {label(s)}
               </AppText>
               <AppText variant="caption" tone="muted">
                 {countText(s)}
@@ -178,15 +190,15 @@ export default function HealthBackupScreen() {
             </View>
           ))}
           <View style={styles.mt12}>
-            <Button label="Restore this copy" icon="refresh" fullWidth loading={busy === 'restore'} disabled={!!busy} onPress={restore} />
+            <Button label={w.restoreThis} icon="refresh" fullWidth loading={busy === 'restore'} disabled={!!busy} onPress={restore} />
           </View>
           <View style={styles.mt8}>
-            <Button label="Cancel" variant="ghost" fullWidth disabled={!!busy} onPress={() => setPending(null)} />
+            <Button label={t.ui.cancel} variant="ghost" fullWidth disabled={!!busy} onPress={() => setPending(null)} />
           </View>
         </Card>
       ) : (
         <Button
-          label="Choose a backup file"
+          label={w.choose}
           icon="folder-open-outline"
           variant="secondary"
           fullWidth
