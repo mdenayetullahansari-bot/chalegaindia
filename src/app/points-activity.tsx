@@ -13,6 +13,7 @@ import {
 } from 'expo-router';
 
 import { supabase } from '../lib/supabase';
+import { getStrings, useT } from '@/lib/i18n';
 import {
   AppText,
   Card,
@@ -41,12 +42,10 @@ type PointsTransaction = {
   timestamp: string;
 };
 
-import {
-  formatLocalDateTime,
-} from '../lib/date';
-
 export default function PointsActivityScreen() {
   const router = useRouter();
+  const t = useT();
+  const w = t.pointsActivity;
 
   const [points, setPoints] =
     useState(0);
@@ -114,16 +113,17 @@ export default function PointsActivityScreen() {
           created_at: string;
         }>;
 
+        const p = getStrings().pointsActivity;
         setHistory(
           serverHistory.map(item => ({
             ...item,
             title:
               item.transaction_type === 'health_checkin'
-                ? 'Health Check-in'
+                ? p.healthCheckin
                 : item.transaction_type === 'reward_redemption'
-                  ? 'Reward Redeemed'
+                  ? p.rewardRedeemed
                   : item.transaction_type === 'competition_reward'
-                    ? 'Competition Reward'
+                    ? p.competitionReward
                     : item.description,
             type: item.transaction_type,
             timestamp: item.created_at,
@@ -209,13 +209,18 @@ export default function PointsActivityScreen() {
   /* UI — presentation only.                                          */
   /* ---------------------------------------------------------------- */
 
-  const header = <ScreenHeader title="Points activity" fallbackHref="/rewards" />;
+  const header = <ScreenHeader title={w.title} fallbackHref="/rewards" />;
   const fmt = (n: number) => n.toLocaleString('en-IN');
+  const when = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return w.when(d.getDate(), t.dates.monthsShort[d.getMonth()], d.getFullYear(), t.dates.time(d.getHours(), d.getMinutes()));
+  };
 
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading your activity…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -225,8 +230,8 @@ export default function PointsActivityScreen() {
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
           <ErrorState
-            title="We couldn’t load your activity"
-            message="Your points are safe on our server. Check your connection and try again."
+            title={w.errorTitle}
+            message={w.errorBody}
             onRetry={loadActivity}
           />
         </Card>
@@ -238,7 +243,7 @@ export default function PointsActivityScreen() {
     <Screen edges={['top', 'bottom']} header={header}>
       <Card variant="hero" style={styles.hero}>
         <AppText variant="overline" tone="onDarkMuted">
-          Current balance
+          {w.balance}
         </AppText>
         <View style={styles.balanceRow}>
           <Ionicons name="star" size={24} color={palette.orangeBright} />
@@ -246,22 +251,22 @@ export default function PointsActivityScreen() {
             {fmt(points)}
           </AppText>
           <AppText tone="onDarkMuted" style={styles.semibold}>
-            points
+            {w.points}
           </AppText>
         </View>
       </Card>
 
       <View style={styles.statRow}>
-        <Stat label="Earned" icon="arrow-up" tone="success" value={`+${fmt(earnedPoints)}`} />
-        <Stat label="Spent" icon="arrow-down" tone="danger" value={`−${fmt(spentPoints)}`} />
+        <Stat label={w.earned} icon="arrow-up" tone="success" value={`+${fmt(earnedPoints)}`} />
+        <Stat label={w.spent} icon="arrow-down" tone="danger" value={`−${fmt(spentPoints)}`} />
       </View>
 
       <View style={styles.sectionRow}>
         <AppText variant="heading" accessibilityRole="header">
-          All activity
+          {w.all}
         </AppText>
         <AppText variant="caption" tone="muted">
-          {history.length} {history.length === 1 ? 'transaction' : 'transactions'}
+          {w.count(history.length)}
         </AppText>
       </View>
 
@@ -269,9 +274,9 @@ export default function PointsActivityScreen() {
         {history.length === 0 ? (
           <EmptyState
             icon="sparkles-outline"
-            title="No activity yet"
-            message="Complete a walking mission or a healthy challenge and your points will appear here."
-            actionLabel="See missions"
+            title={w.emptyTitle}
+            message={w.emptyBody}
+            actionLabel={w.emptyAction}
             onAction={() => router.push('/missions')}
           />
         ) : (
@@ -282,7 +287,7 @@ export default function PointsActivityScreen() {
                 key={item.id}
                 style={[styles.txRow, index > 0 && styles.divider]}
                 accessible
-                accessibilityLabel={`${item.title}, ${positive ? 'plus' : 'minus'} ${Math.abs(item.amount)} points, ${formatLocalDateTime(item.timestamp)}`}
+                accessibilityLabel={w.rowLabel(item.title, positive, Math.abs(item.amount), when(item.timestamp))}
               >
                 <View
                   style={[
@@ -306,7 +311,7 @@ export default function PointsActivityScreen() {
                     </AppText>
                   ) : null}
                   <AppText variant="caption" tone="subtle">
-                    {formatLocalDateTime(item.timestamp)}
+                    {when(item.timestamp)}
                   </AppText>
                 </View>
                 <AppText
