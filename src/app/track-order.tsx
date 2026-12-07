@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase';
 import { isPifGiftOrder } from '@/services/pifGiftService';
 import { enableOrderUpdates, getPushPermission, type PushPermission } from '@/lib/pushNotifications';
 import { OrderProblemCard } from '@/components/OrderProblemCard';
+import { useT } from '@/lib/i18n';
 import {
   AppText,
   Button,
@@ -75,6 +76,7 @@ function OrderUpdatesCard() {
   const [permission, setPermission] = useState<PushPermission | null>(null);
   const [busy, setBusy] = useState(false);
   const [justEnabled, setJustEnabled] = useState(false);
+  const t = useT();
 
   useEffect(() => {
     getPushPermission()
@@ -86,7 +88,7 @@ function OrderUpdatesCard() {
     return (
       <Card variant="muted" style={styles.mt12}>
         <AppText variant="caption" tone="muted">
-          Done. We’ll send a notification when your order is prepared, on its way, delivered or cancelled.
+          {t.track.updatesDone}
         </AppText>
       </Card>
     );
@@ -110,19 +112,20 @@ function OrderUpdatesCard() {
       <View style={styles.updatesRow}>
         <IconBadge name="notifications" tone="primary" />
         <View style={styles.flex}>
-          <AppText variant="bodyStrong">Get updates on this order</AppText>
+          <AppText variant="bodyStrong">{t.track.updatesTitle}</AppText>
           <AppText variant="caption" tone="muted">
-            A notification when it’s on its way and when it arrives.
+            {t.track.updatesBody}
           </AppText>
         </View>
       </View>
-      <Button label="Turn on" variant="secondary" fullWidth loading={busy} onPress={turnOn} style={styles.mt12} />
+      <Button label={t.track.turnOn} variant="secondary" fullWidth loading={busy} onPress={turnOn} style={styles.mt12} />
     </Card>
   );
 }
 
 export default function TrackOrderScreen() {
   const router = useRouter();
+  const t = useT();
   const params = useLocalSearchParams();
 
   const [order, setOrder] = useState<Order | null>(null);
@@ -361,7 +364,7 @@ export default function TrackOrderScreen() {
 
   const header = (
     <ScreenHeader
-      title="Track order"
+      title={t.track.title}
       subtitle={orderId || undefined}
       onBack={() => router.replace('/customer-orders')}
     />
@@ -370,7 +373,7 @@ export default function TrackOrderScreen() {
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading your order…" />
+        <LoadingState label={t.track.loading} />
       </Screen>
     );
   }
@@ -381,8 +384,8 @@ export default function TrackOrderScreen() {
         <Card>
           {loadError ? (
             <ErrorState
-              title="We couldn’t load this order"
-              message="It may still exist. Check your connection and try again."
+              title={t.track.loadFailed}
+              message={t.track.loadFailedBody}
               onRetry={() => {
                 setLoading(true);
                 loadOrder();
@@ -391,9 +394,9 @@ export default function TrackOrderScreen() {
           ) : (
             <EmptyState
               icon="cube-outline"
-              title="Order not found"
-              message="We couldn’t find this order on your account. Check the order number in My orders."
-              actionLabel="Go to My orders"
+              title={t.track.notFound}
+              message={t.track.notFoundBody}
+              actionLabel={t.track.goToOrders}
               onAction={() => router.replace('/customer-orders')}
             />
           )}
@@ -408,9 +411,9 @@ export default function TrackOrderScreen() {
         <Card>
           <EmptyState
             icon="gift-outline"
-            title="A basket for a neighbour"
-            message="This order is a Pay It Forward basket. It is delivered to a verified neighbour, so there is nothing to track here. See its progress on Pay It Forward."
-            actionLabel="Open Pay It Forward"
+            title={t.track.giftTitle}
+            message={t.track.giftBody}
+            actionLabel={t.track.openPif}
             onAction={() => router.replace('/pay-it-forward')}
           />
         </Card>
@@ -420,39 +423,25 @@ export default function TrackOrderScreen() {
 
   const isCancelled = status === STATUS.CANCELLED;
 
-  const heroTitle =
+  const heroKey: keyof typeof t.track.hero =
     status === STATUS.CANCELLED
-      ? 'Order Cancelled'
+      ? 'cancelled'
       : status === STATUS.COMPLETED
-      ? 'Order Completed'
+      ? 'completed'
       : status === STATUS.DELIVERED
-      ? 'Order Delivered'
+      ? 'delivered'
       : status === STATUS.OUT_FOR_DELIVERY
-      ? 'Out for Delivery'
+      ? 'outForDelivery'
       : status === STATUS.PICKED_UP
-      ? 'Picked Up by Delivery Partner'
+      ? 'pickedUp'
       : status === STATUS.READY
-      ? 'Ready for Pickup'
+      ? 'ready'
       : status === STATUS.PREPARING
-      ? 'Preparing Your Order'
-      : 'Order Received';
+      ? 'preparing'
+      : 'received';
 
-  const heroText =
-    status === STATUS.CANCELLED
-      ? 'This order was cancelled and won’t be prepared or delivered.'
-      : status === STATUS.COMPLETED
-      ? 'Your order has been completed.'
-      : status === STATUS.DELIVERED
-      ? 'Your order has been delivered successfully.'
-      : status === STATUS.OUT_FOR_DELIVERY
-      ? 'Your order is on its way to you.'
-      : status === STATUS.PICKED_UP
-      ? 'The delivery partner has picked up your order.'
-      : status === STATUS.READY
-      ? 'Your order is ready and waiting for the delivery partner.'
-      : status === STATUS.PREPARING
-      ? 'Your order is being prepared.'
-      : 'We have received your order.';
+  const heroTitle = t.track.hero[heroKey];
+  const heroText = t.track.heroText[heroKey];
 
   const heroIcon: React.ComponentProps<typeof Ionicons>['name'] = isCancelled
     ? 'close'
@@ -467,18 +456,17 @@ export default function TrackOrderScreen() {
   const heroTone: Tone = isCancelled ? 'danger' : statusNumber >= 4 ? 'success' : 'primary';
 
   const STEPS = [
-    { title: 'Order Received', description: 'Your order has been received.' },
-    { title: 'Preparing', description: 'Your products are being prepared.' },
-    { title: 'Out for Delivery', description: 'Your order is on the way.' },
-    { title: 'Delivered', description: 'Your order has been delivered.' },
-    { title: 'Completed', description: 'Your order is complete.' },
+    t.track.steps.received,
+    t.track.steps.preparing,
+    t.track.steps.outForDelivery,
+    t.track.steps.delivered,
+    t.track.steps.completed,
   ];
 
   const timeline: TimelineStep[] = isCancelled
     ? [
         {
-          title: 'Order Cancelled',
-          description: 'This order will not proceed to preparation or delivery.',
+          ...t.track.steps.cancelled,
           state: 'cancelled',
         },
       ]
@@ -519,7 +507,7 @@ export default function TrackOrderScreen() {
           </View>
           <View style={styles.flex}>
             <AppText variant="overline" tone="onDarkMuted">
-              Current status
+              {t.track.currentStatus}
             </AppText>
             <AppText variant="heading" tone="onDark" accessibilityRole="header">
               {heroTitle}
@@ -547,7 +535,7 @@ export default function TrackOrderScreen() {
 
       {/* Timeline */}
       <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-        Order status
+        {t.track.orderStatus}
       </AppText>
       <Card>
         <Timeline steps={timeline} />
@@ -555,7 +543,7 @@ export default function TrackOrderScreen() {
 
       {/* Summary */}
       <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-        Order summary
+        {t.track.orderSummary}
       </AppText>
       <Card padded={false}>
         {order.products && order.products.length > 0 ? (
@@ -574,7 +562,7 @@ export default function TrackOrderScreen() {
                     {product.name}
                   </AppText>
                   <AppText variant="caption" tone="muted">
-                    Quantity: {product.quantity}
+                    {t.track.quantity(product.quantity)}
                   </AppText>
                 </View>
                 <AppText variant="bodyStrong" style={styles.tabular}>
@@ -585,12 +573,12 @@ export default function TrackOrderScreen() {
           })
         ) : (
           <AppText tone="muted" style={styles.padded}>
-            Product details unavailable.
+            {t.track.noProducts}
           </AppText>
         )}
 
         <View style={[styles.totalRow, styles.divider]}>
-          <AppText variant="subheading">Total</AppText>
+          <AppText variant="subheading">{t.track.total}</AppText>
           <AppText variant="heading" style={styles.tabular}>
             ₹{Number(order.total || 0).toLocaleString('en-IN')}
           </AppText>
@@ -601,9 +589,15 @@ export default function TrackOrderScreen() {
         <View style={styles.heroRow}>
           <IconBadge name="bicycle" tone="primary" />
           <View style={styles.flex}>
-            <AppText variant="bodyStrong">{deliveryLabel}</AppText>
+            <AppText variant="bodyStrong">
+              {order.delivery === 'Chalega 24-Hour'
+                ? t.track.delivery24
+                : order.delivery === 'Home Kitchen Delivery'
+                  ? t.track.homeKitchenDelivery
+                  : deliveryLabel}
+            </AppText>
             <AppText variant="caption" tone="muted">
-              Chalega delivery
+              {t.track.chalegaDelivery}
             </AppText>
           </View>
         </View>
@@ -613,14 +607,14 @@ export default function TrackOrderScreen() {
 
       <View style={styles.actions}>
         <Button
-          label={refreshing ? 'Refreshing…' : 'Refresh status'}
+          label={refreshing ? t.track.refreshing : t.track.refresh}
           icon="refresh"
           variant="secondary"
           fullWidth
           loading={refreshing}
           onPress={refreshOrder}
         />
-        <Button label="Continue shopping" variant="ghost" fullWidth onPress={() => router.replace('/shop')} />
+        <Button label={t.track.continueShopping} variant="ghost" fullWidth onPress={() => router.replace('/shop')} />
       </View>
     </Screen>
   );
