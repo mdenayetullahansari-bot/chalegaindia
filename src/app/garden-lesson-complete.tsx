@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { supabase } from '@/lib/supabase';
 import { LESSONS } from '@/components/garden/lessonCatalog';
+import { useT } from '@/lib/i18n';
 import {
   AppText,
   Button,
@@ -22,6 +23,14 @@ const lessons = LESSONS;
 
 export default function GardenLessonComplete() {
   const router = useRouter();
+  const t = useT();
+  const w = t.gardenDone;
+  type Lesson = (typeof lessons)[number];
+  const titleOf = (l: Lesson) => t.garden.catalog[l.slug]?.title ?? l.title;
+  const timeOf = (l: Lesson) => {
+    const n = parseInt(l.time, 10);
+    return Number.isNaN(n) ? l.time : t.garden.minutes(n);
+  };
   const { lesson } = useLocalSearchParams<{ lesson?: string }>();
   const [completedCount, setCompletedCount] = React.useState<number | null>(null);
   const [completedSlugs, setCompletedSlugs] = React.useState<string[]>([]);
@@ -75,64 +84,62 @@ export default function GardenLessonComplete() {
           </View>
         </View>
         <AppText variant="overline" tone="success" style={styles.mt16}>
-          {isComplete ? 'Milestone unlocked' : 'Lesson complete'}
+          {isComplete ? w.milestone : w.lessonComplete}
         </AppText>
         <AppText variant="title" align="center" accessibilityRole="header" style={styles.mt4}>
-          {isComplete ? 'You did it!' : 'Great job!'}
+          {isComplete ? w.youDidIt : w.greatJob}
         </AppText>
         <AppText tone="muted" align="center" style={styles.mt4}>
           {isComplete
-            ? `You completed all ${lessons.length} GardenVerse Learn & Grow lessons.`
-            : `You completed “${current.title}”. One more step toward becoming a confident home gardener.`}
+            ? w.allBody(lessons.length)
+            : w.oneBody(titleOf(current))}
         </AppText>
       </View>
 
       <Card>
         <AppText variant="overline" tone="muted">
-          Your progress
+          {w.progress}
         </AppText>
         <AppText variant="subheading" style={styles.mt4}>
           {completedCount === null
             ? progressFailed
-              ? 'Progress will update when you’re back online'
-              : 'Updating…'
-            : `${completedCount} / ${lessons.length} lessons completed`}
+              ? w.offline
+              : w.updating
+            : w.completedOf(completedCount, lessons.length)}
         </AppText>
         <View style={styles.mt12}>
           <ProgressBar
             value={(completedCount ?? 0) / lessons.length}
             color={isComplete ? colors.streak : colors.success}
-            accessibilityLabel="Lessons completed"
+            accessibilityLabel={t.garden.completedLabel}
           />
         </View>
         {completedCount !== null ? (
           <AppText variant="caption" tone="muted" style={styles.mt8}>
             {isComplete
-              ? 'Your GardenVerse certificate is ready.'
-              : `${lessons.length - completedCount} more ${
-                  lessons.length - completedCount === 1 ? 'lesson' : 'lessons'
-                } to unlock your certificate.`}
+              ? w.certReady
+              : t.garden.moreToGo(lessons.length - completedCount)}
           </AppText>
         ) : null}
       </Card>
 
       <Card style={styles.mt12}>
         <AppText variant="overline" tone="success">
-          {isComplete ? 'Next milestone' : 'Keep growing'}
+          {isComplete ? w.nextMilestone : w.keepGrowing}
         </AppText>
         {isComplete ? (
           <>
             <View style={[styles.row, styles.mt8]}>
               <IconBadge name="ribbon" tone="streak" />
               <View style={styles.flex}>
-                <AppText variant="subheading">Claim your certificate</AppText>
+                <AppText variant="subheading">{t.garden.claim}</AppText>
                 <AppText variant="caption" tone="muted">
-                  You have completed the full GardenVerse Learn & Grow programme.
+                  {w.claimBody}
                 </AppText>
               </View>
             </View>
             <Button
-              label="Claim certificate"
+              label={w.claimButton}
               icon="ribbon"
               fullWidth
               onPress={() => router.replace('/garden-certificate')}
@@ -145,15 +152,15 @@ export default function GardenLessonComplete() {
               <View style={[styles.row, styles.mt8]}>
                 <IconBadge name={nextLesson.icon} tone="primary" />
                 <View style={styles.flex}>
-                  <AppText variant="subheading">{nextLesson.title}</AppText>
+                  <AppText variant="subheading">{titleOf(nextLesson)}</AppText>
                   <AppText variant="caption" tone="muted">
-                    {nextLesson.time} · Continue building your gardening knowledge.
+                    {w.nextBody(timeOf(nextLesson))}
                   </AppText>
                 </View>
               </View>
             ) : null}
             <Button
-              label={nextLesson ? 'Next lesson' : 'See all lessons'}
+              label={nextLesson ? w.nextLesson : w.seeAll}
               icon="arrow-forward"
               iconPosition="right"
               fullWidth
@@ -167,7 +174,7 @@ export default function GardenLessonComplete() {
       </Card>
 
       <Button
-        label="Back to Learn & Grow"
+        label={w.back}
         variant="ghost"
         fullWidth
         onPress={() => router.replace('/garden-learn')}

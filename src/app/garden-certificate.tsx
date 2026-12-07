@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { supabase } from '@/lib/supabase';
+import { LESSONS } from '@/components/garden/lessonCatalog';
+import { getStrings, useT } from '@/lib/i18n';
 import {
   AppText,
   Button,
@@ -18,14 +20,18 @@ import {
   space,
 } from '@/ui';
 
+type CertError = '' | 'offline' | 'signIn' | 'notEligible' | 'failed';
+
 export default function GardenCertificate() {
   const router = useRouter();
+  const t = useT();
+  const w = t.gardenDone;
 
   const [certificateId, setCertificateId] = React.useState<string | null>(null);
   const [issuedAt, setIssuedAt] = React.useState<string | null>(null);
   const [profileName, setProfileName] = React.useState('GardenVerse Home Gardener');
   const [loading, setLoading] = React.useState(true);
-  const [errorMessage, setErrorMessage] = React.useState('');
+  const [errorMessage, setErrorMessage] = React.useState<CertError>('');
   const [reloadKey, setReloadKey] = React.useState(0);
 
   React.useEffect(() => {
@@ -43,7 +49,7 @@ export default function GardenCertificate() {
       // A failed lookup (e.g. offline) is not the same as being signed out.
       if (userError && userError.name !== 'AuthSessionMissingError') {
         if (mounted) {
-          setErrorMessage('We couldn’t reach the server. Check your connection and try again.');
+          setErrorMessage('offline');
           setLoading(false);
         }
         return;
@@ -51,7 +57,7 @@ export default function GardenCertificate() {
 
       if (!user) {
         if (mounted) {
-          setErrorMessage('Please sign in to access your GardenVerse certificate.');
+          setErrorMessage('signIn');
           setLoading(false);
         }
         return;
@@ -72,16 +78,16 @@ export default function GardenCertificate() {
       if (error) {
         const message = error.message || '';
         if (message.toLowerCase().includes('complete all 6')) {
-          setErrorMessage('Complete all 6 GardenVerse Learn & Grow lessons first.');
+          setErrorMessage('notEligible');
         } else {
-          setErrorMessage('Your certificate could not be issued yet. Please try again.');
+          setErrorMessage('failed');
         }
         setLoading(false);
         return;
       }
 
       if (!data?.certificate_id) {
-        setErrorMessage('Your certificate could not be issued yet. Please try again.');
+        setErrorMessage('failed');
         setLoading(false);
         return;
       }
@@ -103,35 +109,37 @@ export default function GardenCertificate() {
   const shareCertificate = async () => {
     if (!certificateId) return;
 
-    await Share.share({
-      message:
-        '🌱 I completed the GardenVerse Learn & Grow training!\n\n' +
-        'Certificate: GardenVerse Home Gardener\n' +
-        `Certificate ID: ${certificateId}\n\n` +
-        'Powered by CHALEGA KOLKATA',
-    });
+    await Share.share({ message: getStrings().gardenDone.shareMessage(certificateId) });
   };
 
-  const header = <ScreenHeader title="Certificate" subtitle="GardenVerse" fallbackHref="/garden-learn" />;
+  const header = <ScreenHeader title={w.certTitle} subtitle="GardenVerse" fallbackHref="/garden-learn" />;
 
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Checking your certificate…" />
+        <LoadingState label={w.checking} />
       </Screen>
     );
   }
 
   if (errorMessage || !certificateId) {
-    const notEligible = errorMessage.includes('Complete all');
+    const notEligible = errorMessage === 'notEligible';
+    const message =
+      errorMessage === 'offline'
+        ? w.errOffline
+        : errorMessage === 'signIn'
+          ? w.errSignIn
+          : errorMessage === 'failed'
+            ? w.errFailed
+            : w.errNotEligible(LESSONS.length);
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
           <EmptyState
             icon={notEligible ? 'lock-closed-outline' : 'cloud-offline-outline'}
-            title="Certificate not ready yet"
-            message={errorMessage || 'Complete all 6 GardenVerse Learn & Grow lessons first.'}
-            actionLabel={notEligible ? 'Continue Learn & Grow' : 'Try again'}
+            title={w.notReady}
+            message={message}
+            actionLabel={notEligible ? w.continueLearn : w.tryAgain}
             onAction={() =>
               notEligible ? router.replace('/garden-learn') : setReloadKey((k) => k + 1)
             }
@@ -146,12 +154,12 @@ export default function GardenCertificate() {
     const d = new Date(issuedAt);
     return Number.isNaN(d.getTime())
       ? null
-      : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      : `${d.getDate()} ${t.dates.monthsShort[d.getMonth()]} ${d.getFullYear()}`;
   })();
 
   return (
     <Screen edges={['top', 'bottom']} header={header}>
-      <View style={styles.certificate} accessibilityLabel={`Certificate of completion awarded to ${profileName}`}>
+      <View style={styles.certificate} accessibilityLabel={w.certLabel(profileName)}>
         <View style={styles.seal}>
           <Ionicons name="leaf" size={28} color={palette.white} />
         </View>
@@ -160,39 +168,38 @@ export default function GardenCertificate() {
           Chalega GardenVerse
         </AppText>
         <AppText variant="heading" align="center" style={styles.mt4}>
-          Certificate of Completion
+          {w.ofCompletion}
         </AppText>
 
         <View style={styles.rule} />
 
         <AppText tone="muted" align="center">
-          This certificate is proudly awarded to
+          {w.awardedTo}
         </AppText>
         <AppText variant="title" align="center" style={styles.name}>
           {profileName}
         </AppText>
         <AppText tone="muted" align="center">
-          for successfully completing the
+          {w.forCompleting}
         </AppText>
         <AppText variant="subheading" tone="success" align="center" style={styles.mt4}>
-          LEARN & GROW
+          {w.programme}
         </AppText>
         <AppText tone="muted" align="center" style={styles.mt4}>
-          beginner gardening training programme and learning the fundamentals of plant care,
-          growing and composting.
+          {w.programmeBody}
         </AppText>
 
         <View style={styles.badge}>
           <Ionicons name="ribbon" size={16} color={colors.success} />
           <AppText variant="caption" tone="success" style={styles.bold}>
-            HOME GARDENER
+            {w.badge}
           </AppText>
         </View>
 
         <View style={styles.details}>
           <View style={styles.flex}>
             <AppText variant="overline" tone="muted">
-              Certificate ID
+              {w.certId}
             </AppText>
             <AppText variant="bodyStrong" selectable>
               {certificateId}
@@ -201,7 +208,7 @@ export default function GardenCertificate() {
           {issuedLabel ? (
             <View style={styles.right}>
               <AppText variant="overline" tone="muted">
-                Issued
+                {w.issued}
               </AppText>
               <AppText variant="bodyStrong">{issuedLabel}</AppText>
             </View>
@@ -210,7 +217,7 @@ export default function GardenCertificate() {
       </View>
 
       <Button
-        label="Share certificate"
+        label={w.share}
         icon="share-social"
         fullWidth
         onPress={shareCertificate}
@@ -218,7 +225,7 @@ export default function GardenCertificate() {
         disabled={Platform.OS === 'web' && typeof navigator !== 'undefined' && !('share' in navigator)}
       />
       <AppText variant="caption" tone="subtle" align="center" style={styles.mt8}>
-        Share your achievement with friends and family.
+        {w.shareNote}
       </AppText>
     </Screen>
   );
