@@ -1,4 +1,4 @@
-/** English text. The shape of this object is the list of keys bn.ts must fill. */
+/** English text. The shape of this object is the list of keys bn.ts and hi.ts must fill. */
 export const en = {
   tabs: {
     home: 'Home',
@@ -13,6 +13,7 @@ export const en = {
     intro: 'Choose the language for Chalega Kolkata. Some screens are still in English while we translate them.',
     english: 'English',
     bengali: 'বাংলা (Bengali)',
+    hindi: 'हिन्दी (Hindi)',
   },
   dates: {
     weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],

@@ -1,4 +1,4 @@
-/** More → Language: English or বাংলা (launch item 2). Saved on this phone. */
+/** More → Language: English, বাংলা or हिन्दी (launch item 2). Saved on this phone. */
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -15,6 +15,7 @@ export default function LanguageScreen() {
         <AppText tone="muted">{t.language.intro}</AppText>
         <View style={styles.options}>
           <RadioOption title={t.language.bengali} selected={language === 'bn'} onPress={() => setLanguage('bn')} />
+          <RadioOption title={t.language.hindi} selected={language === 'hi'} onPress={() => setLanguage('hi')} />
           <RadioOption title={t.language.english} selected={language === 'en'} onPress={() => setLanguage('en')} />
         </View>
       </Card>

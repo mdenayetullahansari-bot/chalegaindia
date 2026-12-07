@@ -1,22 +1,23 @@
 /**
  * App language (launch item 2: Bengali).
  *
- * The person picks English or বাংলা in More → Language; the choice is kept on
+ * The person picks English, বাংলা or हिन्दी in More → Language; the choice is kept on
  * this phone. Screens read their text with useT(), e.g. `t.tabs.home`.
  * Text is moved into en.ts / bn.ts screen by screen; screens not moved yet
- * stay in English. bn.ts must have every key en.ts has (the type checks it).
+ * stay in English. bn.ts and hi.ts must have every key en.ts has (the type checks it).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
 import { bn } from './bn';
 import { en, type Strings } from './en';
+import { hi } from './hi';
 
-export type Language = 'en' | 'bn';
+export type Language = 'en' | 'bn' | 'hi';
 export type { Strings };
 
 const STORAGE_KEY = 'app.language.v1';
-const DICTIONARIES: Record<Language, Strings> = { en, bn };
+const DICTIONARIES: Record<Language, Strings> = { en, bn, hi };
 
 let current: Language = 'en';
 const listeners = new Set<() => void>();
@@ -29,7 +30,7 @@ function emit() {
 export async function hydrateLanguage(): Promise<Language> {
   try {
     const saved = await AsyncStorage.getItem(STORAGE_KEY);
-    if ((saved === 'en' || saved === 'bn') && saved !== current) {
+    if ((saved === 'en' || saved === 'bn' || saved === 'hi') && saved !== current) {
       current = saved;
       emit();
     }
