@@ -13,7 +13,7 @@
 import { FEATURES } from '@/lib/features';
 import { listMyCare } from '@/lib/healthReminders';
 import { listMyMedicines } from '@/lib/medicineReminders';
-import { buildDailyPlan, PlanContext, PlanItem } from '@/lib/health/rules';
+import { buildDailyPlan, PlanContext, PlanItem, PlanWords } from '@/lib/health/rules';
 import { getMyHealthProfile, listMyMeasurements } from '@/services/healthProfileService';
 import { getMyRecords, vaccinesDue } from '@/services/medicalRecordsService';
 import { CARE_DAYS_FOR_SUPPORT, listMyMoods, recentCareDays } from '@/services/moodJournalService';
@@ -99,7 +99,7 @@ export async function loadPlanContext(base: PlanBase, now: Date = new Date()): P
   };
 }
 
-/** Today's plan for the signed-in user. */
-export async function loadDailyPlan(base: PlanBase, now: Date = new Date()): Promise<PlanItem[]> {
-  return buildDailyPlan(await loadPlanContext(base, now));
+/** Today's plan for the signed-in user, in the given words (t.planAdvice). */
+export async function loadDailyPlan(base: PlanBase, words: PlanWords, now: Date = new Date()): Promise<PlanItem[]> {
+  return buildDailyPlan(await loadPlanContext(base, now), words);
 }

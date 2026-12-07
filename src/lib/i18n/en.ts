@@ -748,6 +748,87 @@ export const en = {
     disclaimer:
       'Suggestions from simple rules using what you’ve entered in the app. They aren’t a diagnosis or medical advice; for health problems, see a doctor.',
   },
+  /**
+   * Daily plan advice (src/lib/health/rules.ts). Includes safety advice:
+   * keep numbers, units and the 112 emergency number exactly as in English.
+   */
+  planAdvice: {
+    clock: (hour: number, minute: number) =>
+      `${hour % 12 === 0 ? 12 : hour % 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'am' : 'pm'}`,
+    duration: (h: number, m: number) => (m ? `${h} h ${m} min` : `${h} h`),
+    bpCrisisTitle: 'Your last blood pressure was very high',
+    bpCrisisReason: (sys: number, dia: number) =>
+      `${sys}/${dia} mmHg. Sit quietly for 5 minutes and measure again. If it stays this high, or you have chest pain, breathlessness, weakness, or trouble seeing or speaking, call 112 or go to a hospital now.`,
+    glucoseLowTitle: 'Your last blood sugar was low',
+    glucoseLowReason: (v: number) =>
+      `${v} mg/dL. If you feel shaky, sweaty or confused, have something sugary now (half a glass of juice or 3 teaspoons of sugar in water) and check again in 15 minutes. Tell your doctor about low readings.`,
+    glucoseVeryHighTitle: 'Your last blood sugar was very high',
+    glucoseVeryHighReason: (v: number) =>
+      `${v} mg/dL. Contact your doctor today. Get help at once if you are vomiting, very drowsy or breathing fast.`,
+    bpHighTitle: 'Blood pressure above 140/90',
+    bpHighReason: (sys: number, dia: number) =>
+      `Your last reading was ${sys}/${dia} mmHg. One reading isn’t a diagnosis: measure again on a few days, seated and rested, and show the readings to a doctor.`,
+    glucoseHighTitle: 'Blood sugar above the usual range',
+    glucoseHighReason: (v: number, when: 'fasting' | 'after_meal' | null) =>
+      `Your last ${when === 'fasting' ? 'fasting ' : when === 'after_meal' ? 'after-meal ' : ''}reading was ${v} mg/dL. Show your readings to a doctor; a blood test (like HbA1c) can tell what it means.`,
+    heartRateTitle: (bpm: number) => `Resting heart rate ${bpm} a minute`,
+    heartRateHighReason:
+      'Most adults rest at 60–100. Measure again after sitting for 5 minutes. If it stays high, or you feel dizzy, faint or breathless, see a doctor.',
+    heartRateLowReason:
+      'Most adults rest at 60–100; very fit people can be lower. If you feel dizzy, faint or tired, see a doctor.',
+    moodTitle: 'You’ve had a few hard days',
+    moodReason: 'Talking to someone you trust can help. Mood & journal has free support lines open all day and night.',
+    appointmentTitle: (title: string | null, today: boolean, time: string) =>
+      `${title ?? 'Appointment'} ${today ? 'today' : 'tomorrow'} at ${time}`,
+    appointmentReason: 'Take your reports, prescriptions and medicine list with you.',
+    checkupName: 'A regular check-up',
+    checkupWhen: (late: number): string =>
+      late > 0
+        ? `was due ${late} day${late === 1 ? '' : 's'} ago`
+        : late === 0
+          ? 'is due today'
+          : `is due in ${-late} day${late === -1 ? '' : 's'}`,
+    checkupOneTitle: (name: string, when: string) => `${name} ${when}`,
+    checkupOneReason: 'Book it and mark it done when finished.',
+    checkupManyTitle: (n: number) => `${n} check-ups due soon`,
+    checkupManyReason: (name: string, when: string) => `${name} ${when}. Book them and mark them done when finished.`,
+    vaccineTitle: (n: number): string => (n === 1 ? 'A vaccine dose is overdue' : `${n} vaccine doses are overdue`),
+    vaccineReason: 'Ask your doctor or a government health centre when to take it.',
+    medicinesTitle: (time: string) => `Medicines at ${time}`,
+    medicinesNamedReason: (names: string, later: number): string =>
+      `${names}. ${later > 0 ? `${later} more dose${later === 1 ? '' : 's'} later today.` : 'Last dose for today.'}`,
+    medicinesLeftReason: (n: number): string => `${n} dose${n === 1 ? '' : 's'} left today.`,
+    checkInDoneTitle: 'Daily check-in done',
+    checkInDoneReason: 'Your mood, water, activity and sleep are in today’s score.',
+    checkInTitle: 'Do today’s check-in',
+    checkInReason: 'A minute on mood, water, activity and sleep. It fills in your health score.',
+    stepsDoneTitle: 'Step goal reached',
+    stepsDoneReason: (steps: number): string =>
+      `${steps.toLocaleString('en-IN')} step${steps === 1 ? '' : 's'} today. Well done.`,
+    morningWalkTitle: 'Plan a morning walk',
+    morningWalkReason: (left: number): string =>
+      `${left.toLocaleString('en-IN')} step${left === 1 ? '' : 's'} short of today’s goal. A walk after you wake up is an easy start tomorrow.`,
+    walkTitle: (left: number): string => `Walk ${left.toLocaleString('en-IN')} more step${left === 1 ? '' : 's'}`,
+    walkReason: (minutes: number) =>
+      `About ${minutes} minutes of brisk walking. Split it into short walks if that’s easier.`,
+    waterDoneTitle: 'Water goal reached',
+    waterDoneReason: (n: number): string => `${n} glass${n === 1 ? '' : 'es'} today.`,
+    waterTitle: (left: number): string => `Drink ${left} more glass${left === 1 ? '' : 'es'} of water`,
+    waterReason: (goal: number) =>
+      `Your goal is ${goal} a day. Keep a bottle nearby; more in hot weather or after a walk. Update it in your check-in.`,
+    sleepLastNight: (duration: string) => `You slept ${duration} last night.`,
+    sleepAverage: (duration: string) => `You’ve averaged ${duration} a night this week.`,
+    sleepFelt: 'You said you didn’t sleep enough.',
+    sleepBedTitle: (time: string) => `Aim to be in bed by ${time}`,
+    sleepEarlierTitle: 'Get to bed a little earlier tonight',
+    sleepBedReason: (why: string, duration: string, wake: string) =>
+      `${why} That gives you ${duration} before your usual ${wake} wake-up.`,
+    sleepAdultReason: (why: string) => `${why} Adults need 7 hours or more.`,
+    stretchTitle: 'Take a stretch break',
+    stretchReason: 'Six gentle moves, about 3 minutes. Good after sitting for a long time.',
+    breatheTitle: 'Try a short breathing exercise',
+    breatheReason: 'Slow breathing for a minute or two can help you feel calmer.',
+  },
 };
 
 export type Strings = typeof en;

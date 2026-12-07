@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -8,9 +8,9 @@ import { notificationsAvailable } from '@/lib/medicineReminders';
 import { supabase } from '@/lib/supabase';
 import { getHealthScoreBreakdown } from '@/lib/health/score';
 import { HEALTH_TOPICS as EDUCATION_TOPICS } from '@/lib/health/education';
-import type { PlanItem } from '@/lib/health/rules';
+import { buildDailyPlan, type PlanContext } from '@/lib/health/rules';
 import { DailyPlanCard } from '@/components/health/DailyPlanCard';
-import { loadDailyPlan, PlanBase } from '@/services/dailyPlanService';
+import { loadPlanContext, PlanBase } from '@/services/dailyPlanService';
 import {
   AppText,
   Button,
@@ -239,16 +239,21 @@ export default function ExploreScreen() {
 
   const [refreshing, setRefreshing] = useState(false);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
-  // Today's plan (null while loading). Built after the score data loads.
-  const [plan, setPlan] = useState<PlanItem[] | null>(null);
+  // Today's plan (null while loading). Built after the score data loads; the
+  // text is rebuilt from the same data when the language changes.
+  const [planCtx, setPlanCtx] = useState<PlanContext | 'empty' | null>(null);
+  const plan = useMemo(
+    () => (planCtx === null ? null : planCtx === 'empty' ? [] : buildDailyPlan(planCtx, t.planAdvice)),
+    [planCtx, t],
+  );
 
   const refreshPlan = useCallback(async (base: PlanBase) => {
     if (!FEATURES.dailyPlan) return;
     try {
-      setPlan(await loadDailyPlan(base));
+      setPlanCtx(await loadPlanContext(base));
     } catch (error) {
       console.log('Could not build the daily plan:', error);
-      setPlan([]);
+      setPlanCtx('empty');
     }
   }, []);
 
@@ -275,7 +280,7 @@ export default function ExploreScreen() {
         setSteps(0);
         setGoal(4000);
         setStreak(0);
-        setPlan([]);
+        setPlanCtx('empty');
         setLoadState('ready');
         return;
       }
