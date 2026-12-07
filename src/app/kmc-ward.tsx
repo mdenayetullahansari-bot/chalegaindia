@@ -4,6 +4,7 @@ import * as Location from 'expo-location';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { supabase } from '../lib/supabase';
+import { getStrings, useT } from '@/lib/i18n';
 import {
   AppText,
   Button,
@@ -38,6 +39,7 @@ type WardAssignment = {
 
 export default function KmcWardScreen() {
   const router = useRouter();
+  const w = useT().kmcWard;
 
   const [locating, setLocating] = useState(false);
   const [coordinates, setCoordinates] =
@@ -56,6 +58,7 @@ export default function KmcWardScreen() {
       return;
     }
 
+    const k = getStrings().kmcWard;
     try {
       setLocating(true);
       setWardAssignment(null);
@@ -66,10 +69,7 @@ export default function KmcWardScreen() {
         await Location.hasServicesEnabledAsync();
 
       if (!servicesEnabled) {
-        Alert.alert(
-          'Location is turned off',
-          'Please turn on Location Services on your device and try again.',
-        );
+        Alert.alert(k.locationOffTitle, k.locationOffBody);
         return;
       }
 
@@ -77,10 +77,7 @@ export default function KmcWardScreen() {
         await Location.requestForegroundPermissionsAsync();
 
       if (permission.status !== 'granted') {
-        Alert.alert(
-          'Location permission needed',
-          'Chalega needs your location permission to find your KMC ward.',
-        );
+        Alert.alert(k.permissionTitle, k.permissionBody);
         return;
       }
 
@@ -116,9 +113,7 @@ export default function KmcWardScreen() {
         setTimeout(
           () =>
             reject(
-              new Error(
-                'Ward boundary matching is taking too long. Please try again.',
-              ),
+              new Error(k.tooLong),
             ),
           15000,
         );
@@ -135,16 +130,9 @@ export default function KmcWardScreen() {
           error,
         );
 
-        setAssignmentError(
-          error.message ||
-            'Your location could not be matched to an active KMC ward.',
-        );
+        setAssignmentError(error.message || k.noMatch);
 
-        Alert.alert(
-          'Could not determine your ward',
-          error.message ||
-            'Your location could not be matched to an active KMC ward.',
-        );
+        Alert.alert(k.errorTitle, error.message || k.noMatch);
         return;
       }
 
@@ -155,19 +143,13 @@ export default function KmcWardScreen() {
         assignment.success !== true ||
         typeof assignment.ward_number !== 'number'
       ) {
-        Alert.alert(
-          'Ward not found',
-          'Your current location could not be matched to an active KMC ward.',
-        );
+        Alert.alert(k.notFoundTitle, k.notFoundBody);
         return;
       }
 
       setWardAssignment(assignment);
 
-      Alert.alert(
-        'KMC ward found',
-        `You have been assigned to KMC Ward ${assignment.ward_number}.`,
-      );
+      Alert.alert(k.foundTitle, k.foundBody(assignment.ward_number));
     } catch (error) {
       console.warn(
         '[KMC WARD] Location or assignment error:',
@@ -177,14 +159,11 @@ export default function KmcWardScreen() {
       const message =
         error instanceof Error
           ? error.message
-          : 'Please make sure Location Services are enabled and try again.';
+          : k.genericError;
 
       setAssignmentError(message);
 
-      Alert.alert(
-        'Could not get your ward',
-        message,
-      );
+      Alert.alert(k.getErrorTitle, message);
     } finally {
       setLocating(false);
     }
@@ -197,7 +176,7 @@ export default function KmcWardScreen() {
   return (
     <Screen
       edges={['top', 'bottom']}
-      header={<ScreenHeader title="My KMC ward" subtitle="Kolkata Municipal Corporation" fallbackHref="/profile-settings" />}
+      header={<ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/profile-settings" />}
     >
       {/* Intro */}
       <Card variant="hero" style={styles.hero}>
@@ -205,14 +184,13 @@ export default function KmcWardScreen() {
           <Ionicons name="location" size={26} color={palette.midnight} />
         </View>
         <AppText variant="title" tone="onDark" style={styles.mt12}>
-          Find your KMC ward
+          {w.heroTitle}
         </AppText>
         <AppText tone="onDarkMuted" style={styles.mt4}>
-          We use your current location once to work out which ward you belong to, so you can
-          connect with your local Chalega community.
+          {w.heroBody}
         </AppText>
         <Button
-          label={locating ? 'Finding your ward…' : wardAssignment ? 'Check again' : 'Find my ward'}
+          label={locating ? w.finding : wardAssignment ? w.checkAgain : w.find}
           icon="navigate"
           variant="onDark"
           fullWidth
@@ -230,22 +208,21 @@ export default function KmcWardScreen() {
             <IconBadge name="checkmark-circle" tone="success" size="lg" />
             <View style={styles.flex}>
               <AppText variant="overline" tone="success">
-                Your KMC ward
+                {w.yourWard}
               </AppText>
-              <AppText variant="title">Ward {wardAssignment.ward_number}</AppText>
+              <AppText variant="title">{w.ward(wardAssignment.ward_number)}</AppText>
             </View>
-            <StatusPill label="Saved" tone="success" icon="checkmark" />
+            <StatusPill label={w.saved} tone="success" icon="checkmark" />
           </View>
           <AppText variant="caption" tone="muted" style={styles.mt12}>
-            Matched against official KMC boundary data and saved to your profile. Your exact GPS
-            location isn’t stored.
+            {w.savedBody}
           </AppText>
         </Card>
       ) : assignmentError ? (
         <View style={styles.mt16}>
           <Card>
             <ErrorState
-              title="We couldn’t match your ward"
+              title={w.matchErrorTitle}
               message={assignmentError}
               onRetry={findMyWard}
             />
@@ -256,9 +233,9 @@ export default function KmcWardScreen() {
           <View style={styles.row}>
             <ActivityIndicator color={colors.primary} />
             <View style={styles.flex}>
-              <AppText variant="bodyStrong">Location captured</AppText>
+              <AppText variant="bodyStrong">{w.captured}</AppText>
               <AppText variant="caption" tone="muted">
-                Checking the official KMC ward boundaries…
+                {w.checking}
               </AppText>
             </View>
           </View>
@@ -270,22 +247,21 @@ export default function KmcWardScreen() {
         <View style={styles.row}>
           <Ionicons name="shield-checkmark" size={22} color={colors.success} />
           <View style={styles.flex}>
-            <AppText variant="bodyStrong">Your location stays private</AppText>
+            <AppText variant="bodyStrong">{w.privateTitle}</AppText>
             <AppText variant="caption" tone="muted">
-              Your location is used only to find your ward. Precise GPS coordinates aren’t saved to
-              your profile.
+              {w.privateBody}
             </AppText>
           </View>
         </View>
       </Card>
 
       {/* How it works */}
-      <SectionHeader title="How it works" />
+      <SectionHeader title={w.howSection} />
       <Card padded={false}>
-        <Step n={1} icon="location-outline" title="Allow location" text="Give Chalega one-time access to your current location." />
-        <Step n={2} icon="map-outline" title="Match the boundary" text="Our server checks your position against official KMC ward boundaries." divider />
-        <Step n={3} icon="business-outline" title="Save your ward" text="Your profile gets the matching KMC ward number." divider />
-        <Step n={4} icon="people-outline" title="Join your community" text="Your ward connects you with local Chalega activity." divider />
+        <Step n={1} icon="location-outline" title={w.step1Title} text={w.step1} />
+        <Step n={2} icon="map-outline" title={w.step2Title} text={w.step2} divider />
+        <Step n={3} icon="business-outline" title={w.step3Title} text={w.step3} divider />
+        <Step n={4} icon="people-outline" title={w.step4Title} text={w.step4} divider />
       </Card>
     </Screen>
   );

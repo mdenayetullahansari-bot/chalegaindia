@@ -3,14 +3,14 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'rea
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { confirmAction } from '@/components/admin/adminDialogs';
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
+import { confirmDestructive } from '@/lib/confirm';
 import { FEATURES } from '@/lib/features';
+import { getStrings, useT } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import {
   WalkGroup,
   createWalkGroup,
-  formatTime,
   joinWalkGroup,
   leaveWalkGroup,
   listWalkGroups,
@@ -39,16 +39,37 @@ import {
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const TIMES = ['05:30', '06:00', '06:30', '07:00', '17:00', '17:30', '18:00', '18:30'];
 
+/** Stored on the group in English, e.g. "Mon, Wed, Fri" or "Every day". */
 const daysLabel = (picked: string[]) =>
   picked.length === 7 ? 'Every day' : DAYS.filter((d) => picked.includes(d)).join(', ');
 
+/** Index into t.dates.weekdaysShort (Sunday first). */
+const DAY_INDEX: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+type T = ReturnType<typeof useT>;
+
+const dayName = (t: T, d: string) => (d in DAY_INDEX ? t.dates.weekdaysShort[DAY_INDEX[d]] : d);
+
+/** The stored English days, shown in the app's language. */
+const daysText = (t: T, stored: string) =>
+  stored === 'Every day' ? t.walkGroups.everyDay : stored.split(', ').map((d) => dayName(t, d)).join(', ');
+
+/** "06:00" or "06:00:00" → "6:00 am" in the app's language. */
+const timeText = (t: T, value: string) => {
+  const [h, m] = value.split(':').map(Number);
+  return t.dates.time(h, m);
+};
+
 export default function WalkGroupsScreen() {
-  if (!FEATURES.walkGroups) return <FeatureUnavailable title="Walk groups" fallbackHref="/walking" />;
+  const t = useT();
+  if (!FEATURES.walkGroups) return <FeatureUnavailable title={t.walkGroups.title} fallbackHref="/walking" />;
   return <WalkGroups />;
 }
 
 function WalkGroups() {
   const router = useRouter();
+  const t = useT();
+  const w = t.walkGroups;
   const [groups, setGroups] = useState<WalkGroup[]>([]);
   const [wardId, setWardId] = useState<number | null>(null);
   const [isGuest, setIsGuest] = useState(false);
@@ -88,8 +109,21 @@ function WalkGroups() {
     }, [load]),
   );
 
-  const toggle = async (g: WalkGroup) => {
-    if (g.is_member && !(await confirmAction(`Leave ${g.name}?`, 'Leave'))) return;
+  const toggle = (g: WalkGroup) => {
+    if (!g.is_member) {
+      void act(g);
+      return;
+    }
+    const s = getStrings().walkGroups;
+    confirmDestructive({
+      title: s.leaveTitle,
+      message: s.leaveBody(g.name),
+      confirmLabel: s.leave,
+      onConfirm: () => void act(g),
+    });
+  };
+
+  const act = async (g: WalkGroup) => {
     setBusy(g.id);
     setMessage(null);
     try {
@@ -97,16 +131,16 @@ function WalkGroups() {
       else await joinWalkGroup(g.id);
       await load();
     } catch (e) {
-      setMessage(errorMessage(e, 'That didn’t work. Please try again.'));
+      setMessage(errorMessage(e, getStrings().walkGroups.failed));
     } finally {
       setBusy(null);
     }
   };
 
   const errors = {
-    name: name.trim().length < 3 ? 'Please give your group a name' : null,
-    meetingPoint: meetingPoint.trim().length < 3 ? 'Where do you meet?' : null,
-    days: days.length === 0 ? 'Pick at least one day' : null,
+    name: name.trim().length < 3 ? w.nameError : null,
+    meetingPoint: meetingPoint.trim().length < 3 ? w.meetError : null,
+    days: days.length === 0 ? w.daysError : null,
   };
   const valid = Object.values(errors).every((e) => e === null);
 
@@ -128,7 +162,7 @@ function WalkGroups() {
       setMode('created');
       await load();
     } catch (e) {
-      setMessage(errorMessage(e, 'We couldn’t create the group. Please try again.'));
+      setMessage(errorMessage(e, getStrings().walkGroups.createFailed));
     } finally {
       setBusy(null);
     }
@@ -136,8 +170,8 @@ function WalkGroups() {
 
   const header = (
     <ScreenHeader
-      title={mode === 'create' ? 'Start a walk group' : 'Walk groups'}
-      subtitle="Walk together, stay safe"
+      title={mode === 'create' ? w.createTitle : w.title}
+      subtitle={w.subtitle}
       fallbackHref="/walking"
       onBack={mode === 'create' ? () => setMode('list') : undefined}
     />
@@ -146,7 +180,7 @@ function WalkGroups() {
   if (state === 'loading') {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Finding walk groups…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -155,7 +189,7 @@ function WalkGroups() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <ErrorState title="We couldn’t load walk groups" onRetry={() => { setState('loading'); load(); }} />
+          <ErrorState title={w.loadError} onRetry={() => { setState('loading'); load(); }} />
         </Card>
       </Screen>
     );
@@ -167,9 +201,9 @@ function WalkGroups() {
         <Card>
           <EmptyState
             icon="checkmark-circle"
-            title="Group sent for review"
-            message="The Chalega team checks every group before it appears to others. You’ll see it in the list as “Under review” until then."
-            actionLabel="Back to walk groups"
+            title={w.sentTitle}
+            message={w.sentBody}
+            actionLabel={w.back}
             onAction={() => setMode('list')}
           />
         </Card>
@@ -185,40 +219,40 @@ function WalkGroups() {
           header={header}
           footer={
             <View style={styles.footer}>
-              <Button label="Send for review" icon="checkmark" loading={busy === 'create'} fullWidth onPress={create} />
+              <Button label={w.send} icon="checkmark" loading={busy === 'create'} fullWidth onPress={create} />
             </View>
           }
         >
           <Card>
             <TextField
-              label="Group name *"
+              label={w.name}
               value={name}
               onChangeText={setName}
-              placeholder="e.g. Padmapukur morning walkers"
+              placeholder={w.namePlaceholder}
               maxLength={60}
               error={attempted ? errors.name : null}
             />
             <TextField
-              label="Meeting point *"
+              label={w.meetingPoint}
               value={meetingPoint}
               onChangeText={setMeetingPoint}
               icon="location-outline"
-              placeholder="e.g. Rabindra Sarobar, gate no. 2"
+              placeholder={w.meetPlaceholder}
               maxLength={120}
               error={attempted ? errors.meetingPoint : null}
             />
             <TextField
-              label="About the group"
+              label={w.about}
               value={description}
               onChangeText={setDescription}
               multiline
               textAlignVertical="top"
-              placeholder="Pace, distance, who it’s for"
+              placeholder={w.aboutPlaceholder}
               maxLength={400}
             />
           </Card>
 
-          <SectionHeader title="Days *" />
+          <SectionHeader title={w.days} />
           <View style={styles.chips}>
             {DAYS.map((d) => {
               const on = days.includes(d);
@@ -231,7 +265,7 @@ function WalkGroups() {
                   style={[styles.chip, on && styles.chipActive]}
                 >
                   <AppText variant="caption" style={[styles.chipText, on && styles.chipTextActive]}>
-                    {d}
+                    {dayName(t, d)}
                   </AppText>
                 </Pressable>
               );
@@ -243,29 +277,29 @@ function WalkGroups() {
             </AppText>
           ) : null}
 
-          <SectionHeader title="Start time" />
+          <SectionHeader title={w.startTime} />
           <View style={styles.chips}>
-            {TIMES.map((t) => (
+            {TIMES.map((slot) => (
               <Pressable
-                key={t}
-                onPress={() => setTime(t)}
+                key={slot}
+                onPress={() => setTime(slot)}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: time === t }}
-                style={[styles.chip, time === t && styles.chipActive]}
+                accessibilityState={{ selected: time === slot }}
+                style={[styles.chip, time === slot && styles.chipActive]}
               >
-                <AppText variant="caption" style={[styles.chipText, time === t && styles.chipTextActive]}>
-                  {formatTime(`${t}:00`)}
+                <AppText variant="caption" style={[styles.chipText, time === slot && styles.chipTextActive]}>
+                  {timeText(t, slot)}
                 </AppText>
               </Pressable>
             ))}
           </View>
 
-          <SectionHeader title="Who can join" />
+          <SectionHeader title={w.who} />
           <View style={styles.options}>
-            <RadioOption title="Everyone" selected={!womenOnly} onPress={() => setWomenOnly(false)} />
+            <RadioOption title={w.everyone} selected={!womenOnly} onPress={() => setWomenOnly(false)} />
             <RadioOption
-              title="Women only"
-              description="Only members whose profile says women can join. You must be a woman to start one."
+              title={w.womenOnly}
+              description={w.womenOnlyBody}
               selected={womenOnly}
               onPress={() => setWomenOnly(true)}
             />
@@ -288,14 +322,13 @@ function WalkGroups() {
     <Screen edges={['top', 'bottom']} header={header}>
       <Card variant="hero">
         <AppText variant="title" tone="onDark">
-          Walk with your neighbours
+          {w.heroTitle}
         </AppText>
         <AppText tone="onDarkMuted" style={styles.mt8}>
-          Morning and evening groups in parks and lakes near you. Safer, more fun, and you’re more
-          likely to keep going.
+          {w.heroBody}
         </AppText>
         {!isGuest ? (
-          <Button label="Start a group" icon="add" variant="onDark" onPress={() => { setAttempted(false); setMode('create'); }} style={styles.mt12} />
+          <Button label={w.start} icon="add" variant="onDark" onPress={() => { setAttempted(false); setMode('create'); }} style={styles.mt12} />
         ) : null}
       </Card>
 
@@ -303,9 +336,9 @@ function WalkGroups() {
         <Card style={styles.mt12}>
           <EmptyState
             icon="person-add"
-            title="Create an account to join"
-            message="You can look around as a guest. Joining or starting a group needs a free account."
-            actionLabel="Create account"
+            title={w.guestTitle}
+            message={w.guestBody}
+            actionLabel={w.createAccount}
             onAction={() => router.push('/auth')}
           />
         </Card>
@@ -319,7 +352,7 @@ function WalkGroups() {
 
       {mine.length > 0 ? (
         <>
-          <SectionHeader title="My groups" />
+          <SectionHeader title={w.mine} />
           <View style={styles.list}>
             {mine.map((g) => (
               <GroupCard key={g.id} group={g} busy={busy === g.id} canAct={!isGuest} onToggle={() => toggle(g)} />
@@ -328,13 +361,13 @@ function WalkGroups() {
         </>
       ) : null}
 
-      <SectionHeader title={wardId ? `Groups near Ward ${wardId}` : 'Groups'} />
+      <SectionHeader title={wardId ? w.near(wardId) : w.groups} />
       {others.length === 0 ? (
         <Card>
           <EmptyState
             icon="people-outline"
-            title="No groups yet"
-            message="Be the first to start a walk group in your area."
+            title={w.emptyTitle}
+            message={w.emptyBody}
           />
         </Card>
       ) : (
@@ -347,8 +380,7 @@ function WalkGroups() {
 
       <Card variant="muted" style={styles.mt24}>
         <AppText variant="caption" tone="muted">
-          Meet in public places, walk in daylight where you can, and tell someone where you’re going.
-          Groups are checked by Chalega before they appear.
+          {w.safety}
         </AppText>
       </Card>
     </Screen>
@@ -366,6 +398,8 @@ function GroupCard({
   canAct: boolean;
   onToggle: () => void;
 }) {
+  const t = useT();
+  const w = t.walkGroups;
   const live = g.status === 'approved';
   return (
     <Card>
@@ -374,13 +408,13 @@ function GroupCard({
         <View style={styles.flex}>
           <AppText variant="subheading">{g.name}</AppText>
           <AppText variant="caption" tone="muted">
-            {g.days} · {formatTime(g.start_time)}
+            {daysText(t, g.days)} · {timeText(t, g.start_time)}
           </AppText>
         </View>
         {!live ? (
-          <StatusPill label={g.status === 'pending' ? 'Under review' : g.status === 'rejected' ? 'Not approved' : 'Archived'} tone={g.status === 'rejected' ? 'danger' : 'warning'} />
+          <StatusPill label={g.status === 'pending' ? w.underReview : g.status === 'rejected' ? w.notApproved : w.archived} tone={g.status === 'rejected' ? 'danger' : 'warning'} />
         ) : g.same_ward ? (
-          <StatusPill label="Your ward" tone="success" />
+          <StatusPill label={w.yourWard} tone="success" />
         ) : null}
       </View>
       <View style={[styles.meetRow, styles.mt8]}>
@@ -396,12 +430,12 @@ function GroupCard({
       ) : null}
       <View style={[styles.rowBetween, styles.mt12]}>
         <AppText variant="caption" tone="muted">
-          {g.member_count} {g.member_count === 1 ? 'member' : 'members'}
-          {g.women_only ? ' · Women only' : ''}
+          {w.members(g.member_count)}
+          {g.women_only ? w.womenOnlyTag : ''}
         </AppText>
         {live && canAct ? (
           <Button
-            label={g.is_member ? 'Leave' : 'Join'}
+            label={g.is_member ? w.leave : w.join}
             size="sm"
             variant={g.is_member ? 'secondary' : 'primary'}
             loading={busy}
