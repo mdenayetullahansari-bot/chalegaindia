@@ -4,6 +4,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 
+import { useT } from '@/lib/i18n';
+
 import { AppText } from './AppText';
 import { colors, layout, radius, space, touch } from './tokens';
 
@@ -31,6 +33,7 @@ export function ScreenHeader({
   right,
 }: ScreenHeaderProps) {
   const router = useRouter();
+  const t = useT();
 
   const goBack = () => {
     if (onBack) {
@@ -49,7 +52,7 @@ export function ScreenHeader({
           <Pressable
             onPress={goBack}
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={t.ui.goBack}
             hitSlop={8}
             style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
           >

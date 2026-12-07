@@ -8,6 +8,8 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { useT } from '@/lib/i18n';
+
 import { AppText } from './AppText';
 import { IconName } from './IconBadge';
 import { colors, radius, space, touch } from './tokens';
@@ -44,6 +46,7 @@ export function TextField({
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const t = useT();
 
   return (
     <View style={styles.field}>
@@ -85,7 +88,7 @@ export function TextField({
           <Pressable
             onPress={() => setRevealed((r) => !r)}
             accessibilityRole="button"
-            accessibilityLabel={revealed ? 'Hide password' : 'Show password'}
+            accessibilityLabel={revealed ? t.ui.hidePassword : t.ui.showPassword}
             hitSlop={10}
           >
             <Ionicons
@@ -130,18 +133,19 @@ export function QuantityStepper({
   min = 0,
   disabled = false,
   size = 'md',
-  label = 'Quantity',
+  label,
 }: QuantityStepperProps) {
+  const t = useT();
   const dim = size === 'sm' ? 34 : touch.min;
   const decDisabled = disabled || value <= min;
 
   return (
-    <View style={styles.stepper} accessibilityLabel={`${label}: ${value}`}>
+    <View style={styles.stepper} accessibilityLabel={`${label ?? t.ui.quantity}: ${value}`}>
       <Pressable
         onPress={onDecrement}
         disabled={decDisabled}
         accessibilityRole="button"
-        accessibilityLabel={value - 1 <= 0 && min === 0 ? 'Remove one' : 'Decrease quantity'}
+        accessibilityLabel={value - 1 <= 0 && min === 0 ? t.ui.removeOne : t.ui.decrease}
         hitSlop={6}
         style={({ pressed }) => [
           styles.stepBtn,
@@ -167,7 +171,7 @@ export function QuantityStepper({
         onPress={onIncrement}
         disabled={disabled}
         accessibilityRole="button"
-        accessibilityLabel="Increase quantity"
+        accessibilityLabel={t.ui.increase}
         hitSlop={6}
         style={({ pressed }) => [
           styles.stepBtn,

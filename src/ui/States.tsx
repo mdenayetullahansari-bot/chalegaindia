@@ -2,6 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import { ActivityIndicator, Animated, StyleSheet, View, ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { useT } from '@/lib/i18n';
+
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { IconName } from './IconBadge';
@@ -11,12 +13,13 @@ import { colors, radius, space, tones } from './tokens';
 /* LoadingState                                                     */
 /* ---------------------------------------------------------------- */
 
-export function LoadingState({ label = 'Loading…' }: { label?: string }) {
+export function LoadingState({ label }: { label?: string }) {
+  const t = useT();
   return (
     <View style={styles.center} accessibilityLiveRegion="polite">
       <ActivityIndicator color={colors.primary} size="large" />
       <AppText variant="caption" tone="muted" style={styles.gap}>
-        {label}
+        {label ?? t.ui.loading}
       </AppText>
     </View>
   );
@@ -78,11 +81,14 @@ type ErrorStateProps = {
  * when one is possible.
  */
 export function ErrorState({
-  title = 'Something went wrong',
-  message = 'Please check your connection and try again.',
+  title: titleProp,
+  message: messageProp,
   onRetry,
   compact = false,
 }: ErrorStateProps) {
+  const t = useT();
+  const title = titleProp ?? t.ui.errorTitle;
+  const message = messageProp ?? t.ui.errorBody;
   if (compact) {
     return (
       <View style={styles.banner} accessibilityRole="alert">
@@ -96,7 +102,7 @@ export function ErrorState({
           </AppText>
         </View>
         {onRetry ? (
-          <Button label="Retry" size="sm" variant="secondary" onPress={onRetry} />
+          <Button label={t.ui.retry} size="sm" variant="secondary" onPress={onRetry} />
         ) : null}
       </View>
     );
@@ -115,7 +121,7 @@ export function ErrorState({
       </AppText>
       {onRetry ? (
         <Button
-          label="Try again"
+          label={t.ui.tryAgain}
           icon="refresh"
           variant="secondary"
           onPress={onRetry}

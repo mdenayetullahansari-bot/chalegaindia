@@ -6,11 +6,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
+import { useT } from '@/lib/i18n';
 import {
   ISSUE_REASONS,
-  ISSUE_STATUS_LABEL,
   getMyIssueForOrder,
-  reasonTitle,
   reportOrderIssue,
   supportEmailUrl,
   supportWhatsAppUrl,
@@ -36,6 +35,7 @@ function formatDay(value: string): string {
 }
 
 export function OrderProblemCard({ source, orderId }: { source: OrderSource; orderId: string }) {
+  const t = useT();
   const [issue, setIssue] = useState<OrderIssue | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(false);
@@ -63,11 +63,11 @@ export function OrderProblemCard({ source, orderId }: { source: OrderSource; ord
 
   const submit = async () => {
     if (!reason) {
-      setError('Please choose what went wrong.');
+      setError(t.issue.chooseReason);
       return;
     }
     if (reason === 'other' && !details.trim()) {
-      setError('Please describe the problem.');
+      setError(t.issue.describeError);
       return;
     }
     setBusy(true);
@@ -79,7 +79,7 @@ export function OrderProblemCard({ source, orderId }: { source: OrderSource; ord
       setReason(null);
       setDetails('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not send. Please try again.');
+      setError(e instanceof Error ? e.message : t.issue.sendFailed);
     } finally {
       setBusy(false);
     }
@@ -95,12 +95,12 @@ export function OrderProblemCard({ source, orderId }: { source: OrderSource; ord
         <View style={styles.row}>
           <IconBadge name="chatbubble-ellipses" tone={STATUS_TONE[issue.status]} />
           <View style={styles.flex}>
-            <AppText variant="bodyStrong">{reasonTitle(issue.reason)}</AppText>
+            <AppText variant="bodyStrong">{t.issue.reasons[issue.reason]?.title ?? t.issue.problem}</AppText>
             <AppText variant="caption" tone="muted">
-              Reported {formatDay(issue.created_at)}
+              {t.issue.reported(formatDay(issue.created_at))}
             </AppText>
           </View>
-          <StatusPill label={ISSUE_STATUS_LABEL[issue.status]} tone={STATUS_TONE[issue.status]} />
+          <StatusPill label={t.issue.status[issue.status]} tone={STATUS_TONE[issue.status]} />
         </View>
         {issue.details ? (
           <AppText variant="caption" tone="muted" style={styles.mt}>
@@ -111,14 +111,14 @@ export function OrderProblemCard({ source, orderId }: { source: OrderSource; ord
           {issue.staff_note
             ? issue.staff_note
             : issue.status === 'resolved'
-              ? 'We’ve marked this as resolved.'
-              : 'Thanks for telling us. Our team will look at it and reply here, usually within a day.'}
+              ? t.issue.resolvedNote
+              : t.issue.thanksNote}
         </AppText>
         {unresolved ? (
           <>
             {whatsAppUrl ? (
               <Button
-                label="WhatsApp us about it"
+                label={t.issue.whatsApp}
                 icon="logo-whatsapp"
                 variant="secondary"
                 fullWidth
@@ -128,7 +128,7 @@ export function OrderProblemCard({ source, orderId }: { source: OrderSource; ord
             ) : null}
             {emailUrl ? (
               <Button
-                label="Email us about it"
+                label={t.issue.email}
                 icon="mail-outline"
                 variant="ghost"
                 fullWidth
@@ -138,7 +138,7 @@ export function OrderProblemCard({ source, orderId }: { source: OrderSource; ord
             ) : null}
           </>
         ) : (
-          <Button label="Report another problem" variant="ghost" fullWidth onPress={() => setOpen(true)} style={styles.mt} />
+          <Button label={t.issue.reportAnother} variant="ghost" fullWidth onPress={() => setOpen(true)} style={styles.mt} />
         )}
       </Card>
     );
@@ -150,13 +150,13 @@ export function OrderProblemCard({ source, orderId }: { source: OrderSource; ord
         <View style={styles.row}>
           <IconBadge name="help-buoy" tone="neutral" />
           <View style={styles.flex}>
-            <AppText variant="bodyStrong">Something wrong with this order?</AppText>
+            <AppText variant="bodyStrong">{t.issue.title}</AppText>
             <AppText variant="caption" tone="muted">
-              Missing, wrong or damaged items, delivery or refunds.
+              {t.issue.body}
             </AppText>
           </View>
         </View>
-        <Button label="Report a problem" variant="secondary" fullWidth onPress={() => setOpen(true)} style={styles.mt} />
+        <Button label={t.issue.report} variant="secondary" fullWidth onPress={() => setOpen(true)} style={styles.mt} />
       </Card>
     );
   }
@@ -164,14 +164,14 @@ export function OrderProblemCard({ source, orderId }: { source: OrderSource; ord
   return (
     <Card style={styles.card}>
       <AppText variant="subheading" accessibilityRole="header">
-        What went wrong?
+        {t.issue.whatWrong}
       </AppText>
       <View style={styles.reasons}>
         {ISSUE_REASONS.map((r) => (
           <RadioOption
             key={r.value}
-            title={r.title}
-            description={r.description}
+            title={t.issue.reasons[r.value]?.title ?? r.title}
+            description={t.issue.reasons[r.value]?.description ?? r.description}
             selected={reason === r.value}
             onPress={() => {
               setReason(r.value);
@@ -182,10 +182,10 @@ export function OrderProblemCard({ source, orderId }: { source: OrderSource; ord
         ))}
       </View>
       <TextField
-        label={reason === 'other' ? 'Describe the problem' : 'Anything else we should know? (optional)'}
+        label={reason === 'other' ? t.issue.describe : t.issue.anythingElse}
         value={details}
-        onChangeText={(t) => {
-          setDetails(t);
+        onChangeText={(text) => {
+          setDetails(text);
           setError(null);
         }}
         multiline
@@ -193,9 +193,9 @@ export function OrderProblemCard({ source, orderId }: { source: OrderSource; ord
         editable={!busy}
         error={error}
       />
-      <Button label="Send" fullWidth loading={busy} onPress={submit} />
+      <Button label={t.issue.send} fullWidth loading={busy} onPress={submit} />
       <Button
-        label="Cancel"
+        label={t.issue.cancel}
         variant="ghost"
         fullWidth
         disabled={busy}
