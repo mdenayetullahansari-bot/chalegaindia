@@ -211,6 +211,25 @@ export default function MoreScreen() {
         />
       </Card>
 
+      <SectionHeader title={t.watch.moreSection} />
+      <Card padded={false}>
+        <ListRow
+          icon="watch"
+          tone="info"
+          title={t.watch.title}
+          subtitle={t.watch.rowSub}
+          onPress={() => goTo('/connect-watch')}
+        />
+        <ListRow
+          divider
+          icon="notifications"
+          tone="success"
+          title={t.nudges.title}
+          subtitle={t.nudges.rowSub}
+          onPress={() => goTo('/walk-nudges')}
+        />
+      </Card>
+
       <SectionHeader title={t.more.communitySection} />
       <Card padded={false}>
         <ListRow
