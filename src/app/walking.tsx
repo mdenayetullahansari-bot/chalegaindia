@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pedometer } from 'expo-sensors';
-import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -10,6 +10,13 @@ import { completeStreakDay } from '../lib/streak';
 import { syncDailySteps } from '../services/dailyStepsService';
 import { qualifyMyReferral } from '@/services/referralService';
 import { getLevel } from '@/lib/levels';
+import {
+  connectHealthConnect,
+  disconnectHealthConnect,
+  getHealthConnectStatus,
+  readTodayStepsFromHealthConnect,
+  type HealthConnectStatus,
+} from '@/lib/healthConnect';
 import {
   AppText,
   Button,
@@ -116,6 +123,10 @@ export default function WalkingScreen() {
   const [pedometerPermission, setPedometerPermission] = useState(false);
   const [sensorBaseSteps, setSensorBaseSteps] = useState<number | null>(null);
   const referralQualificationAttempted = useRef(false);
+  const [hcStatus, setHcStatus] = useState<HealthConnectStatus>('unavailable');
+  const [hcBusy, setHcBusy] = useState(false);
+  const stepsRef = useRef(0);
+  stepsRef.current = steps;
 
   const progress = Math.min(steps / goal, 1);
   const remainingSteps = Math.max(goal - steps, 0);
@@ -240,12 +251,62 @@ export default function WalkingScreen() {
     setStreak(localStreak);
 
     await saveWalkingData(nextSteps, nextGoal, localStreak);
+    await pullHealthConnectSteps(nextSteps, nextGoal, localStreak);
   };
 
   useEffect(() => {
     loadWalkingData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /* ---------------------------------------------------------------- */
+  /* HEALTH CONNECT — today's total from other apps; keep the higher. */
+  /* ---------------------------------------------------------------- */
+
+  const pullHealthConnectSteps = async (current = stepsRef.current, nextGoal = goal, nextStreak = streak) => {
+    setHcStatus(await getHealthConnectStatus());
+    const fromHc = await readTodayStepsFromHealthConnect();
+    if (fromHc === null || fromHc <= current) return;
+    // While live tracking runs, new phone steps are added on top of this.
+    if (tracking) setSensorBaseSteps((base) => Math.max(base ?? 0, fromHc));
+    setSteps((prev) => Math.max(prev, fromHc));
+    await saveWalkingData(fromHc, nextGoal, nextStreak);
+    try {
+      await syncDailySteps(fromHc);
+    } catch (e) {
+      console.warn('[WALK] Health Connect step sync failed:', e);
+    }
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      void pullHealthConnectSteps();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []),
+  );
+
+  const connectHc = async () => {
+    setHcBusy(true);
+    try {
+      const status = await connectHealthConnect();
+      setHcStatus(status);
+      if (status === 'connected') {
+        await pullHealthConnectSteps();
+      } else if (status === 'not_connected') {
+        Alert.alert('Not connected', 'Chalega needs permission to read your steps in Health Connect.');
+      }
+    } catch (e) {
+      console.log('Health Connect connect failed:', e);
+      Alert.alert('Health Connect', 'Could not connect right now. Please try again.');
+    } finally {
+      setHcBusy(false);
+    }
+  };
+
+  const disconnectHc = async () => {
+    await disconnectHealthConnect();
+    setHcStatus('not_connected');
+  };
 
   /* Keep the server points balance fresh while this screen is focused. */
   useFocusEffect(
@@ -675,6 +736,46 @@ export default function WalkingScreen() {
           {sensorLine}
         </AppText>
       </Card>
+
+      {hcStatus === 'not_connected' || hcStatus === 'needs_update' ? (
+        <Card style={styles.mt12}>
+          <View style={styles.rowGap}>
+            <IconBadge name="fitness" tone="success" />
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong">Count steps from Health Connect</AppText>
+              <AppText variant="caption" tone="muted">
+                {hcStatus === 'needs_update'
+                  ? 'Install or update Health Connect to use steps from Google Fit, Samsung Health or your watch.'
+                  : 'Use steps from Google Fit, Samsung Health or your watch, even when Chalega is closed. Chalega only reads steps.'}
+              </AppText>
+            </View>
+          </View>
+          <Button
+            label={hcStatus === 'needs_update' ? 'Get Health Connect' : 'Connect'}
+            variant="secondary"
+            fullWidth
+            loading={hcBusy}
+            onPress={
+              hcStatus === 'needs_update'
+                ? () => Linking.openURL('https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata')
+                : connectHc
+            }
+            style={styles.mt12}
+          />
+        </Card>
+      ) : hcStatus === 'connected' ? (
+        <View style={[styles.rowGap, styles.mt12]}>
+          <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+          <AppText variant="caption" tone="muted" style={styles.flex}>
+            Also using today’s steps from Health Connect
+          </AppText>
+          <Pressable onPress={disconnectHc} accessibilityRole="button" hitSlop={12}>
+            <AppText variant="caption" tone="primary" style={styles.bold}>
+              Turn off
+            </AppText>
+          </Pressable>
+        </View>
+      ) : null}
 
       {notice ? (
         <Card style={[styles.mt12, styles.notice]}>

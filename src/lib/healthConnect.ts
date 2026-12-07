@@ -1,0 +1,132 @@
+/**
+ * Health Connect steps (launch item 3), Android only.
+ *
+ * Reads today's step total from Health Connect, which other apps (Google Fit,
+ * Samsung Health, watches) write to. The app only asks to READ steps, and only
+ * when the person taps "Connect Health Connect"; it never writes health data.
+ *
+ * react-native-health-connect looks up its native module with getEnforcing(),
+ * which throws on builds that don't include it (older installed builds, web,
+ * iOS). So the package is required lazily, only after checking the native
+ * module is present, like loadNotifications() in medicineReminders.ts.
+ */
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform, TurboModuleRegistry } from 'react-native';
+
+type HealthConnectModule = typeof import('react-native-health-connect');
+
+/** 'unavailable': this app build or phone can't use it. 'needs_update': Health Connect must be installed or updated. */
+export type HealthConnectStatus = 'unavailable' | 'needs_update' | 'not_connected' | 'connected';
+
+const CONNECTED_KEY = 'healthconnect.steps.v1';
+const SDK_AVAILABLE = 3;
+const SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED = 2;
+
+let cached: HealthConnectModule | null | undefined;
+let initialized = false;
+
+function loadHealthConnect(): HealthConnectModule | null {
+  if (cached !== undefined) return cached;
+  cached = null;
+  if (Platform.OS !== 'android') return cached;
+  try {
+    if (TurboModuleRegistry.get('HealthConnect')) {
+      // Required lazily so the package is never evaluated without its native module.
+      cached = require('react-native-health-connect') as HealthConnectModule;
+    }
+  } catch (e) {
+    console.log('Health Connect unavailable:', e);
+    cached = null;
+  }
+  return cached;
+}
+
+async function ready(HC: HealthConnectModule): Promise<'ok' | 'unavailable' | 'needs_update'> {
+  const sdk = await HC.getSdkStatus();
+  if (sdk === SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) return 'needs_update';
+  if (sdk !== SDK_AVAILABLE) return 'unavailable';
+  if (!initialized) initialized = await HC.initialize();
+  return initialized ? 'ok' : 'unavailable';
+}
+
+async function hasStepsPermission(HC: HealthConnectModule): Promise<boolean> {
+  const granted = await HC.getGrantedPermissions();
+  return granted.some(
+    (p) => 'recordType' in p && p.recordType === 'Steps' && 'accessType' in p && p.accessType === 'read',
+  );
+}
+
+/** Whether the person turned it on in Chalega (they can turn it off without revoking in Android). */
+async function wantsSync(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(CONNECTED_KEY)) === 'on';
+  } catch {
+    return false;
+  }
+}
+
+export async function getHealthConnectStatus(): Promise<HealthConnectStatus> {
+  const HC = loadHealthConnect();
+  if (!HC) return 'unavailable';
+  try {
+    const r = await ready(HC);
+    if (r !== 'ok') return r;
+    return (await wantsSync()) && (await hasStepsPermission(HC)) ? 'connected' : 'not_connected';
+  } catch (e) {
+    console.log('Health Connect status failed:', e);
+    return 'unavailable';
+  }
+}
+
+/** Call only from a button the person tapped. Shows Android's Health Connect permission screen. */
+export async function connectHealthConnect(): Promise<HealthConnectStatus> {
+  const HC = loadHealthConnect();
+  if (!HC) return 'unavailable';
+  const r = await ready(HC);
+  if (r !== 'ok') return r;
+  if (!(await hasStepsPermission(HC))) {
+    await HC.requestPermission([{ accessType: 'read', recordType: 'Steps' }]);
+  }
+  if (!(await hasStepsPermission(HC))) return 'not_connected';
+  await AsyncStorage.setItem(CONNECTED_KEY, 'on');
+  return 'connected';
+}
+
+/** Stops reading in Chalega. Android's own permission stays until the person removes it in Health Connect. */
+export async function disconnectHealthConnect(): Promise<void> {
+  await AsyncStorage.removeItem(CONNECTED_KEY);
+}
+
+export function openHealthConnectApp(): void {
+  try {
+    loadHealthConnect()?.openHealthConnectSettings();
+  } catch (e) {
+    console.log('Could not open Health Connect:', e);
+  }
+}
+
+/**
+ * Today's steps (local midnight until now) from Health Connect, or null when
+ * not connected or the read fails. Health Connect removes duplicates between
+ * apps itself when aggregating.
+ */
+export async function readTodayStepsFromHealthConnect(): Promise<number | null> {
+  const HC = loadHealthConnect();
+  if (!HC) return null;
+  try {
+    if (!(await wantsSync())) return null;
+    if ((await ready(HC)) !== 'ok') return null;
+    if (!(await hasStepsPermission(HC))) return null;
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const result = await HC.aggregateRecord({
+      recordType: 'Steps',
+      timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: new Date().toISOString() },
+    });
+    const total = Number(result.COUNT_TOTAL);
+    return Number.isFinite(total) && total >= 0 ? Math.floor(total) : null;
+  } catch (e) {
+    console.log('Health Connect read failed:', e);
+    return null;
+  }
+}

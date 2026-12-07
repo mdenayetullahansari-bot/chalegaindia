@@ -7,6 +7,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { supabase } from '@/lib/supabase';
 import { localUserId } from '@/lib/localUser';
+import { readTodayStepsFromHealthConnect } from '@/lib/healthConnect';
+import { syncDailySteps } from '@/services/dailyStepsService';
 import { AajKolkataCard } from '@/components/home/AajKolkataCard';
 import { FEATURES } from '@/lib/features';
 import {
@@ -156,8 +158,17 @@ async function fetchHomeData(): Promise<HomeData> {
   if (profileError) throw profileError;
   if (healthError) throw healthError;
 
-  const todaySteps =
-    (stepRows ?? []).find((row) => row.step_date === todayKey)?.steps ?? 0;
+  const savedToday = Math.max(
+    0,
+    Number((stepRows ?? []).find((row) => row.step_date === todayKey)?.steps ?? 0) || 0,
+  );
+
+  // Health Connect (if the person connected it on Walk): keep the higher total.
+  const fromHc = await readTodayStepsFromHealthConnect();
+  const todaySteps = fromHc !== null && fromHc > savedToday ? fromHc : savedToday;
+  if (todaySteps > savedToday) {
+    syncDailySteps(todaySteps).catch((e) => console.warn('[HOME] Health Connect step sync failed:', e));
+  }
 
   const dailyGoal =
     typeof profile?.daily_step_goal === 'number' && profile.daily_step_goal > 0
@@ -166,7 +177,7 @@ async function fetchHomeData(): Promise<HomeData> {
 
   return {
     signedIn: true,
-    steps: Math.max(0, Number(todaySteps) || 0),
+    steps: todaySteps,
     goal: dailyGoal,
     streak: getStreakFromSteps(
       (stepRows ?? []).map((row) => ({ step_date: row.step_date, steps: row.steps })),
