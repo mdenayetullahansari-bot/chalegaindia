@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
+import { getStrings, useT } from '@/lib/i18n';
+
 import {
   submitMyPartnerApplication,
   type PartnerApplicationInput,
@@ -21,40 +23,18 @@ import {
   space,
 } from '@/ui';
 
-const PARTNERSHIP_OPTIONS: {
-  value: PartnerApplicationInput['partnershipType'];
-  label: string;
-  description: string;
-}[] = [
-  {
-    value: 'sponsor_missions',
-    label: 'Sponsor missions',
-    description: 'Fund daily healthy actions that earn people points.',
-  },
-  {
-    value: 'sponsor_challenges',
-    label: 'Sponsor challenges',
-    description: 'Back walking competitions and ward championships.',
-  },
-  {
-    value: 'offer_rewards',
-    label: 'Offer rewards',
-    description: 'Let people redeem Chalega Points at your business.',
-  },
-  {
-    value: 'health_wellness',
-    label: 'Health and wellness',
-    description: 'Health camps, check-ups, fitness or nutrition programmes.',
-  },
-  {
-    value: 'community_partner',
-    label: 'Community partner',
-    description: 'Clubs, schools, NGOs and local organisations.',
-  },
+/** Stored values, in the order shown. Labels come from t.partner.options. */
+const PARTNERSHIP_OPTIONS: PartnerApplicationInput['partnershipType'][] = [
+  'sponsor_missions',
+  'sponsor_challenges',
+  'offer_rewards',
+  'health_wellness',
+  'community_partner',
 ];
 
 export default function PartnerScreen() {
   const router = useRouter();
+  const w = useT().partner;
 
   const [businessName, setBusinessName] = useState('');
   const [contactName, setContactName] = useState('');
@@ -70,7 +50,7 @@ export default function PartnerScreen() {
   const [submitted, setSubmitted] = useState(false);
 
   const required = (value: string, label: string) =>
-    attempted && !value.trim() ? `${label} is required` : null;
+    attempted && !value.trim() ? w.required(label) : null;
 
   const submitApplication = async () => {
     if (submitting) return;
@@ -103,7 +83,7 @@ export default function PartnerScreen() {
       setSubmitError(
         error instanceof Error
           ? error.message
-          : 'We could not submit your application right now. Please try again.',
+          : getStrings().partner.submitFailed,
       );
     } finally {
       setSubmitting(false);
@@ -111,7 +91,7 @@ export default function PartnerScreen() {
   };
 
   const header = (
-    <ScreenHeader title="Partner with us" subtitle="Chalega Kolkata" fallbackHref="/more" />
+    <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/more" />
   );
 
   if (submitted) {
@@ -120,9 +100,9 @@ export default function PartnerScreen() {
         <Card>
           <EmptyState
             icon="checkmark-circle"
-            title="Application received"
-            message="Thank you for your interest in partnering with Chalega Kolkata. Our team will get in touch with you."
-            actionLabel="Done"
+            title={w.receivedTitle}
+            message={w.receivedBody}
+            actionLabel={w.done}
             onAction={() => router.back()}
           />
         </Card>
@@ -141,7 +121,7 @@ export default function PartnerScreen() {
         footer={
           <View style={styles.footer}>
             <Button
-              label="Submit application"
+              label={w.submit}
               icon="send"
               loading={submitting}
               fullWidth
@@ -153,50 +133,49 @@ export default function PartnerScreen() {
         <Card variant="hero">
           <IconBadge name="people" tone="primary" size="lg" />
           <AppText variant="title" tone="onDark" style={styles.mt12}>
-            Build healthier communities together
+            {w.heroTitle}
           </AppText>
           <AppText tone="onDarkMuted" style={styles.mt8}>
-            Sponsor missions, support challenges, offer rewards or run community
-            programmes with Chalega Kolkata.
+            {w.heroBody}
           </AppText>
         </Card>
 
-        <SectionHeader title="Business details" />
+        <SectionHeader title={w.detailsSection} />
         <Card>
           <TextField
-            label="Business or organisation name *"
+            label={w.businessLabel}
             value={businessName}
             onChangeText={setBusinessName}
             autoCapitalize="words"
-            error={required(businessName, 'Business name')}
+            error={required(businessName, w.businessName)}
           />
           <TextField
-            label="Contact person *"
+            label={w.contactLabel}
             value={contactName}
             onChangeText={setContactName}
             autoCapitalize="words"
-            error={required(contactName, 'Contact person')}
+            error={required(contactName, w.contactName)}
           />
           <TextField
-            label="Phone number *"
+            label={w.phoneLabel}
             value={phone}
             onChangeText={setPhone}
             keyboardType="phone-pad"
             icon="call-outline"
-            error={required(phone, 'Phone number')}
+            error={required(phone, w.phoneName)}
           />
           <TextField
-            label="Email address *"
+            label={w.emailLabel}
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
             icon="mail-outline"
-            error={required(email, 'Email address')}
+            error={required(email, w.emailName)}
           />
           <TextField
-            label="City or area"
+            label={w.area}
             value={cityArea}
             onChangeText={setCityArea}
             autoCapitalize="words"
@@ -204,23 +183,23 @@ export default function PartnerScreen() {
           />
         </Card>
 
-        <SectionHeader title="How would you like to partner?" />
+        <SectionHeader title={w.howSection} />
         <View style={styles.options}>
-          {PARTNERSHIP_OPTIONS.map((option) => (
+          {PARTNERSHIP_OPTIONS.map((value) => (
             <RadioOption
-              key={option.value}
-              title={option.label}
-              description={option.description}
-              selected={partnershipType === option.value}
-              onPress={() => setPartnershipType(option.value)}
+              key={value}
+              title={w.options[value].label}
+              description={w.options[value].description}
+              selected={partnershipType === value}
+              onPress={() => setPartnershipType(value)}
             />
           ))}
         </View>
 
-        <SectionHeader title="Tell us more" />
+        <SectionHeader title={w.moreSection} />
         <Card>
           <TextField
-            label="Your idea or partnership (optional)"
+            label={w.idea}
             value={message}
             onChangeText={setMessage}
             multiline
@@ -231,7 +210,7 @@ export default function PartnerScreen() {
         {submitError ? (
           <Card variant="muted" style={styles.mt12}>
             <AppText tone="danger" variant="bodyStrong">
-              Could not submit
+              {w.couldNotSubmit}
             </AppText>
             <AppText variant="caption" tone="muted" style={styles.mt4}>
               {submitError}
@@ -241,7 +220,7 @@ export default function PartnerScreen() {
 
         {attempted && !submitError && (!businessName.trim() || !contactName.trim() || !phone.trim() || !email.trim()) ? (
           <AppText variant="caption" tone="danger" style={styles.mt12}>
-            Please fill in the required fields marked *.
+            {w.fillRequired}
           </AppText>
         ) : null}
       </Screen>

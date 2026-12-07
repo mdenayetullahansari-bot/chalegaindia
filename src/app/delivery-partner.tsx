@@ -7,6 +7,7 @@ import {
   applyAsDeliveryPartner,
   DeliveryVehicleType,
 } from '@/services/deliveryService';
+import { getStrings, useT } from '@/lib/i18n';
 import {
   AppText,
   Button,
@@ -20,19 +21,20 @@ import {
   space,
 } from '@/ui';
 
-const VEHICLES: Array<{
+/** Labels come from t.courier.vehicles. */
+const VEHICLES: {
   value: DeliveryVehicleType;
-  label: string;
   icon: React.ComponentProps<typeof Ionicons>['name'];
-}> = [
-  { value: 'bike', label: 'Bike', icon: 'bicycle' },
-  { value: 'scooter', label: 'Scooter', icon: 'bicycle' },
-  { value: 'car', label: 'Car', icon: 'car' },
-  { value: 'bicycle', label: 'Cycle', icon: 'bicycle' },
+}[] = [
+  { value: 'bike', icon: 'bicycle' },
+  { value: 'scooter', icon: 'bicycle' },
+  { value: 'car', icon: 'car' },
+  { value: 'bicycle', icon: 'bicycle' },
 ];
 
 export default function DeliveryPartnerOnboarding() {
   const router = useRouter();
+  const w = useT().courier;
   const [vehicleType, setVehicleType] = useState<DeliveryVehicleType>('bike');
   const [vehicleNumber, setVehicleNumber] = useState('');
   const [phone, setPhone] = useState('');
@@ -41,13 +43,14 @@ export default function DeliveryPartnerOnboarding() {
   const [attempted, setAttempted] = useState(false);
 
   const submit = async () => {
+    const c = getStrings().courier;
     if (!phone.trim()) {
-      Alert.alert('Phone required', 'Please enter the phone number you will use for deliveries.');
+      Alert.alert(c.phoneTitle, c.phoneBody);
       return;
     }
 
     if (!cityArea.trim()) {
-      Alert.alert('Area required', 'Please enter your main delivery area.');
+      Alert.alert(c.areaTitle, c.areaBody);
       return;
     }
 
@@ -66,16 +69,11 @@ export default function DeliveryPartnerOnboarding() {
         return;
       }
 
-      Alert.alert(
-        'Application Submitted',
-        'Your Chalega Delivery Partner application has been received. Your account will remain offline until it is approved.',
-        [{ text: 'Done', onPress: () => router.replace('/delivery-dashboard') }]
-      );
+      Alert.alert(c.submittedTitle, c.submittedBody, [
+        { text: c.done, onPress: () => router.replace('/delivery-dashboard') },
+      ]);
     } catch (error: any) {
-      Alert.alert(
-        'Could not submit',
-        error?.message || 'Please try again.'
-      );
+      Alert.alert(c.failedTitle, error?.message || c.tryAgain);
     } finally {
       setSaving(false);
     }
@@ -86,18 +84,18 @@ export default function DeliveryPartnerOnboarding() {
   /* ---------------------------------------------------------------- */
 
   // Same checks as submit(), shown inline because web has no native alerts.
-  const phoneError = attempted && !phone.trim() ? 'Enter the phone number you will use for deliveries.' : null;
-  const areaError = attempted && !cityArea.trim() ? 'Enter your main delivery area.' : null;
+  const phoneError = attempted && !phone.trim() ? w.phoneError : null;
+  const areaError = attempted && !cityArea.trim() ? w.areaError : null;
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen
         edges={['top', 'bottom']}
-        header={<ScreenHeader title="Become a delivery partner" fallbackHref="/more" />}
+        header={<ScreenHeader title={w.title} fallbackHref="/more" />}
         footer={
           <View style={styles.footerBar}>
             <Button
-              label={saving ? 'Submitting…' : 'Apply as delivery partner'}
+              label={saving ? w.submitting : w.apply}
               icon="arrow-forward"
               iconPosition="right"
               loading={saving}
@@ -116,15 +114,15 @@ export default function DeliveryPartnerOnboarding() {
             <Ionicons name="bicycle" size={26} color={palette.midnight} />
           </View>
           <AppText variant="title" tone="onDark" style={styles.mt12}>
-            Earn while you move
+            {w.heroTitle}
           </AppText>
           <AppText tone="onDarkMuted" style={styles.mt4}>
-            Join the local Chalega delivery network and take delivery jobs when you’re available.
+            {w.heroBody}
           </AppText>
         </Card>
 
         <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-          Your vehicle
+          {w.vehicleSection}
         </AppText>
         <View style={styles.vehicles} accessibilityRole="radiogroup">
           {VEHICLES.map((vehicle) => {
@@ -140,7 +138,7 @@ export default function DeliveryPartnerOnboarding() {
               >
                 <Ionicons name={vehicle.icon} size={24} color={selected ? colors.primary : colors.textMuted} />
                 <AppText variant="caption" tone={selected ? 'primary' : 'default'} style={styles.bold}>
-                  {vehicle.label}
+                  {w.vehicles[vehicle.value]}
                 </AppText>
               </Pressable>
             );
@@ -148,32 +146,32 @@ export default function DeliveryPartnerOnboarding() {
         </View>
 
         <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-          Your details
+          {w.detailsSection}
         </AppText>
         <Card>
           <TextField
-            label="Phone number"
+            label={w.phone}
             value={phone}
             onChangeText={setPhone}
-            placeholder="10-digit mobile number"
+            placeholder={w.phonePlaceholder}
             keyboardType="phone-pad"
             maxLength={15}
             autoComplete="tel"
             error={phoneError}
           />
           <TextField
-            label="Vehicle number (optional)"
+            label={w.vehicleNumber}
             value={vehicleNumber}
             onChangeText={setVehicleNumber}
-            placeholder="e.g. WB01AB1234"
+            placeholder={w.vehiclePlaceholder}
             autoCapitalize="characters"
             maxLength={20}
           />
           <TextField
-            label="Main delivery area"
+            label={w.area}
             value={cityArea}
             onChangeText={setCityArea}
-            placeholder="e.g. Entally / Park Street"
+            placeholder={w.areaPlaceholder}
             autoCapitalize="words"
             maxLength={80}
             error={areaError}
@@ -184,8 +182,7 @@ export default function DeliveryPartnerOnboarding() {
           <View style={styles.row}>
             <Ionicons name="shield-checkmark" size={20} color={colors.success} />
             <AppText variant="caption" tone="muted" style={styles.flex}>
-              Chalega reviews every application before you can accept jobs. You choose when to go
-              online, and you can stay offline whenever you’re not delivering.
+              {w.note}
             </AppText>
           </View>
         </Card>
