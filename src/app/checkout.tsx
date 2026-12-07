@@ -30,6 +30,7 @@ import {
 import { refreshCatalog, useCatalog } from '@/lib/catalog';
 import { supabase } from '@/lib/supabase';
 import { clearCart } from '@/lib/cart';
+import { useT } from '@/lib/i18n';
 
 type Cart = Record<string, number>;
 
@@ -101,6 +102,7 @@ const generatePublicOrderId = () => {
 
 export default function CheckoutScreen() {
   const router = useRouter();
+  const t = useT();
   // Current catalogue: today's prices when FEATURES.remoteCatalog is on,
   // otherwise the built-in list (same as before). The server still
   // calculates the amount actually charged.
@@ -200,7 +202,7 @@ export default function CheckoutScreen() {
       const permission = await Location.requestForegroundPermissionsAsync();
 
       if (!permission.granted) {
-        throw new Error('Location permission is required to pin your delivery location.');
+        throw new Error(t.checkout.locationPermission);
       }
 
       const current = await Location.getCurrentPositionAsync({
@@ -214,13 +216,13 @@ export default function CheckoutScreen() {
         accuracy: current.coords.accuracy ?? null,
       });
       Alert.alert(
-        'Location pinned',
-        'Your current GPS location will be used for delivery matching.'
+        t.checkout.locationPinned,
+        t.checkout.locationPinnedBody
       );
     } catch (error: any) {
       Alert.alert(
-        'Could not get location',
-        error?.message || 'Please turn on Location Services and try again.'
+        t.checkout.locationFailed,
+        error?.message || t.checkout.locationOff
       );
     } finally {
       setLocating(false);
@@ -713,48 +715,48 @@ export default function CheckoutScreen() {
   const placeOrder = async () => {
     if (selectedProducts.length === 0) {
       Alert.alert(
-        'Your cart is empty',
-        'Please return to Shop to Feed and add a product.',
+        t.checkout.emptyCartTitle,
+        t.checkout.emptyCartBody,
       );
       return;
     }
 
     if (!name.trim()) {
       Alert.alert(
-        'Missing information',
-        'Please enter your name.',
+        t.checkout.missingInfo,
+        t.checkout.enterNameAlert,
       );
       return;
     }
 
     if (phone.trim().length !== 10) {
       Alert.alert(
-        'Invalid mobile number',
-        'Please enter a valid 10-digit mobile number.',
+        t.checkout.invalidPhone,
+        t.checkout.invalidPhoneBody,
       );
       return;
     }
 
     if (!address.trim()) {
       Alert.alert(
-        'Missing address',
-        'Please enter your delivery address.',
+        t.checkout.missingAddress,
+        t.checkout.missingAddressBody,
       );
       return;
     }
 
     if (!area.trim()) {
       Alert.alert(
-        'Missing area',
-        'Please enter your area or locality.',
+        t.checkout.missingArea,
+        t.checkout.missingAreaBody,
       );
       return;
     }
 
     if (pin.trim().length !== 6) {
       Alert.alert(
-        'Invalid PIN code',
-        'Please enter your 6-digit PIN code.',
+        t.checkout.invalidPin,
+        t.checkout.invalidPinBody,
       );
       return;
     }
@@ -795,19 +797,19 @@ export default function CheckoutScreen() {
       );
       const message =
         error?.message ||
-        'We could not complete your order. Please try again.';
+        t.checkout.orderFailed;
 
       if (
         message
           .toLowerCase()
           .includes('cancel')      ) {
         Alert.alert(
-          'Payment Cancelled',
-          'Payment was cancelled or could not be completed. Your order may still exist, and payment is not confirmed. Please check My Orders or contact Chalega support before trying again.',
+          t.checkout.paymentCancelled,
+          t.checkout.paymentCancelledBody,
         );
       } else {
         Alert.alert(
-          'Order / Payment Error',
+          t.checkout.orderError,
           message,
         );
       }
@@ -826,18 +828,18 @@ export default function CheckoutScreen() {
   /* ---------------------------------------------------------------- */
 
   const fieldErrors = {
-    name: !name.trim() ? 'Enter your name.' : null,
-    phone: phone.trim().length !== 10 ? 'Enter a 10-digit mobile number.' : null,
-    address: !address.trim() ? 'Enter your delivery address.' : null,
-    area: !area.trim() ? 'Enter your area or locality.' : null,
-    pin: pin.trim().length !== 6 ? 'Enter your 6-digit PIN code.' : null,
+    name: !name.trim() ? t.checkout.nameError : null,
+    phone: phone.trim().length !== 10 ? t.checkout.phoneError : null,
+    address: !address.trim() ? t.checkout.addressError : null,
+    area: !area.trim() ? t.checkout.areaError : null,
+    pin: pin.trim().length !== 6 ? t.checkout.pinError : null,
   };
 
   const showError = (field: keyof typeof fieldErrors) =>
     attempted || touched[field] ? fieldErrors[field] : null;
 
   const markTouched = (field: keyof typeof fieldErrors) =>
-    setTouched((t) => ({ ...t, [field]: true }));
+    setTouched((prev) => ({ ...prev, [field]: true }));
 
   const onPlaceOrder = () => {
     setAttempted(true);
@@ -851,15 +853,15 @@ export default function CheckoutScreen() {
       <Screen
         edges={['top', 'bottom']}
         header={
-          <ScreenHeader title="Checkout" onBack={() => router.replace('/shop')} />
+          <ScreenHeader title={t.checkout.title} onBack={() => router.replace('/shop')} />
         }
       >
         <Card>
           <EmptyState
             icon="cart-outline"
-            title="Nothing to check out"
-            message="Your cart is empty. Add something fresh from the Shop first."
-            actionLabel="Go to Shop"
+            title={t.checkout.nothingTitle}
+            message={t.checkout.nothingBody}
+            actionLabel={t.checkout.goToShop}
             onAction={() => router.replace('/shop')}
           />
         </Card>
@@ -876,8 +878,8 @@ export default function CheckoutScreen() {
         edges={['top', 'bottom']}
         header={
           <ScreenHeader
-            title="Checkout"
-            subtitle={`${itemCount} item${itemCount === 1 ? '' : 's'}`}
+            title={t.checkout.title}
+            subtitle={t.checkout.itemCount(itemCount)}
             onBack={() => router.replace('/shop')}
           />
         }
@@ -885,7 +887,7 @@ export default function CheckoutScreen() {
           <View style={styles.footerBar}>
             <View style={styles.flex}>
               <AppText variant="caption" tone="muted">
-                {paymentMethod === 'online' ? 'Pay now' : 'Pay on delivery'}
+                {paymentMethod === 'online' ? t.checkout.payNow : t.checkout.payOnDelivery}
               </AppText>
               <AppText variant="heading" style={styles.tabular}>
                 {rupees(orderTotal)}
@@ -895,11 +897,11 @@ export default function CheckoutScreen() {
               label={
                 saving
                   ? paymentMethod === 'online'
-                    ? 'Processing…'
-                    : 'Saving…'
+                    ? t.checkout.processing
+                    : t.checkout.saving
                   : paymentMethod === 'online'
-                    ? 'Pay & place order'
-                    : 'Place order'
+                    ? t.checkout.payAndPlace
+                    : t.checkout.placeOrder
               }
               icon={paymentMethod === 'online' ? 'lock-closed' : 'checkmark'}
               loading={saving}
@@ -914,22 +916,21 @@ export default function CheckoutScreen() {
             <View style={styles.rowGap}>
               <Ionicons name="time-outline" size={20} color={colors.info} />
               <AppText variant="caption" style={styles.flex}>
-                We’re confirming your payment with Razorpay. Please keep the app open and don’t place
-                another order.
+                {t.checkout.confirmingPayment}
               </AppText>
             </View>
           </Card>
         ) : null}
 
         {/* Delivery details */}
-        <SectionTitle title="Delivery details" first />
+        <SectionTitle title={t.checkout.deliveryDetails} first />
         <Card>
           <TextField
-            label="Full name"
+            label={t.checkout.fullName}
             value={name}
             onChangeText={setName}
             onBlur={() => markTouched('name')}
-            placeholder="Your full name"
+            placeholder={t.checkout.fullNamePlaceholder}
             autoCapitalize="words"
             autoComplete="name"
             textContentType="name"
@@ -937,25 +938,25 @@ export default function CheckoutScreen() {
             editable={!saving}
           />
           <TextField
-            label="Mobile number"
+            label={t.checkout.mobile}
             value={phone}
             onChangeText={(text) => setPhone(text.replace(/\D/g, ''))}
             onBlur={() => markTouched('phone')}
-            placeholder="10-digit mobile number"
+            placeholder={t.checkout.mobilePlaceholder}
             keyboardType="number-pad"
             maxLength={10}
             autoComplete="tel"
             textContentType="telephoneNumber"
             error={showError('phone')}
-            hint="The delivery partner may call this number."
+            hint={t.checkout.mobileHint}
             editable={!saving}
           />
           <TextField
-            label="Delivery address"
+            label={t.checkout.address}
             value={address}
             onChangeText={setAddress}
             onBlur={() => markTouched('address')}
-            placeholder="House / flat / street"
+            placeholder={t.checkout.addressPlaceholder}
             multiline
             autoComplete="street-address"
             error={showError('address')}
@@ -964,11 +965,11 @@ export default function CheckoutScreen() {
           <View style={styles.twoCol}>
             <View style={styles.flex}>
               <TextField
-                label="Area / locality"
+                label={t.checkout.area}
                 value={area}
                 onChangeText={setArea}
                 onBlur={() => markTouched('area')}
-                placeholder="Area"
+                placeholder={t.checkout.areaPlaceholder}
                 autoCapitalize="words"
                 error={showError('area')}
                 editable={!saving}
@@ -976,11 +977,11 @@ export default function CheckoutScreen() {
             </View>
             <View style={styles.pinCol}>
               <TextField
-                label="PIN code"
+                label={t.checkout.pin}
                 value={pin}
                 onChangeText={(text) => setPin(text.replace(/\D/g, ''))}
                 onBlur={() => markTouched('pin')}
-                placeholder="6 digits"
+                placeholder={t.checkout.pinPlaceholder}
                 keyboardType="number-pad"
                 maxLength={6}
                 autoComplete="postal-code"
@@ -993,10 +994,10 @@ export default function CheckoutScreen() {
           <Button
             label={
               locating
-                ? 'Getting location…'
+                ? t.checkout.gettingLocation
                 : deliveryLocation
-                  ? 'Location pinned · update'
-                  : 'Use my current location'
+                  ? t.checkout.locationUpdate
+                  : t.checkout.useLocation
             }
             icon={deliveryLocation ? 'checkmark-circle' : 'locate'}
             variant="secondary"
@@ -1006,12 +1007,12 @@ export default function CheckoutScreen() {
             onPress={pinCurrentLocation}
           />
           <AppText variant="caption" tone="subtle" style={styles.mt8}>
-            Optional. GPS helps match your order with nearby delivery partners.
+            {t.checkout.locationNote}
           </AppText>
         </Card>
 
         {/* Items */}
-        <SectionTitle title="Your order" />
+        <SectionTitle title={t.checkout.yourOrder} />
         <Card padded={false}>
           {selectedProducts.map((product, index) => (
             <View key={product.id} style={[styles.itemRow, index > 0 && styles.divider]}>
@@ -1034,10 +1035,10 @@ export default function CheckoutScreen() {
         </Card>
 
         {/* Delivery */}
-        <SectionTitle title="Delivery" />
+        <SectionTitle title={t.checkout.delivery} />
         <RadioOption
-          title="Chalega 24-hour delivery"
-          description="Delivered within 24 hours of placing your order."
+          title={t.checkout.deliveryTitle}
+          description={t.checkout.deliveryBody}
           icon="bicycle"
           selected={delivery === 'Chalega 24-Hour'}
           onPress={() => setDelivery('Chalega 24-Hour')}
@@ -1045,19 +1046,19 @@ export default function CheckoutScreen() {
         />
 
         {/* Payment */}
-        <SectionTitle title="Payment" />
+        <SectionTitle title={t.checkout.payment} />
         <View style={styles.options}>
           <RadioOption
-            title="Pay online"
-            description="UPI, cards, net banking and other Razorpay methods."
+            title={t.checkout.payOnline}
+            description={t.checkout.payOnlineBody}
             icon="card"
             selected={paymentMethod === 'online'}
             onPress={() => setPaymentMethod('online')}
             disabled={saving}
           />
           <RadioOption
-            title="Cash on delivery"
-            description="Pay when your order arrives."
+            title={t.checkout.cod}
+            description={t.checkout.codBody}
             icon="cash"
             selected={paymentMethod === 'cod'}
             onPress={() => setPaymentMethod('cod')}
@@ -1068,30 +1069,29 @@ export default function CheckoutScreen() {
           <View style={[styles.rowGap, styles.mt8]}>
             <Ionicons name="shield-checkmark" size={16} color={colors.success} />
             <AppText variant="caption" tone="muted" style={styles.flex}>
-              Processed securely by Razorpay. Chalega verifies the payment before confirming your
-              order.
+              {t.checkout.secureNote}
             </AppText>
           </View>
         ) : null}
 
         {/* Summary */}
-        <SectionTitle title="Summary" />
+        <SectionTitle title={t.checkout.summary} />
         <Card>
-          <SummaryRow label={`Items (${itemCount})`} value={rupees(subtotal)} />
+          <SummaryRow label={t.checkout.itemsLine(itemCount)} value={rupees(subtotal)} />
           <SummaryRow
-            label="Delivery"
-            value={deliveryFee === 0 ? 'Free' : rupees(deliveryFee)}
+            label={t.checkout.delivery}
+            value={deliveryFee === 0 ? t.checkout.free : rupees(deliveryFee)}
             highlight={deliveryFee === 0}
           />
           <AppText variant="caption" tone={subtotal >= FREE_DELIVERY_THRESHOLD ? 'success' : 'subtle'}>
             {subtotal >= FREE_DELIVERY_THRESHOLD
-              ? 'You unlocked free delivery.'
-              : `Add ${rupees(FREE_DELIVERY_THRESHOLD - subtotal)} more for free delivery.`}
+              ? t.checkout.freeUnlocked
+              : t.checkout.addMoreForFree(rupees(FREE_DELIVERY_THRESHOLD - subtotal))}
           </AppText>
           <View style={styles.summaryDivider} />
-          <SummaryRow label="Total" value={rupees(orderTotal)} strong />
+          <SummaryRow label={t.checkout.total} value={rupees(orderTotal)} strong />
           <AppText variant="caption" tone="subtle" style={styles.mt8}>
-            The final amount is confirmed by our server when your order is created.
+            {t.checkout.serverNote}
           </AppText>
         </Card>
       </Screen>
