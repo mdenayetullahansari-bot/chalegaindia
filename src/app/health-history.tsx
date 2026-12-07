@@ -4,6 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { FEATURES } from '@/lib/features';
+import { useT, type Strings } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { compareWeeks, headline, reportText } from '@/lib/health/weeklyReport';
 import type { ReportRow, Trend, WeekData } from '@/lib/health/weeklyReport';
@@ -55,7 +56,8 @@ type CheckIn = {
 
 type Day = {
   key: string;
-  label: string;
+  /** Day of the week, 0 = Sunday. */
+  dow: number;
   isToday: boolean;
   steps: number;
   checkIn: CheckIn | null;
@@ -64,41 +66,47 @@ type Day = {
 const toKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+type HistoryWords = Strings['history'];
 
-/** "2026-12-04" → "4 Dec". */
-const shortDate = (key: string) => {
+/** "2026-12-04" → "4 Dec" (month names from t.dates). */
+const shortDate = (key: string, months: string[]) => {
   const [, m, d] = key.split('-').map(Number);
-  return `${d} ${MONTH[m - 1]}`;
+  return `${d} ${months[m - 1]}`;
 };
 
-const TREND: Record<Trend, { icon: IconName; label: string; color: string }> = {
-  better: { icon: 'checkmark-circle', label: 'Better', color: colors.success },
-  worse: { icon: 'alert-circle', label: 'Worse', color: colors.warning },
-  same: { icon: 'remove', label: 'Same', color: colors.textMuted },
+const TREND: Record<Trend, { icon: IconName; color: string }> = {
+  better: { icon: 'checkmark-circle', color: colors.success },
+  worse: { icon: 'alert-circle', color: colors.warning },
+  same: { icon: 'remove', color: colors.textMuted },
 };
 
-// Labels match the options in daily-health-checkin.tsx.
-const MOOD: Record<string, { label: string; emoji: string; level: number }> = {
-  great: { label: 'Great', emoji: '😄', level: 4 },
-  good: { label: 'Good', emoji: '🙂', level: 3 },
-  okay: { label: 'Okay', emoji: '😐', level: 2 },
-  care: { label: 'Needed care', emoji: '💙', level: 1 },
-};
-const SLEEP: Record<string, { label: string; level: number }> = {
-  good: { label: 'Good', level: 3 },
-  okay: { label: 'Okay', level: 2 },
-  'not-enough': { label: 'Not enough', level: 1 },
-};
-const ACTIVITY: Record<string, string> = {
-  walked: 'Walked',
-  movement: 'Some movement',
-  'not-yet': 'Not yet',
-};
+// Stored check-in values (see daily-health-checkin.tsx); labels come from t.history.
+const MOOD = (w: HistoryWords): Record<string, { label: string; emoji: string; level: number }> => ({
+  great: { label: w.moods.great, emoji: '😄', level: 4 },
+  good: { label: w.moods.good, emoji: '🙂', level: 3 },
+  okay: { label: w.moods.okay, emoji: '😐', level: 2 },
+  care: { label: w.moods.care, emoji: '💙', level: 1 },
+});
+const SLEEP = (w: HistoryWords): Record<string, { label: string; level: number }> => ({
+  good: { label: w.sleeps.good, level: 3 },
+  okay: { label: w.sleeps.okay, level: 2 },
+  'not-enough': { label: w.sleeps.notEnough, level: 1 },
+});
+const ACTIVITY = (w: HistoryWords): Record<string, string> => ({
+  walked: w.activities.walked,
+  movement: w.activities.movement,
+  'not-yet': w.activities.notYet,
+});
 
 export default function HealthHistoryScreen() {
   const router = useRouter();
+  const t = useT();
+  const w = t.history;
+  const moodLabels = MOOD(w);
+  const sleepLabels = SLEEP(w);
+  const activityLabels = ACTIVITY(w);
+  /** Short weekday name, e.g. "Mon". */
+  const dayName = (d: Day) => t.dates.weekdaysShort[d.dow];
   const [days, setDays] = useState<Day[]>([]);
   // The 7 days before `days`, plus optional extras for the weekly report.
   const [prevDays, setPrevDays] = useState<Day[]>([]);
@@ -176,7 +184,7 @@ export default function HealthHistoryScreen() {
         const key = toKey(d);
         list.push({
           key,
-          label: WEEKDAY[d.getDay()],
+          dow: d.getDay(),
           isToday: i === 0,
           steps: byDateSteps.get(key) ?? 0,
           checkIn: byDateCheckin.get(key) ?? null,
@@ -202,7 +210,7 @@ export default function HealthHistoryScreen() {
       if (!day.checkIn || deletingKey) return;
       confirmDeleteHealthCheckin({
         isToday: day.isToday,
-        dayLabel: day.label,
+        dayLabel: t.dates.weekdays[day.dow],
         onConfirm: async () => {
           setDeletingKey(day.key);
           try {
@@ -217,7 +225,7 @@ export default function HealthHistoryScreen() {
         },
       });
     },
-    [deletingKey],
+    [deletingKey, t],
   );
 
   const summary = useMemo(() => {
@@ -245,28 +253,28 @@ export default function HealthHistoryScreen() {
   const insight = useMemo((): { icon: IconName; text: string } | null => {
     if (status !== 'ready') return null;
     if (summary.checkIns === 0) {
-      return { icon: 'heart-outline', text: 'Do a daily check-in to start seeing your patterns here.' };
+      return { icon: 'heart-outline', text: w.insightStart };
     }
     if (summary.checkIns >= 3 && summary.goodSleep / summary.checkIns < 0.5) {
       return {
         icon: 'moon-outline',
-        text: 'You reported good sleep on fewer than half your check-ins this week. A regular bedtime can help.',
+        text: w.insightSleep,
       };
     }
     if (summary.avgWater !== null && summary.avgWater < 6) {
       return {
         icon: 'water-outline',
-        text: `You logged about ${summary.avgWater} glasses of water a day. Keeping a bottle nearby makes it easier to drink regularly.`,
+        text: w.insightWater(summary.avgWater),
       };
     }
     if (summary.goalDays <= 2) {
       return {
         icon: 'walk-outline',
-        text: `You reached your step goal on ${summary.goalDays} of 7 days. A short walk after a meal is an easy way to add steps.`,
+        text: w.insightSteps(summary.goalDays),
       };
     }
-    return { icon: 'sparkles-outline', text: 'A steady week. Keep your routine going.' };
-  }, [status, summary]);
+    return { icon: 'sparkles-outline', text: w.insightSteady };
+  }, [status, summary, w]);
 
   const report = useMemo((): ReportRow[] => {
     if (days.length !== 7 || prevDays.length !== 7) return [];
@@ -287,21 +295,24 @@ export default function HealthHistoryScreen() {
         bp: bpReadings.filter((r) => keys.has(r.date)),
       };
     };
-    return compareWeeks(week(days), week(prevDays));
-  }, [days, prevDays, goal, sleepByDate, bpReadings]);
+    return compareWeeks(week(days), week(prevDays), t.report);
+  }, [days, prevDays, goal, sleepByDate, bpReadings, t]);
 
-  const range = days.length === 7 ? `${shortDate(days[0].key)} – ${shortDate(days[6].key)}` : '';
+  const range =
+    days.length === 7
+      ? `${shortDate(days[0].key, t.dates.monthsShort)} – ${shortDate(days[6].key, t.dates.monthsShort)}`
+      : '';
 
   const shareReport = () => {
-    Share.share({ message: reportText(report, range) }).catch((error) => console.log('Share failed:', error));
+    Share.share({ message: reportText(report, range, t.report) }).catch((error) => console.log('Share failed:', error));
   };
 
-  const header = <ScreenHeader title="Your week" subtitle="Health history · last 7 days" fallbackHref="/explore" />;
+  const header = <ScreenHeader title={w.header} subtitle={w.headerSub} fallbackHref="/explore" />;
 
   if (status === 'loading' && days.length === 0) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading your week…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -312,9 +323,9 @@ export default function HealthHistoryScreen() {
         <Card>
           <EmptyState
             icon="person-outline"
-            title="Sign in to see your history"
-            message="Your check-ins and steps are saved to your account."
-            actionLabel="Sign in"
+            title={w.signInTitle}
+            message={w.signInBody}
+            actionLabel={w.signIn}
             onAction={() => router.replace('/auth')}
           />
         </Card>
@@ -326,7 +337,7 @@ export default function HealthHistoryScreen() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <ErrorState title="We couldn’t load your week" message="Check your connection and try again." onRetry={load} />
+          <ErrorState title={w.errorTitle} message={w.errorBody} onRetry={load} />
         </Card>
       </Screen>
     );
@@ -338,20 +349,20 @@ export default function HealthHistoryScreen() {
     <Screen edges={['top', 'bottom']} header={header} refreshing={false} onRefresh={load}>
       {/* Summary */}
       <View style={styles.statRow}>
-        <Stat label="Check-ins" icon="checkmark-circle" tone="success" value={`${summary.checkIns}/7`} />
+        <Stat label={w.checkIns} icon="checkmark-circle" tone="success" value={`${summary.checkIns}/7`} />
         <Stat
-          label="Avg score"
+          label={w.avgScore}
           icon="heart"
           tone="danger"
           value={summary.avgScore === null ? '—' : String(summary.avgScore)}
-          hint="out of 100"
+          hint={w.outOf100}
         />
         <Stat
-          label="Avg water"
+          label={w.avgWater}
           icon="water"
           tone="info"
           value={summary.avgWater === null ? '—' : String(summary.avgWater)}
-          hint="glasses/day"
+          hint={w.glassesDay}
         />
       </View>
 
@@ -369,12 +380,12 @@ export default function HealthHistoryScreen() {
       {/* Weekly report */}
       {report.length > 0 ? (
         <>
-          <SectionHeader title="Compared with last week" actionLabel="Share" onAction={shareReport} />
+          <SectionHeader title={w.compared} actionLabel={w.share} onAction={shareReport} />
           <Card padded={false}>
             <View style={styles.reportHead}>
-              <AppText variant="bodyStrong">{headline(report)}</AppText>
+              <AppText variant="bodyStrong">{headline(report, t.report)}</AppText>
               <AppText variant="caption" tone="muted">
-                {range} vs the 7 days before
+                {w.vsBefore(range)}
               </AppText>
             </View>
             {/* Rows with no data in either week only add noise. */}
@@ -383,7 +394,7 @@ export default function HealthHistoryScreen() {
                 key={r.id}
                 style={[styles.reportRow, styles.divider]}
                 accessible
-                accessibilityLabel={`${r.label}: ${r.value}${r.previous ? `, last week ${r.previous}` : ''}${r.trend ? `, ${TREND[r.trend].label}` : ''}`}
+                accessibilityLabel={`${r.label}: ${r.value}${r.previous ? `, ${w.lastWeekA11y(r.previous)}` : ''}${r.trend ? `, ${w.trend[r.trend]}` : ''}`}
               >
                 <View style={styles.flex}>
                   <AppText variant="caption" tone="muted">
@@ -398,12 +409,12 @@ export default function HealthHistoryScreen() {
                     <View style={styles.trend}>
                       <Ionicons name={TREND[r.trend].icon} size={16} color={TREND[r.trend].color} />
                       <AppText variant="caption" style={[styles.bold, { color: TREND[r.trend].color }]}>
-                        {TREND[r.trend].label}
+                        {w.trend[r.trend]}
                       </AppText>
                     </View>
                   ) : null}
                   <AppText variant="caption" tone="subtle" style={styles.tabular}>
-                    {r.previous ? `Last week ${r.previous}` : 'No data last week'}
+                    {r.previous ? w.lastWeek(r.previous) : w.noLastWeek}
                   </AppText>
                 </View>
               </View>
@@ -413,21 +424,21 @@ export default function HealthHistoryScreen() {
       ) : null}
 
       {/* Steps chart */}
-      <SectionHeader title="Steps" />
+      <SectionHeader title={w.steps} />
       <Card>
         <View style={styles.rowBetween}>
           <AppText variant="metricSm" style={styles.tabular}>
             {summary.totalSteps.toLocaleString('en-IN')}
           </AppText>
           <AppText variant="caption" tone="muted">
-            Goal met {summary.goalDays} of 7 days
+            {w.goalMet(summary.goalDays)}
           </AppText>
         </View>
         <View style={styles.chart}>
           {days.map((d) => {
             const h = d.steps > 0 ? Math.max((d.steps / maxSteps) * 100, 6) : 2;
             return (
-              <View key={d.key} style={styles.barCol} accessible accessibilityLabel={`${d.label}: ${d.steps} steps`}>
+              <View key={d.key} style={styles.barCol} accessible accessibilityLabel={w.stepsA11y(dayName(d), d.steps)}>
                 <View style={styles.barTrack}>
                   <View
                     style={[
@@ -440,7 +451,7 @@ export default function HealthHistoryScreen() {
                   />
                 </View>
                 <AppText variant="caption" tone={d.isToday ? 'primary' : 'subtle'} style={d.isToday ? styles.bold : undefined}>
-                  {d.label.charAt(0)}
+                  {t.dates.weekdayInitials[d.dow]}
                 </AppText>
               </View>
             );
@@ -449,31 +460,31 @@ export default function HealthHistoryScreen() {
       </Card>
 
       {/* Mood and sleep grid */}
-      <SectionHeader title="Mood & sleep" />
+      <SectionHeader title={w.moodSleep} />
       <Card padded={false}>
         <View style={[styles.gridRow, styles.gridHead]}>
           <AppText variant="caption" tone="muted" style={styles.dayCol}>
-            Day
+            {w.day}
           </AppText>
           <AppText variant="caption" tone="muted" style={styles.flex}>
-            Mood
+            {w.mood}
           </AppText>
           <AppText variant="caption" tone="muted" style={styles.flex}>
-            Sleep
+            {w.sleep}
           </AppText>
           <AppText variant="caption" tone="muted" style={styles.waterCol}>
-            Water
+            {w.water}
           </AppText>
           <View style={styles.deleteCol} />
         </View>
         {[...days].reverse().map((d) => {
           const c = d.checkIn;
-          const mood = c ? MOOD[c.mood] : null;
-          const sleep = c ? SLEEP[c.sleep] : null;
+          const mood = c ? moodLabels[c.mood] : null;
+          const sleep = c ? sleepLabels[c.sleep] : null;
           return (
             <View key={d.key} style={[styles.gridRow, styles.divider]}>
               <AppText variant="caption" style={[styles.dayCol, d.isToday && styles.bold]}>
-                {d.isToday ? 'Today' : d.label}
+                {d.isToday ? w.today : dayName(d)}
               </AppText>
               {c ? (
                 <>
@@ -504,7 +515,7 @@ export default function HealthHistoryScreen() {
                     disabled={deletingKey !== null}
                     hitSlop={8}
                     accessibilityRole="button"
-                    accessibilityLabel={`Delete ${d.isToday ? 'today' : d.label}'s check-in`}
+                    accessibilityLabel={w.deleteA11y(d.isToday ? w.todayLower : t.dates.weekdays[d.dow])}
                     accessibilityState={{ disabled: deletingKey !== null, busy: deletingKey === d.key }}
                     style={({ pressed }) => [styles.deleteCol, styles.deleteBtn, pressed && styles.pressed]}
                   >
@@ -517,7 +528,7 @@ export default function HealthHistoryScreen() {
                 </>
               ) : (
                 <AppText variant="caption" tone="subtle" style={styles.flex}>
-                  No check-in{d.isToday ? ' yet' : ''}
+                  {d.isToday ? w.noCheckInYet : w.noCheckIn}
                 </AppText>
               )}
             </View>
@@ -528,17 +539,17 @@ export default function HealthHistoryScreen() {
       {/* Activity */}
       {summary.checkIns > 0 ? (
         <AppText variant="caption" tone="muted" style={styles.mt12}>
-          Activity you reported:{' '}
+          {w.activityReported}{' '}
           {days
             .filter((d) => d.checkIn)
-            .map((d) => `${d.isToday ? 'Today' : d.label} – ${ACTIVITY[d.checkIn!.activity] ?? d.checkIn!.activity}`)
+            .map((d) => `${d.isToday ? w.today : dayName(d)} – ${activityLabels[d.checkIn!.activity] ?? d.checkIn!.activity}`)
             .join(' · ')}
         </AppText>
       ) : null}
 
       {!days[6]?.checkIn ? (
         <Button
-          label="Do today’s check-in"
+          label={w.doCheckIn}
           icon="heart"
           fullWidth
           onPress={() => router.push('/daily-health-checkin')}
@@ -547,7 +558,7 @@ export default function HealthHistoryScreen() {
       ) : null}
 
       <AppText variant="caption" tone="subtle" align="center" style={styles.note}>
-        This summary reflects what you logged. It isn’t a medical assessment.
+        {w.note}
       </AppText>
     </Screen>
   );

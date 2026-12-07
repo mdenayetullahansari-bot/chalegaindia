@@ -7,7 +7,13 @@
  *
  * A change only counts as better or worse when it is bigger than the small
  * thresholds below, so day-to-day noise reads as "about the same".
+ *
+ * Text comes from the words passed in (en/bn/hi `report`); types only.
  */
+import type { Strings } from '@/lib/i18n/en';
+
+export type ReportWords = Strings['report'];
+type MetricKey = keyof ReportWords['labels'];
 
 export type WeekData = {
   /** Steps for each of the 7 days (0 when none). */
@@ -45,10 +51,22 @@ export const REPORT_THRESHOLDS = {
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const fmtInt = (n: number) => Math.round(n).toLocaleString('en-IN');
-const fmtHours = (minutes: number) => {
+const fmtHours = (w: ReportWords, minutes: number) => {
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
-  return m === 60 ? `${h + 1} h` : m ? `${h} h ${m} min` : `${h} h`;
+  return m === 60 ? w.duration(h + 1, 0) : w.duration(h, m);
+};
+
+/** Row id → its words. Ids are stable (used as React keys). */
+const ID_KEY: Record<string, MetricKey> = {
+  steps: 'steps',
+  'goal-days': 'goalDays',
+  'check-ins': 'checkIns',
+  score: 'score',
+  water: 'water',
+  mood: 'mood',
+  sleep: 'sleep',
+  bp: 'bp',
 };
 
 /** higherIsBetter: compare cur and prev against a threshold. */
@@ -69,7 +87,7 @@ function stepsTrend(cur: number, prev: number): Trend | null {
 
 const hasSteps = (w: WeekData) => w.steps.some((s) => s > 0);
 
-export function compareWeeks(cur: WeekData, prev: WeekData): ReportRow[] {
+export function compareWeeks(cur: WeekData, prev: WeekData, w: ReportWords): ReportRow[] {
   const rows: ReportRow[] = [];
 
   // Steps: daily average.
@@ -77,7 +95,7 @@ export function compareWeeks(cur: WeekData, prev: WeekData): ReportRow[] {
   const prevSteps = prev.steps.reduce((a, b) => a + b, 0) / 7;
   rows.push({
     id: 'steps',
-    label: 'Steps a day',
+    label: w.labels.steps,
     value: hasSteps(cur) ? fmtInt(curSteps) : '—',
     previous: hasSteps(prev) ? fmtInt(prevSteps) : null,
     trend: hasSteps(cur) || hasSteps(prev) ? stepsTrend(curSteps, prevSteps) : null,
@@ -87,18 +105,18 @@ export function compareWeeks(cur: WeekData, prev: WeekData): ReportRow[] {
   const goalDays = (w: WeekData) => (w.stepGoal > 0 ? w.steps.filter((s) => s >= w.stepGoal).length : 0);
   rows.push({
     id: 'goal-days',
-    label: 'Step goal met',
-    value: `${goalDays(cur)} of 7 days`,
-    previous: `${goalDays(prev)} of 7 days`,
+    label: w.labels.goalDays,
+    value: w.ofDays(goalDays(cur)),
+    previous: w.ofDays(goalDays(prev)),
     trend: hasSteps(cur) || hasSteps(prev) ? trendOf(goalDays(cur), goalDays(prev), REPORT_THRESHOLDS.days) : null,
   });
 
   // Check-ins.
   rows.push({
     id: 'check-ins',
-    label: 'Check-ins',
-    value: `${cur.checkIns.length} of 7 days`,
-    previous: `${prev.checkIns.length} of 7 days`,
+    label: w.labels.checkIns,
+    value: w.ofDays(cur.checkIns.length),
+    previous: w.ofDays(prev.checkIns.length),
     trend:
       cur.checkIns.length || prev.checkIns.length
         ? trendOf(cur.checkIns.length, prev.checkIns.length, REPORT_THRESHOLDS.days)
@@ -111,7 +129,7 @@ export function compareWeeks(cur: WeekData, prev: WeekData): ReportRow[] {
   const ps = score(prev);
   rows.push({
     id: 'score',
-    label: 'Average health score',
+    label: w.labels.score,
     value: cs === null ? '—' : fmtInt(cs),
     previous: ps === null ? null : fmtInt(ps),
     trend: trendOf(cs, ps, REPORT_THRESHOLDS.score),
@@ -121,10 +139,10 @@ export function compareWeeks(cur: WeekData, prev: WeekData): ReportRow[] {
   const water = (w: WeekData) => avg(w.checkIns.map((c) => c.water));
   const cw = water(cur);
   const pw = water(prev);
-  const fmtWater = (n: number) => `${Math.round(n * 10) / 10} glasses`;
+  const fmtWater = (n: number) => w.glasses(Math.round(n * 10) / 10);
   rows.push({
     id: 'water',
-    label: 'Water a day',
+    label: w.labels.water,
     value: cw === null ? '—' : fmtWater(cw),
     previous: pw === null ? null : fmtWater(pw),
     trend: trendOf(cw, pw, REPORT_THRESHOLDS.water),
@@ -134,9 +152,9 @@ export function compareWeeks(cur: WeekData, prev: WeekData): ReportRow[] {
   const goodMood = (w: WeekData) => w.checkIns.filter((c) => c.mood === 'great' || c.mood === 'good').length;
   rows.push({
     id: 'mood',
-    label: 'Good mood days',
-    value: cur.checkIns.length ? `${goodMood(cur)} of ${cur.checkIns.length}` : '—',
-    previous: prev.checkIns.length ? `${goodMood(prev)} of ${prev.checkIns.length}` : null,
+    label: w.labels.mood,
+    value: cur.checkIns.length ? w.ofN(goodMood(cur), cur.checkIns.length) : '—',
+    previous: prev.checkIns.length ? w.ofN(goodMood(prev), prev.checkIns.length) : null,
     trend:
       cur.checkIns.length && prev.checkIns.length
         ? trendOf(goodMood(cur) / cur.checkIns.length, goodMood(prev) / prev.checkIns.length, 0.15)
@@ -149,9 +167,9 @@ export function compareWeeks(cur: WeekData, prev: WeekData): ReportRow[] {
   if (cSleep !== null || pSleep !== null) {
     rows.push({
       id: 'sleep',
-      label: 'Sleep a night',
-      value: cSleep === null ? '—' : fmtHours(cSleep),
-      previous: pSleep === null ? null : fmtHours(pSleep),
+      label: w.labels.sleep,
+      value: cSleep === null ? '—' : fmtHours(w, cSleep),
+      previous: pSleep === null ? null : fmtHours(w, pSleep),
       trend: trendOf(cSleep, pSleep, REPORT_THRESHOLDS.sleepMinutes),
     });
   }
@@ -167,7 +185,7 @@ export function compareWeeks(cur: WeekData, prev: WeekData): ReportRow[] {
     const fmtBp = (b: { s: number; d: number }) => `${Math.round(b.s)}/${Math.round(b.d)}`;
     rows.push({
       id: 'bp',
-      label: 'Average blood pressure',
+      label: w.labels.bp,
       value: cb ? fmtBp(cb) : '—',
       previous: pb ? fmtBp(pb) : null,
       trend: trendOf(cb?.s ?? null, pb?.s ?? null, REPORT_THRESHOLDS.systolic, false),
@@ -178,27 +196,31 @@ export function compareWeeks(cur: WeekData, prev: WeekData): ReportRow[] {
 }
 
 /** One line for the top of the report. */
-export function headline(rows: ReportRow[]): string {
+export function headline(rows: ReportRow[], w: ReportWords): string {
   const better = rows.filter((r) => r.trend === 'better');
   const worse = rows.filter((r) => r.trend === 'worse');
   if (better.length === 0 && worse.length === 0) {
-    return rows.some((r) => r.trend === 'same') ? 'A steady week, much like the one before.' : 'Not enough data yet to compare weeks.';
+    return rows.some((r) => r.trend === 'same') ? w.steady : w.noData;
   }
-  const names = (rs: ReportRow[]) => rs.slice(0, 2).map((r) => r.label.toLowerCase()).join(' and ');
-  if (worse.length === 0) return `Better than last week: ${names(better)}.`;
-  if (better.length === 0) return `Harder than last week for ${names(worse)}. Pick one to work on.`;
-  return `Better ${names(better)}; ${names(worse)} slipped a little.`;
+  const names = (rs: ReportRow[]) =>
+    rs
+      .slice(0, 2)
+      .map((r) => (ID_KEY[r.id] ? w.inline[ID_KEY[r.id]] : r.label))
+      .join(w.join);
+  if (worse.length === 0) return w.better(names(better));
+  if (better.length === 0) return w.worse(names(worse));
+  return w.mixed(names(better), names(worse));
 }
 
-const TREND_WORD: Record<Trend, string> = { better: 'better', worse: 'worse', same: 'about the same' };
-
 /** Plain-text report for sharing. Contains only the numbers shown on screen. */
-export function reportText(rows: ReportRow[], range: string): string {
+export function reportText(rows: ReportRow[], range: string, w: ReportWords): string {
   const lines = rows
     .filter((r) => r.value !== '—')
     .map((r) => {
-      const was = r.previous ? ` (last week ${r.previous}${r.trend && r.trend !== 'same' ? `, ${TREND_WORD[r.trend]} now` : ''})` : '';
+      const was = r.previous
+        ? w.lastWeek(r.previous, r.trend && r.trend !== 'same' ? w.trendNow[r.trend] : null)
+        : '';
       return `• ${r.label}: ${r.value}${was}`;
     });
-  return [`My week on Chalega Kolkata (${range})`, headline(rows), ...lines].join('\n');
+  return [w.shareTitle(range), headline(rows, w), ...lines].join('\n');
 }
