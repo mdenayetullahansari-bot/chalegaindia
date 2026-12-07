@@ -7,6 +7,7 @@ import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { LockGate } from '@/components/LockGate';
 import { confirmDestructive, showNotice } from '@/lib/confirm';
 import { FEATURES } from '@/lib/features';
+import { useT, type Strings } from '@/lib/i18n';
 import { SignedOutError } from '@/services/healthProfileService';
 import {
   CARE_DAYS_FOR_SUPPORT,
@@ -58,22 +59,30 @@ import {
 
 const ENTRIES_SHOWN = 20;
 
-const dayLabel = (iso: string, today: string) => {
-  if (iso === today) return 'Today';
-  if (iso === shiftDate(today, -1)) return 'Yesterday';
+type T = Strings;
+
+/** "Today", "Yesterday" or "Mon, 7 Dec", in the app language. */
+const dayLabel = (iso: string, today: string, t: T) => {
+  if (iso === today) return t.journal.today;
+  if (iso === shiftDate(today, -1)) return t.journal.yesterday;
   const [y, m, d] = iso.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return `${t.dates.weekdaysShort[dow]}, ${d} ${t.dates.monthsShort[m - 1]}`;
 };
 
-const shortDate = (iso: string) => {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** "7 Dec". */
+const shortDate = (iso: string, t: T) => {
+  const [, m, d] = iso.split('-').map(Number);
+  return `${d} ${t.dates.monthsShort[m - 1]}`;
 };
+
+/** Stored feelings are English keys; show them in the app language. */
+const feelingWord = (f: Feeling, t: T) => t.journal.feelings[f] ?? f;
 
 /** A short line that identifies an entry, e.g. in a delete confirmation. */
-const entryPreview = (e: JournalEntry) => {
+const entryPreview = (e: JournalEntry, t: T) => {
   const text = e.text.replace(/\s+/g, ' ');
-  if (!text) return e.feelings.join(', ');
+  if (!text) return e.feelings.map((f) => feelingWord(f, t)).join(', ');
   return text.length > 60 ? `${text.slice(0, 60).trimEnd()}…` : text;
 };
 
@@ -85,10 +94,11 @@ const MOOD_STYLE: Record<string, { backgroundColor: string; borderColor: string 
 };
 
 export default function MoodJournalScreen() {
-  if (!FEATURES.moodJournal) return <FeatureUnavailable title="Mood & journal" fallbackHref="/explore" />;
+  const t = useT();
+  if (!FEATURES.moodJournal) return <FeatureUnavailable title={t.journal.title} fallbackHref="/explore" />;
   if (FEATURES.appLock) {
     return (
-      <LockGate title="Mood & journal" fallbackHref="/explore">
+      <LockGate title={t.journal.title} fallbackHref="/explore">
         <MoodJournal />
       </LockGate>
     );
@@ -98,6 +108,8 @@ export default function MoodJournalScreen() {
 
 function MoodJournal() {
   const router = useRouter();
+  const t = useT();
+  const w = t.journal;
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'signedOut'>('loading');
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   // null: the check-in moods couldn't be loaded (offline); the journal still works.
@@ -147,23 +159,23 @@ function MoodJournal() {
 
   const remove = (e: JournalEntry) =>
     confirmDestructive({
-      title: 'Delete this entry?',
-      message: `${dayLabel(e.date, today)}: “${entryPreview(e)}”\n\nThis can’t be undone.`,
+      title: w.deleteEntryTitle,
+      message: w.deleteEntryBody(dayLabel(e.date, today, t), entryPreview(e, t)),
       onConfirm: async () => {
         try {
           setEntries(await deleteEntry(e.id));
           if (editing?.id === e.id) setEditing(null);
         } catch (error) {
-          showNotice('Not deleted', journalErrorMessage(error));
+          showNotice(w.notDeleted, journalErrorMessage(error));
         }
       },
     });
 
   const removeAll = () =>
     confirmDestructive({
-      title: 'Delete your whole journal?',
-      message: 'Every entry you wrote on this phone will be removed. This can’t be undone.',
-      confirmLabel: 'Delete all',
+      title: w.deleteAllTitle,
+      message: w.deleteAllBody,
+      confirmLabel: w.deleteAll,
       onConfirm: async () => {
         try {
           await deleteAllMyJournal();
@@ -171,17 +183,17 @@ function MoodJournal() {
           setEditing(null);
           setFormVersion((v) => v + 1);
         } catch (error) {
-          showNotice('Not deleted', journalErrorMessage(error));
+          showNotice(w.notDeleted, journalErrorMessage(error));
         }
       },
     });
 
-  const header = <ScreenHeader title="Mood & journal" subtitle="How you’ve been feeling" fallbackHref="/explore" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.headerSub} fallbackHref="/explore" />;
 
   if (status === 'loading') {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading your journal…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -192,9 +204,9 @@ function MoodJournal() {
         <Card>
           <EmptyState
             icon="person-outline"
-            title="Sign in to use your journal"
-            message="Your journal is kept on this phone for your account only."
-            actionLabel="Go to Health"
+            title={w.signInTitle}
+            message={w.signInBody}
+            actionLabel={w.goHealth}
             onAction={() => router.replace('/explore')}
           />
         </Card>
@@ -206,7 +218,7 @@ function MoodJournal() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <ErrorState title="We couldn’t load your journal" onRetry={() => { setStatus('loading'); load(); }} />
+          <ErrorState title={w.errorTitle} onRetry={() => { setStatus('loading'); load(); }} />
         </Card>
       </Screen>
     );
@@ -220,12 +232,12 @@ function MoodJournal() {
         {careDays >= CARE_DAYS_FOR_SUPPORT ? <SupportCard careDays={careDays} /> : null}
 
         {/* Mood trend */}
-        <SectionHeader title="Mood, last 30 days" />
+        <SectionHeader title={w.moodSection} />
         <MoodTrend moods={moods} today={today} onCheckIn={() => router.push('/daily-health-checkin')} />
 
         {/* Journal */}
         <View onLayout={(ev) => (formY.current = ev.nativeEvent.layout.y)} />
-        <SectionHeader title={editing ? 'Change an entry' : 'Write in your journal'} />
+        <SectionHeader title={editing ? w.editSection : w.writeSection} />
         <EntryForm
           key={editing ? `edit-${editing.id}` : `new-${formVersion}`}
           editing={editing}
@@ -240,12 +252,12 @@ function MoodJournal() {
 
         {feelings30.length > 0 ? (
           <>
-            <SectionHeader title="Feelings, last 30 days" />
+            <SectionHeader title={w.feelingsSection} />
             <Card>
               {feelings30.slice(0, 6).map(({ feeling, count }) => (
                 <View key={feeling} style={styles.feelingRow}>
                   <AppText variant="body" style={styles.feelingName}>
-                    {feeling}
+                    {feelingWord(feeling, t)}
                   </AppText>
                   <View style={styles.feelingTrack}>
                     <View style={[styles.feelingBar, { flex: count / feelings30[0].count }]} />
@@ -257,16 +269,16 @@ function MoodJournal() {
                 </View>
               ))}
               <AppText variant="caption" tone="subtle" style={styles.mt8}>
-                How often you chose each feeling in your entries.
+                {w.feelingsNote}
               </AppText>
             </Card>
           </>
         ) : null}
 
-        <SectionHeader title="Entries" />
+        <SectionHeader title={w.entriesSection} />
         {entries.length === 0 ? (
           <Card>
-            <EmptyState icon="book-outline" title="No entries yet" message="A few lines a day is plenty." />
+            <EmptyState icon="book-outline" title={w.emptyTitle} message={w.emptyBody} />
           </Card>
         ) : (
           <>
@@ -276,14 +288,14 @@ function MoodJournal() {
                   key={e.id}
                   onPress={() => startEdit(e)}
                   accessibilityRole="button"
-                  accessibilityHint="Change this entry"
+                  accessibilityHint={w.changeHint}
                   style={({ pressed }) => [styles.entryRow, i > 0 && styles.divider, pressed && styles.pressed]}
                 >
                   <View style={styles.flex}>
-                    <AppText variant="bodyStrong">{dayLabel(e.date, today)}</AppText>
+                    <AppText variant="bodyStrong">{dayLabel(e.date, today, t)}</AppText>
                     {e.feelings.length ? (
                       <AppText variant="caption" tone="primary" style={styles.bold}>
-                        {e.feelings.join(' · ')}
+                        {e.feelings.map((f) => feelingWord(f, t)).join(' · ')}
                       </AppText>
                     ) : null}
                     {e.text ? (
@@ -295,7 +307,7 @@ function MoodJournal() {
                   <Pressable
                     onPress={() => remove(e)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Delete entry from ${dayLabel(e.date, today)}`}
+                    accessibilityLabel={w.deleteEntryA11y(dayLabel(e.date, today, t))}
                     hitSlop={4}
                     style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
                   >
@@ -306,7 +318,7 @@ function MoodJournal() {
             </Card>
             {entries.length > ENTRIES_SHOWN && !showAll ? (
               <Button
-                label={`Show all ${entries.length} entries`}
+                label={w.showAll(entries.length)}
                 variant="ghost"
                 size="sm"
                 onPress={() => setShowAll(true)}
@@ -314,7 +326,7 @@ function MoodJournal() {
               />
             ) : null}
             <AppText variant="caption" tone="subtle" style={styles.mt8}>
-              Tap an entry to change it.
+              {w.tapToChange}
             </AppText>
           </>
         )}
@@ -322,11 +334,10 @@ function MoodJournal() {
         <HelplineCard style={styles.mt16} />
 
         <AppText variant="caption" tone="subtle" style={styles.mt16}>
-          Your journal is kept on this phone for your account. It is not uploaded or backed up, and it won’t move to a
-          new phone. Your mood comes from your daily check-in.
+          {w.privacyNote}
         </AppText>
         {entries.length > 0 ? (
-          <Button label="Delete my journal" variant="ghost" size="sm" icon="trash-outline" onPress={removeAll} style={styles.mt8} />
+          <Button label={w.deleteJournal} variant="ghost" size="sm" icon="trash-outline" onPress={removeAll} style={styles.mt8} />
         ) : null}
       </Screen>
     </KeyboardAvoidingView>
@@ -336,11 +347,13 @@ function MoodJournal() {
 /* Mood trend ------------------------------------------------------------- */
 
 function MoodTrend({ moods, today, onCheckIn }: { moods: MoodDay[] | null; today: string; onCheckIn: () => void }) {
+  const t = useT();
+  const w = t.journal;
   if (moods === null) {
     return (
       <Card>
         <AppText variant="caption" tone="muted">
-          Your check-in moods couldn’t be loaded. Check your connection and pull down to refresh.
+          {w.moodsError}
         </AppText>
       </Card>
     );
@@ -350,8 +363,8 @@ function MoodTrend({ moods, today, onCheckIn }: { moods: MoodDay[] | null; today
   const counts = moodCounts(moods);
   const description =
     moods.length === 0
-      ? 'No check-ins in the last 30 days.'
-      : `Mood, last 30 days: ${MOOD_ORDER.filter((m) => counts[m]).map((m) => `${MOODS[m].label} ${counts[m]}`).join(', ')}.`;
+      ? w.noCheckIns
+      : w.moodSummary(MOOD_ORDER.filter((m) => counts[m]).map((m) => `${w.moods[m]} ${counts[m]}`).join(', '));
   return (
     <Card>
       <View style={styles.grid} accessible accessibilityLabel={description}>
@@ -366,10 +379,10 @@ function MoodTrend({ moods, today, onCheckIn }: { moods: MoodDay[] | null; today
       </View>
       <View style={styles.gridDates}>
         <AppText variant="caption" tone="subtle">
-          {shortDate(days[0])}
+          {shortDate(days[0], t)}
         </AppText>
         <AppText variant="caption" tone="subtle">
-          Today
+          {w.today}
         </AppText>
       </View>
       <View style={[styles.legend, styles.mt12]}>
@@ -377,14 +390,14 @@ function MoodTrend({ moods, today, onCheckIn }: { moods: MoodDay[] | null; today
           <View key={m} style={styles.legendItem}>
             <View style={[styles.legendSwatch, MOOD_STYLE[m]]} />
             <AppText variant="caption" tone="muted">
-              {MOODS[m].emoji} {MOODS[m].label}: {counts[m]} {counts[m] === 1 ? 'day' : 'days'}
+              {MOODS[m].emoji} {w.moods[m]}: {w.moodDays(counts[m])}
             </AppText>
           </View>
         ))}
       </View>
       {moods.length === 0 || !byDay.has(today) ? (
         <Button
-          label={moods.length === 0 ? 'Do today’s check-in' : 'Add today’s mood'}
+          label={moods.length === 0 ? w.doCheckIn : w.addMood}
           variant="secondary"
           size="sm"
           icon="happy-outline"
@@ -393,7 +406,7 @@ function MoodTrend({ moods, today, onCheckIn }: { moods: MoodDay[] | null; today
         />
       ) : null}
       <AppText variant="caption" tone="subtle" style={styles.mt8}>
-        From your daily check-in. An empty square means no check-in that day.
+        {w.trendNote}
       </AppText>
     </Card>
   );
@@ -402,15 +415,15 @@ function MoodTrend({ moods, today, onCheckIn }: { moods: MoodDay[] | null; today
 /* Support ---------------------------------------------------------------- */
 
 function SupportCard({ careDays }: { careDays: number }) {
+  const w = useT().journal;
   return (
     <Card variant="outline" style={styles.supportCard}>
-      <AppText variant="bodyStrong">You’ve said you needed a little care on {careDays} of the last 7 days.</AppText>
+      <AppText variant="bodyStrong">{w.supportTitle(careDays)}</AppText>
       <AppText variant="body" tone="muted" style={styles.mt8}>
-        That can be a lot to carry. Talking to someone you trust can help, and so can a counsellor. {HELPLINE.name} is
-        free and open all day and night.
+        {w.supportBody(HELPLINE.name)}
       </AppText>
       <Button
-        label={`Call ${HELPLINE.name} (${HELPLINE.number})`}
+        label={w.callHelpline(HELPLINE.name, HELPLINE.number)}
         icon="call-outline"
         onPress={() => Linking.openURL(`tel:${HELPLINE.number}`)}
         style={styles.mt12}
@@ -420,22 +433,22 @@ function SupportCard({ careDays }: { careDays: number }) {
 }
 
 function HelplineCard({ style }: { style?: object }) {
+  const w = useT().journal;
   return (
     <Card variant="muted" style={style}>
-      <AppText variant="bodyStrong">Need to talk to someone?</AppText>
+      <AppText variant="bodyStrong">{w.helplineTitle}</AppText>
       <AppText variant="caption" tone="muted" style={styles.mt4}>
-        {HELPLINE.name}: {HELPLINE.description} Call {HELPLINE.number} or {HELPLINE.altNumber}. In an emergency, call
-        112.
+        {w.helplineBody(HELPLINE.name, HELPLINE.number, HELPLINE.altNumber)}
       </AppText>
       <View style={[styles.row, styles.mt8]}>
         <Pressable onPress={() => Linking.openURL(`tel:${HELPLINE.number}`)} accessibilityRole="link" style={styles.linkTap}>
           <AppText variant="caption" tone="primary" style={styles.bold}>
-            Call {HELPLINE.number}
+            {w.callNumber(HELPLINE.number)}
           </AppText>
         </Pressable>
         <Pressable onPress={() => Linking.openURL(HELPLINE.url)} accessibilityRole="link" style={styles.linkTap}>
           <AppText variant="caption" tone="primary">
-            About {HELPLINE.name}
+            {w.about(HELPLINE.name)}
           </AppText>
         </Pressable>
       </View>
@@ -456,6 +469,8 @@ function EntryForm({
   onCancelEdit: () => void;
   onSaved: (entries: JournalEntry[]) => void;
 }) {
+  const t = useT();
+  const w = t.journal;
   const [feelings, setFeelings] = useState<Feeling[]>(editing?.feelings ?? []);
   const [text, setText] = useState(editing?.text ?? '');
   const [error, setError] = useState<string | null>(null);
@@ -466,7 +481,7 @@ function EntryForm({
     setFeelings((prev) => {
       if (prev.includes(f)) return prev.filter((x) => x !== f);
       if (prev.length >= JOURNAL_LIMITS.feelingsMax) {
-        setError(`Choose up to ${JOURNAL_LIMITS.feelingsMax} feelings.`);
+        setError(w.errTooMany(JOURNAL_LIMITS.feelingsMax));
         return prev;
       }
       return [...prev, f];
@@ -493,21 +508,21 @@ function EntryForm({
   return (
     <Card>
       <AppText variant="caption" style={styles.label}>
-        {editing ? `${dayLabel(editing.date, today)}: how were you feeling?` : 'How are you feeling? (up to 3)'}
+        {editing ? w.howFeelingEdit(dayLabel(editing.date, today, t)) : w.howFeeling(JOURNAL_LIMITS.feelingsMax)}
       </AppText>
       <View style={[styles.chips, styles.mb12]}>
         {FEELINGS.map((f) => (
-          <Chip key={f} label={f} selected={feelings.includes(f)} onPress={() => toggle(f)} />
+          <Chip key={f} label={feelingWord(f, t)} selected={feelings.includes(f)} onPress={() => toggle(f)} />
         ))}
       </View>
       <TextField
-        label="What’s on your mind?"
+        label={w.onMind}
         value={text}
         onChangeText={(v) => {
           setText(v);
           setError(null);
         }}
-        placeholder="What happened today, what helped, what you’re grateful for…"
+        placeholder={w.placeholder}
         multiline
         maxLength={JOURNAL_LIMITS.textMax}
         style={styles.textArea}
@@ -522,8 +537,8 @@ function EntryForm({
         </AppText>
       ) : null}
       <View style={[styles.formButtons, styles.mt12]}>
-        {editing ? <Button label="Cancel" variant="ghost" onPress={onCancelEdit} /> : null}
-        <Button label={editing ? 'Save changes' : 'Save entry'} icon="checkmark" loading={saving} onPress={save} />
+        {editing ? <Button label={w.cancel} variant="ghost" onPress={onCancelEdit} /> : null}
+        <Button label={editing ? w.saveChanges : w.saveEntry} icon="checkmark" loading={saving} onPress={save} />
       </View>
     </Card>
   );
