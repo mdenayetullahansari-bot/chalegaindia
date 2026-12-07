@@ -995,6 +995,75 @@ export const en = {
     doCheckIn: 'Do today’s check-in',
     note: 'This summary reflects what you logged. It isn’t a medical assessment.',
   },
+  /** Guided breathing (src/app/breathing.tsx). */
+  breathe: {
+    header: 'Breathe',
+    headerSub: 'Guided breathing',
+    phase: { in: 'Breathe in', hold: 'Hold', out: 'Breathe out' },
+    calmName: 'Calm breathing',
+    calmBody: 'Breathe in for 4, out for 6. A slower out-breath feels settling for many people.',
+    boxName: 'Box breathing',
+    boxBody: 'In 4, hold 4, out 4, hold 4. Even and steady, easy to remember.',
+    wellDone: 'Well done',
+    ready: 'Ready when you are',
+    left: (time: string) => `${time} left`,
+    complete: (min: number): string => `${min} minute${min === 1 ? '' : 's'} complete`,
+    session: (min: number) => `${min} minute session`,
+    stop: 'Stop',
+    again: 'Go again',
+    start: 'Start',
+    pattern: 'Pattern',
+    length: 'Length',
+    minutes: (min: number) => `${min} min`,
+    note:
+      'Sit comfortably and breathe gently through your nose if you can. If you feel dizzy or uncomfortable, stop and breathe normally. This is a relaxation exercise, not a treatment.',
+  },
+  /** Stretch break (src/app/stretch-break.tsx). */
+  stretch: {
+    header: 'Stretch break',
+    headerSub: 'About 3 minutes · no equipment',
+    moveOf: (n: number, total: number) => `Move ${n} of ${total}`,
+    left: (time: string) => `${time} left`,
+    progress: 'Stretch break progress',
+    stop: 'Stop',
+    next: 'Next move',
+    doneTitle: 'Break complete',
+    doneBody: 'A few minutes of movement every hour or so helps break up long periods of sitting.',
+    again: 'Do it again',
+    introTitle: 'Sitting for a while?',
+    introBody: 'Six gentle moves you can do at your desk or at home. The timer guides you through each one.',
+    start: 'Start break',
+    theMoves: 'The moves',
+    seconds: (s: number) => `${s}s`,
+    moves: {
+      neck: {
+        title: 'Neck tilt',
+        how: 'Slowly tilt your head towards one shoulder, pause, then the other side. Keep your shoulders relaxed.',
+      },
+      shoulders: {
+        title: 'Shoulder rolls',
+        how: 'Roll your shoulders up, back and down in slow circles. Switch direction halfway.',
+      },
+      reach: {
+        title: 'Overhead reach',
+        how: 'Interlace your fingers and reach your arms up overhead. Breathe slowly and lengthen through your sides.',
+      },
+      twist: {
+        title: 'Seated twist',
+        how: 'Sit tall, place one hand on the opposite knee and gently turn your upper body. Switch sides halfway.',
+      },
+      ankles: {
+        title: 'Ankle circles',
+        how: 'Lift one foot slightly and draw slow circles with your ankle. Switch feet halfway.',
+      },
+      march: {
+        title: 'Stand and march',
+        how: 'Stand up and march gently on the spot, swinging your arms. Hold a chair or wall for balance if needed.',
+      },
+    },
+    note:
+      'Move slowly and only as far as feels comfortable. Stop any movement that causes pain. If you have an injury or a health condition, check with a healthcare professional first.',
+  },
 };
 
 export type Strings = typeof en;
