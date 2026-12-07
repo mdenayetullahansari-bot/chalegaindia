@@ -38,6 +38,7 @@ import {
 import { restoreAllReminders } from '@/lib/reminders';
 import { listenForNotificationTaps, registerPushIfAllowed } from '@/lib/pushNotifications';
 import { BRAND } from '@/lib/brand';
+import { hydrateLanguage, useT } from '@/lib/i18n';
 import { colors } from '@/ui/tokens';
 
 // A screen that crashes while drawing shows this instead of a blank screen.
@@ -61,6 +62,7 @@ export default function RootLayout() {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const router = useRouter();
+  const t = useT();
 
   const [
     session,
@@ -90,6 +92,7 @@ export default function RootLayout() {
       ] = await Promise.all([
         supabase.auth.getSession(),
         hydrateGuestMode(),
+        hydrateLanguage(),
       ]);
 
       if (error) {
@@ -290,7 +293,7 @@ export default function RootLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
+          title: t.tabs.home,
 
           tabBarIcon: tabIcon('home', 'home-outline'),
           tabBarItemStyle: { display: 'flex' },
@@ -300,7 +303,7 @@ export default function RootLayout() {
       <Tabs.Screen
         name="walking"
         options={{
-          title: 'Walk',
+          title: t.tabs.walk,
 
           tabBarIcon: tabIcon('walk', 'walk-outline'),
           tabBarItemStyle: { display: 'flex' },
@@ -310,7 +313,7 @@ export default function RootLayout() {
       <Tabs.Screen
         name="explore"
         options={{
-          title: 'Health',
+          title: t.tabs.health,
 
           tabBarIcon: tabIcon('heart', 'heart-outline'),
           tabBarItemStyle: { display: 'flex' },
@@ -320,7 +323,7 @@ export default function RootLayout() {
       <Tabs.Screen
         name="shop"
         options={{
-          title: 'Shop',
+          title: t.tabs.shop,
 
           tabBarIcon: tabIcon('bag-handle', 'bag-handle-outline'),
           tabBarItemStyle: { display: 'flex' },
@@ -330,7 +333,7 @@ export default function RootLayout() {
       <Tabs.Screen
         name="more"
         options={{
-          title: 'More',
+          title: t.tabs.more,
 
           tabBarIcon: tabIcon('grid', 'grid-outline'),
           tabBarItemStyle: { display: 'flex' },

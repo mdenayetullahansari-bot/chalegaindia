@@ -14,6 +14,7 @@ import { supabase } from '@/lib/supabase';
 import { relock } from '@/lib/appLock';
 import { cancelAllReminders, restoreAllReminders } from '@/lib/reminders';
 import { unregisterPush } from '@/lib/pushNotifications';
+import { useT } from '@/lib/i18n';
 import {
   AppText,
   Button,
@@ -31,6 +32,7 @@ type Profile = { name: string; area: string };
 
 export default function MoreScreen() {
   const router = useRouter();
+  const t = useT();
   const [guestMode, setGuestMode] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -79,7 +81,7 @@ export default function MoreScreen() {
             .maybeSingle();
           if (!active) return;
           setProfile({
-            name: data?.full_name || data?.username || 'Your profile',
+            name: data?.full_name || data?.username || '',
             area: data?.area || '',
           });
         } catch (error) {
@@ -112,7 +114,7 @@ export default function MoreScreen() {
 
     if (error) {
       void restoreAllReminders();
-      Alert.alert('Sign out failed', error.message);
+      Alert.alert(t.more.signOutFailed, error.message);
       return;
     }
 
@@ -125,15 +127,15 @@ export default function MoreScreen() {
       doSignOut();
       return;
     }
-    Alert.alert('Sign out?', 'You can sign back in at any time.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out', style: 'destructive', onPress: doSignOut },
+    Alert.alert(t.more.signOutTitle, t.more.signOutBody, [
+      { text: t.more.cancel, style: 'cancel' },
+      { text: t.more.signOut, style: 'destructive', onPress: doSignOut },
     ]);
   };
 
   return (
     <Screen>
-      <PageTitle eyebrow="Chalega Kolkata" title="More" />
+      <PageTitle eyebrow="Chalega Kolkata" title={t.more.title} />
 
       {/* Identity */}
       {guestMode ? (
@@ -141,15 +143,14 @@ export default function MoreScreen() {
           <View style={styles.row}>
             <IconBadge name="person-add" tone="streak" />
             <View style={styles.flex}>
-              <AppText variant="subheading">You’re exploring as a guest</AppText>
+              <AppText variant="subheading">{t.more.guestTitle}</AppText>
               <AppText variant="caption" tone="muted" style={styles.mt4}>
-                Create a free account to save your progress and earn Chalega
-                Points. Your current progress stays on this device.
+                {t.more.guestBody}
               </AppText>
             </View>
           </View>
           <Button
-            label="Create free account"
+            label={t.more.createAccount}
             onPress={createAccount}
             fullWidth
             style={styles.mt16}
@@ -158,81 +159,81 @@ export default function MoreScreen() {
       ) : (
         <Card
           onPress={() => goTo('/profile')}
-          accessibilityLabel="Open your profile"
+          accessibilityLabel={t.more.openProfile}
           style={styles.profile}
         >
           <View style={styles.row}>
             <IconBadge name="person" tone="primary" size="lg" />
             <View style={styles.flex}>
               <AppText variant="subheading" numberOfLines={1}>
-                {profile?.name ?? 'Your profile'}
+                {profile?.name || t.more.yourProfile}
               </AppText>
               <AppText variant="caption" tone="muted" numberOfLines={1}>
-                {profile?.area ? `${profile.area} · ` : ''}Progress, goals and ward
+                {profile?.area ? `${profile.area} · ` : ''}{t.more.profileSubtitle}
               </AppText>
             </View>
           </View>
         </Card>
       )}
 
-      <SectionHeader title="Points & progress" />
+      <SectionHeader title={t.more.pointsSection} />
       <Card padded={false}>
         <ListRow
           icon="gift"
           tone="points"
-          title="Rewards"
-          subtitle="Use your Chalega Points"
+          title={t.more.rewards}
+          subtitle={t.more.rewardsSub}
           onPress={() => goTo('/rewards')}
         />
         <ListRow
           divider
           icon="time"
           tone="points"
-          title="Points activity"
-          subtitle="Everything you’ve earned and spent"
+          title={t.more.pointsActivity}
+          subtitle={t.more.pointsActivitySub}
           onPress={() => goTo('/points-activity')}
         />
         <ListRow
           divider
           icon="flag"
           tone="primary"
-          title="Daily missions"
-          subtitle="Healthy actions that earn points"
+          title={t.more.missions}
+          subtitle={t.more.missionsSub}
           onPress={() => goTo('/missions')}
         />
         <ListRow
           divider
           icon="trophy"
           tone="streak"
-          title="Competitions"
-          subtitle="Walk, compete and climb the podium"
+          title={t.more.competitions}
+          subtitle={t.more.competitionsSub}
           onPress={() => goTo('/competitions?from=more')}
         />
       </Card>
 
-      <SectionHeader title="Community" />
+      <SectionHeader title={t.more.communitySection} />
       <Card padded={false}>
         <ListRow
           icon="leaf"
           tone="success"
-          title="GardenVerse · Learn & Grow"
-          subtitle="Lessons and your home garden"
+          title={t.more.garden}
+          subtitle={t.more.gardenSub}
           onPress={() => goTo('/garden')}
         />
         <ListRow
           divider
           icon="location"
           tone="info"
-          title="My KMC Ward"
-          subtitle="Your ward and local activity"
+          title={t.more.ward}
+          subtitle={t.more.wardSub}
           onPress={() => goTo('/kmc-ward')}
         />
         <ListRow
           divider
           icon="people"
           tone="success"
-          title="Refer & grow"
-          subtitle="Invite friends and family to join"
+          title={t.more.refer}
+          subtitle={t.more.referSub}
           onPress={() => goTo('/referral')}
         />
         {FEATURES.payItForward ? (
@@ -240,8 +241,8 @@ export default function MoreScreen() {
             divider
             icon="heart-circle"
             tone="success"
-            title="Pay It Forward"
-            subtitle="Baskets for neighbours in need"
+            title={t.more.pif}
+            subtitle={t.more.pifSub}
             onPress={() => goTo('/pay-it-forward')}
           />
         ) : null}
@@ -250,8 +251,8 @@ export default function MoreScreen() {
             divider
             icon="construct"
             tone="points"
-            title="Ward Skills"
-            subtitle="Book skilled neighbours, or offer your own"
+            title={t.more.skills}
+            subtitle={t.more.skillsSub}
             onPress={() => goTo('/skills')}
           />
         ) : null}
@@ -260,8 +261,8 @@ export default function MoreScreen() {
             divider
             icon="walk"
             tone="primary"
-            title="Walk groups"
-            subtitle="Morning and evening walks near you"
+            title={t.more.walkGroups}
+            subtitle={t.more.walkGroupsSub}
             onPress={() => goTo('/walk-groups')}
           />
         ) : null}
@@ -270,8 +271,8 @@ export default function MoreScreen() {
             divider
             icon="people"
             tone="primary"
-            title="Family Health Circle"
-            subtitle="See your family’s steps and cheer each other on"
+            title={t.more.family}
+            subtitle={t.more.familySub}
             onPress={() => goTo('/family-circle')}
           />
         ) : null}
@@ -280,8 +281,8 @@ export default function MoreScreen() {
             divider
             icon="calendar"
             tone="info"
-            title="Community events"
-            subtitle="Free health camps, walks, yoga and talks"
+            title={t.more.events}
+            subtitle={t.more.eventsSub}
             onPress={() => goTo('/events')}
           />
         ) : null}
@@ -290,8 +291,8 @@ export default function MoreScreen() {
             divider
             icon="trophy"
             tone="warning"
-            title="Community challenges"
-            subtitle="Weekly and monthly goals, together"
+            title={t.more.challenges}
+            subtitle={t.more.challengesSub}
             onPress={() => goTo('/challenges')}
           />
         ) : null}
@@ -300,8 +301,8 @@ export default function MoreScreen() {
             divider
             icon="heart-circle"
             tone="danger"
-            title="Bhalo Achhen?"
-            subtitle="Daily check-in for elders and family"
+            title={t.more.elder}
+            subtitle={t.more.elderSub}
             onPress={() => goTo('/elder-checkin')}
           />
         ) : null}
@@ -309,27 +310,27 @@ export default function MoreScreen() {
           divider
           icon="chatbubbles"
           tone="neutral"
-          title="Chalega Circle"
-          subtitle="Connect and walk together"
-          trailing={<StatusPill label="Coming soon" />}
+          title={t.more.circle}
+          subtitle={t.more.circleSub}
+          trailing={<StatusPill label={t.more.comingSoon} />}
         />
       </Card>
 
-      <SectionHeader title="Shopping" />
+      <SectionHeader title={t.more.shoppingSection} />
       <Card padded={false}>
         <ListRow
           icon="receipt"
           tone="neutral"
-          title="My orders"
-          subtitle="Track and review your orders"
+          title={t.more.orders}
+          subtitle={t.more.ordersSub}
           onPress={() => goTo('/customer-orders')}
         />
         <ListRow
           divider
           icon="basket"
           tone="primary"
-          title="Community Market"
-          subtitle="Produce grown by Kolkata residents"
+          title={t.more.market}
+          subtitle={t.more.marketSub}
           onPress={() => goTo('/community-market')}
         />
         {FEATURES.bazaarPrices ? (
@@ -337,8 +338,8 @@ export default function MoreScreen() {
             divider
             icon="pricetags"
             tone="info"
-            title="Bazaar prices"
-            subtitle="Today’s fish and vegetable prices from neighbours"
+            title={t.more.bazaar}
+            subtitle={t.more.bazaarSub}
             onPress={() => goTo('/bazaar-prices')}
           />
         ) : null}
@@ -346,104 +347,112 @@ export default function MoreScreen() {
           divider
           icon="restaurant"
           tone="points"
-          title="Home Kitchens"
-          subtitle="Home-cooked food from your neighbourhood"
+          title={t.more.kitchens}
+          subtitle={t.more.kitchensSub}
           onPress={() => goTo('/home-kitchens')}
         />
         <ListRow
           divider
           icon="bag-handle"
           tone="primary"
-          title="Health Shop"
-          subtitle="Everyday products for an active lifestyle"
+          title={t.more.healthShop}
+          subtitle={t.more.healthShopSub}
           onPress={() => goTo('/shop')}
         />
       </Card>
 
-      <SectionHeader title="Earn with Chalega" />
+      <SectionHeader title={t.more.earnSection} />
       <Card padded={false}>
         <ListRow
           icon="bicycle"
           tone="success"
-          title="Delivery partner"
-          subtitle="Deliver local orders and earn"
+          title={t.more.delivery}
+          subtitle={t.more.deliverySub}
           onPress={() => goTo('/delivery-dashboard')}
         />
         <ListRow
           divider
           icon="business"
           tone="info"
-          title="Partnerships"
-          subtitle="Sponsor missions and community rewards"
+          title={t.more.partnerships}
+          subtitle={t.more.partnershipsSub}
           onPress={() => goTo('/partner')}
         />
       </Card>
 
       {isAdmin ? (
         <>
-          <SectionHeader title="Admin" />
+          <SectionHeader title={t.more.adminSection} />
           <Card padded={false}>
             <ListRow
               icon="grid"
               tone="streak"
-              title="Admin dashboard"
-              subtitle="Orders, delivery operations and payouts"
+              title={t.more.adminDashboard}
+              subtitle={t.more.adminDashboardSub}
               onPress={() => goTo('/admin')}
             />
             <ListRow
               divider
               icon="cash"
               tone="streak"
-              title="Admin payouts"
-              subtitle="Review and settle partner payouts"
+              title={t.more.adminPayouts}
+              subtitle={t.more.adminPayoutsSub}
               onPress={() => goTo('/admin-payouts')}
             />
           </Card>
         </>
       ) : null}
 
-      <SectionHeader title="Account" />
+      <SectionHeader title={t.more.accountSection} />
       <Card padded={false}>
         {!guestMode ? (
           <ListRow
             icon="settings"
             tone="neutral"
-            title="Profile settings"
-            subtitle="Name, area and daily goal"
+            title={t.more.profileSettings}
+            subtitle={t.more.profileSettingsSub}
             onPress={() => goTo('/profile-settings')}
           />
         ) : null}
+        <ListRow
+          divider={!guestMode}
+          icon="language"
+          tone="neutral"
+          title={t.language.title}
+          subtitle={t.language.rowSubtitle}
+          onPress={() => goTo('/language')}
+        />
         {Platform.OS !== 'web' ? (
           <ListRow
-            divider={!guestMode}
+            divider
             icon="cloud-download"
             tone="neutral"
-            title="Back up health data"
-            subtitle="Save or restore what's kept on this phone"
+            title={t.more.backup}
+            subtitle={t.more.backupSub}
             onPress={() => goTo('/health-backup')}
           />
         ) : null}
         <ListRow
-          divider={!guestMode || Platform.OS !== 'web'}
+          divider
           icon="shield-checkmark"
           tone="neutral"
-          title="Privacy policy"
-          subtitle="What we collect and why"
+          title={t.more.privacy}
+          subtitle={t.more.privacySub}
           onPress={() => goTo('/privacy')}
         />
         <ListRow
           divider
           icon="document-text"
           tone="neutral"
-          title="Terms of use"
+          title={t.more.terms}
           onPress={() => goTo('/terms')}
         />
         <ListRow
           divider
           icon="help-buoy"
           tone="neutral"
-          title="Help & support"
-          subtitle="Order problems and contacting us"
+          title={t.more.help}
+          subtitle={t.more.helpSub}
           onPress={() => goTo('/help')}
         />
         {!guestMode && FEATURES.accountDeletion ? (
@@ -451,15 +460,15 @@ export default function MoreScreen() {
             divider
             icon="trash"
             tone="neutral"
-            title="Delete my account"
-            subtitle="Remove your account and its data"
+            title={t.more.deleteAccount}
+            subtitle={t.more.deleteAccountSub}
             onPress={() => goTo('/delete-account')}
           />
         ) : null}
         <ListRow
           divider
           icon="log-out"
-          title={signingOut ? 'Signing out…' : 'Sign out'}
+          title={signingOut ? t.more.signingOut : t.more.signOut}
           destructive
           chevron={false}
           onPress={signingOut ? undefined : signOut}
@@ -467,7 +476,7 @@ export default function MoreScreen() {
       </Card>
 
       <AppText variant="caption" tone="subtle" align="center" style={styles.footer}>
-        Chalega Kolkata · Move people · Healthy communities
+        {t.more.footer}
       </AppText>
     </Screen>
   );
