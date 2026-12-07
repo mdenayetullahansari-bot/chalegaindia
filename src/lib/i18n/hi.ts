@@ -753,4 +753,76 @@ export const hi: Strings = {
     disclaimer:
       'ऐप में आपकी डाली जानकारी से आसान नियमों पर बने सुझाव। यह कोई जाँच या डॉक्टरी सलाह नहीं है; सेहत की दिक़्क़त हो तो डॉक्टर को दिखाएँ।',
   },
+  planAdvice: {
+    clock: (hour: number, minute: number) =>
+      `${hiDayPart(hour)} ${hour % 12 === 0 ? 12 : hour % 12}:${String(minute).padStart(2, '0')}`,
+    duration: (h: number, m: number) => (m ? `${h} घंटे ${m} मिनट` : `${h} घंटे`),
+    bpCrisisTitle: 'आपका पिछला ब्लड प्रेशर बहुत ज़्यादा था',
+    bpCrisisReason: (sys: number, dia: number) =>
+      `${sys}/${dia} mmHg। 5 मिनट शांति से बैठें और दोबारा नापें। अगर इतना ही ज़्यादा रहे, या सीने में दर्द, साँस फूलना, कमज़ोरी, देखने या बोलने में दिक़्क़त हो, तो अभी 112 पर फ़ोन करें या अस्पताल जाएँ।`,
+    glucoseLowTitle: 'आपका पिछला ब्लड शुगर कम था',
+    glucoseLowReason: (v: number) =>
+      `${v} mg/dL। अगर काँपना, पसीना या उलझन महसूस हो, तो अभी कुछ मीठा लें (आधा गिलास जूस या पानी में 3 चम्मच चीनी) और 15 मिनट बाद दोबारा जाँचें। कम रीडिंग के बारे में डॉक्टर को बताएँ।`,
+    glucoseVeryHighTitle: 'आपका पिछला ब्लड शुगर बहुत ज़्यादा था',
+    glucoseVeryHighReason: (v: number) =>
+      `${v} mg/dL। आज ही डॉक्टर से संपर्क करें। उल्टी हो रही हो, बहुत नींद आ रही हो या साँस तेज़ चल रही हो, तो तुरंत मदद लें।`,
+    bpHighTitle: 'ब्लड प्रेशर 140/90 से ज़्यादा',
+    bpHighReason: (sys: number, dia: number) =>
+      `आपकी पिछली रीडिंग ${sys}/${dia} mmHg थी। एक रीडिंग से बीमारी तय नहीं होती: कुछ दिन बैठकर, आराम के बाद दोबारा नापें और रीडिंग डॉक्टर को दिखाएँ।`,
+    glucoseHighTitle: 'ब्लड शुगर आम सीमा से ज़्यादा',
+    glucoseHighReason: (v: number, when: 'fasting' | 'after_meal' | null) =>
+      `आपकी पिछली ${when === 'fasting' ? 'ख़ाली पेट की ' : when === 'after_meal' ? 'खाने के बाद की ' : ''}रीडिंग ${v} mg/dL थी। रीडिंग डॉक्टर को दिखाएँ; एक ब्लड टेस्ट (जैसे HbA1c) से इसका मतलब पता चलेगा।`,
+    heartRateTitle: (bpm: number) => `आराम में धड़कन ${bpm} प्रति मिनट`,
+    heartRateHighReason:
+      'ज़्यादातर वयस्कों की आराम की धड़कन 60–100 होती है। 5 मिनट बैठकर दोबारा नापें। अगर ज़्यादा रहे, या चक्कर, बेहोशी जैसा या साँस फूलना लगे, तो डॉक्टर को दिखाएँ।',
+    heartRateLowReason:
+      'ज़्यादातर वयस्कों की आराम की धड़कन 60–100 होती है; बहुत फ़िट लोगों की कम हो सकती है। चक्कर, बेहोशी जैसा या थकान लगे, तो डॉक्टर को दिखाएँ।',
+    moodTitle: 'आपके कुछ दिन मुश्किल रहे हैं',
+    moodReason: 'किसी भरोसेमंद से बात करने से मदद मिल सकती है। मूड और डायरी में दिन-रात खुली मुफ़्त सहायता लाइनें हैं।',
+    appointmentTitle: (title: string | null, today: boolean, time: string) =>
+      `${title ?? 'अपॉइंटमेंट'} ${today ? 'आज' : 'कल'} ${time} पर`,
+    appointmentReason: 'अपनी रिपोर्ट, पर्चे और दवाओं की सूची साथ ले जाएँ।',
+    checkupName: 'एक नियमित चेक-अप',
+    checkupWhen: (late: number) =>
+      late > 0 ? `${late} दिन पहले होना था` : late === 0 ? 'आज होना है' : `${-late} दिन में होना है`,
+    checkupOneTitle: (name: string, when: string) => `${name} ${when}`,
+    checkupOneReason: 'इसे बुक करें और हो जाने पर पूरा हुआ चिह्नित करें।',
+    checkupManyTitle: (n: number) => `${n} चेक-अप जल्द होने हैं`,
+    checkupManyReason: (name: string, when: string) => `${name} ${when}। इन्हें बुक करें और हो जाने पर पूरा हुआ चिह्नित करें।`,
+    vaccineTitle: (n: number) => (n === 1 ? 'टीके की एक ख़ुराक का समय निकल गया है' : `टीके की ${n} ख़ुराकों का समय निकल गया है`),
+    vaccineReason: 'डॉक्टर या सरकारी स्वास्थ्य केंद्र से पूछें कि कब लगवाएँ।',
+    medicinesTitle: (time: string) => `${time} पर दवाएँ`,
+    medicinesNamedReason: (names: string, later: number) =>
+      `${names}। ${later > 0 ? `आज बाद में ${later} और ख़ुराक।` : 'आज की आख़िरी ख़ुराक।'}`,
+    medicinesLeftReason: (n: number) => `आज ${n} ख़ुराक बाकी।`,
+    checkInDoneTitle: 'आज का चेक-इन हो गया',
+    checkInDoneReason: 'आपका मूड, पानी, गतिविधि और नींद आज के स्कोर में है।',
+    checkInTitle: 'आज का चेक-इन करें',
+    checkInReason: 'मूड, पानी, गतिविधि और नींद पर एक मिनट। इससे आपका सेहत स्कोर बनता है।',
+    stepsDoneTitle: 'कदमों का लक्ष्य पूरा',
+    stepsDoneReason: (steps: number) => `आज ${steps.toLocaleString('en-IN')} कदम। शाबाश!`,
+    morningWalkTitle: 'सुबह की सैर की योजना बनाएँ',
+    morningWalkReason: (left: number) =>
+      `आज के लक्ष्य से ${left.toLocaleString('en-IN')} कदम कम। कल उठने के बाद थोड़ी सैर आसान शुरुआत है।`,
+    walkTitle: (left: number) => `${left.toLocaleString('en-IN')} कदम और चलें`,
+    walkReason: (minutes: number) =>
+      `लगभग ${minutes} मिनट तेज़ चलना। आसान लगे तो छोटी-छोटी सैर में बाँट लें।`,
+    waterDoneTitle: 'पानी का लक्ष्य पूरा',
+    waterDoneReason: (n: number) => `आज ${n} गिलास।`,
+    waterTitle: (left: number) => `${left} गिलास पानी और पिएँ`,
+    waterReason: (goal: number) =>
+      `आपका लक्ष्य दिन में ${goal} गिलास है। पास में बोतल रखें; गर्मी में या सैर के बाद ज़्यादा पिएँ। चेक-इन में अपडेट करें।`,
+    sleepLastNight: (duration: string) => `कल रात आप ${duration} सोए।`,
+    sleepAverage: (duration: string) => `इस हफ़्ते आप रात में औसतन ${duration} सोए।`,
+    sleepFelt: 'आपने बताया कि नींद पूरी नहीं हुई।',
+    sleepBedTitle: (time: string) => `${time} तक बिस्तर पर पहुँचने की कोशिश करें`,
+    sleepEarlierTitle: 'आज रात थोड़ा जल्दी सोएँ',
+    sleepBedReason: (why: string, duration: string, wake: string) =>
+      `${why} इससे आपके रोज़ ${wake} उठने से पहले ${duration} की नींद होगी।`,
+    sleepAdultReason: (why: string) => `${why} वयस्कों को 7 घंटे या ज़्यादा नींद चाहिए।`,
+    stretchTitle: 'थोड़ा स्ट्रेच करें',
+    stretchReason: 'छह हल्की कसरतें, लगभग 3 मिनट। देर तक बैठने के बाद अच्छा है।',
+    breatheTitle: 'साँस का एक छोटा अभ्यास करें',
+    breatheReason: 'एक-दो मिनट धीरे साँस लेने से मन शांत महसूस हो सकता है।',
+  },
 };

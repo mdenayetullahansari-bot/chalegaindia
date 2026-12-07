@@ -14,8 +14,13 @@
  * - A rule with missing data is skipped, never guessed.
  *
  * This file has no app imports (types only), so it can be tested on its own.
+ * All text comes from the words passed in (en/bn/hi planAdvice).
  */
+import type { Strings } from '@/lib/i18n/en';
 import type { IconName, Tone } from '@/ui';
+
+/** The plan's text in the person's language (t.planAdvice). */
+export type PlanWords = Strings['planAdvice'];
 
 /* Input ------------------------------------------------------------------ */
 
@@ -111,13 +116,13 @@ const hhmm = (minutes: number) => {
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 };
 
-const hours = (minutes: number) => {
-  const h = Math.floor(minutes / 60);
-  const m = Math.round(minutes % 60);
-  return m ? `${h} h ${m} min` : `${h} h`;
-};
+const hours = (w: PlanWords, minutes: number) => w.duration(Math.floor(minutes / 60), Math.round(minutes % 60));
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
+/** "21:30" → the clock time in the person's language. */
+const clockIn = (w: PlanWords, hhmm: string) => {
+  const total = ((minutesOf(hhmm) % 1440) + 1440) % 1440;
+  return w.clock(Math.floor(total / 60), total % 60);
+};
 
 function addDays(iso: string, days: number): string {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -163,51 +168,51 @@ const STEPS_PER_MINUTE = 100;
 
 /* Rules ------------------------------------------------------------------ */
 
-type Rule = (ctx: PlanContext) => PlanItem | PlanItem[] | null;
+type Rule = (ctx: PlanContext, w: PlanWords) => PlanItem | PlanItem[] | null;
 
 const bpIsCrisis = (bp: NonNullable<PlanContext['bp']>) =>
   bp.systolic >= BP.crisisSystolic || bp.diastolic >= BP.crisisDiastolic;
 
-const bpCrisis: Rule = ({ bp }) =>
+const bpCrisis: Rule = ({ bp }, w) =>
   bp && bp.ageDays <= RECENT.bpDays && bpIsCrisis(bp)
     ? {
         id: 'bp-crisis',
         priority: 'urgent',
         icon: 'alert-circle',
         tone: 'danger',
-        title: 'Your last blood pressure was very high',
-        reason: `${bp.systolic}/${bp.diastolic} mmHg. Sit quietly for 5 minutes and measure again. If it stays this high, or you have chest pain, breathlessness, weakness, or trouble seeing or speaking, call 112 or go to a hospital now.`,
+        title: w.bpCrisisTitle,
+        reason: w.bpCrisisReason(bp.systolic, bp.diastolic),
         route: '/body-measurements',
       }
     : null;
 
-const glucoseLow: Rule = ({ glucose }) =>
+const glucoseLow: Rule = ({ glucose }, w) =>
   glucose && glucose.ageHours <= RECENT.lowGlucoseHours && glucose.value < GLUCOSE.low
     ? {
         id: 'glucose-low',
         priority: 'urgent',
         icon: 'alert-circle',
         tone: 'danger',
-        title: 'Your last blood sugar was low',
-        reason: `${glucose.value} mg/dL. If you feel shaky, sweaty or confused, have something sugary now (half a glass of juice or 3 teaspoons of sugar in water) and check again in 15 minutes. Tell your doctor about low readings.`,
+        title: w.glucoseLowTitle,
+        reason: w.glucoseLowReason(glucose.value),
         route: '/body-measurements',
       }
     : null;
 
-const glucoseVeryHigh: Rule = ({ glucose }) =>
+const glucoseVeryHigh: Rule = ({ glucose }, w) =>
   glucose && glucose.ageHours <= RECENT.highGlucoseHours && glucose.value >= GLUCOSE.veryHigh
     ? {
         id: 'glucose-very-high',
         priority: 'urgent',
         icon: 'alert-circle',
         tone: 'danger',
-        title: 'Your last blood sugar was very high',
-        reason: `${glucose.value} mg/dL. Contact your doctor today. Get help at once if you are vomiting, very drowsy or breathing fast.`,
+        title: w.glucoseVeryHighTitle,
+        reason: w.glucoseVeryHighReason(glucose.value),
         route: '/body-measurements',
       }
     : null;
 
-const bpHigh: Rule = ({ bp }) =>
+const bpHigh: Rule = ({ bp }, w) =>
   bp &&
   bp.ageDays <= RECENT.reviewDays &&
   !(bp.ageDays <= RECENT.bpDays && bpIsCrisis(bp)) &&
@@ -217,60 +222,57 @@ const bpHigh: Rule = ({ bp }) =>
         priority: 'important',
         icon: 'pulse',
         tone: 'warning',
-        title: 'Blood pressure above 140/90',
-        reason: `Your last reading was ${bp.systolic}/${bp.diastolic} mmHg. One reading isn’t a diagnosis: measure again on a few days, seated and rested, and show the readings to a doctor.`,
+        title: w.bpHighTitle,
+        reason: w.bpHighReason(bp.systolic, bp.diastolic),
         route: '/body-measurements',
       }
     : null;
 
-const glucoseHigh: Rule = ({ glucose }) => {
+const glucoseHigh: Rule = ({ glucose }, w) => {
   if (!glucose || glucose.ageHours > RECENT.reviewDays * 24) return null;
   if (glucose.ageHours <= RECENT.highGlucoseHours && glucose.value >= GLUCOSE.veryHigh) return null;
   const high =
     glucose.value >= GLUCOSE.highAny || (glucose.context === 'fasting' && glucose.value >= GLUCOSE.highFasting);
   if (!high) return null;
-  const what = glucose.context === 'fasting' ? 'fasting' : glucose.context === 'after_meal' ? 'after-meal' : '';
+  const when = glucose.context === 'fasting' || glucose.context === 'after_meal' ? glucose.context : null;
   return {
     id: 'glucose-high',
     priority: 'important',
     icon: 'water',
     tone: 'warning',
-    title: 'Blood sugar above the usual range',
-    reason: `Your last ${what ? `${what} ` : ''}reading was ${glucose.value} mg/dL. Show your readings to a doctor; a blood test (like HbA1c) can tell what it means.`,
+    title: w.glucoseHighTitle,
+    reason: w.glucoseHighReason(glucose.value, when),
     route: '/body-measurements',
   };
 };
 
-const heartRate: Rule = ({ heartRate: hr }) =>
+const heartRate: Rule = ({ heartRate: hr }, w) =>
   hr && hr.ageDays <= RECENT.reviewDays && (hr.bpm > HEART_RATE.high || hr.bpm < HEART_RATE.low)
     ? {
         id: 'heart-rate',
         priority: 'important',
         icon: 'heart',
         tone: 'warning',
-        title: `Resting heart rate ${hr.bpm} a minute`,
-        reason:
-          hr.bpm > HEART_RATE.high
-            ? 'Most adults rest at 60–100. Measure again after sitting for 5 minutes. If it stays high, or you feel dizzy, faint or breathless, see a doctor.'
-            : 'Most adults rest at 60–100; very fit people can be lower. If you feel dizzy, faint or tired, see a doctor.',
+        title: w.heartRateTitle(hr.bpm),
+        reason: hr.bpm > HEART_RATE.high ? w.heartRateHighReason : w.heartRateLowReason,
         route: '/body-measurements',
       }
     : null;
 
-const moodSupport: Rule = ({ needsMoodSupport }) =>
+const moodSupport: Rule = ({ needsMoodSupport }, w) =>
   needsMoodSupport
     ? {
         id: 'mood-support',
         priority: 'important',
         icon: 'happy',
         tone: 'streak',
-        title: 'You’ve had a few hard days',
-        reason: 'Talking to someone you trust can help. Mood & journal has free support lines open all day and night.',
+        title: w.moodTitle,
+        reason: w.moodReason,
         route: '/mood-journal',
       }
     : null;
 
-const appointments: Rule = ({ appointments: list, today, minuteOfDay }) => {
+const appointments: Rule = ({ appointments: list, today, minuteOfDay }, w) => {
   const tomorrow = addDays(today, 1);
   return list
     .filter((a) => (a.date === today && minutesOf(a.time) >= minuteOfDay - 60) || a.date === tomorrow)
@@ -281,45 +283,45 @@ const appointments: Rule = ({ appointments: list, today, minuteOfDay }) => {
       priority: 'important',
       icon: 'calendar',
       tone: 'primary',
-      title: `${a.showDetails && a.title ? a.title : 'Appointment'} ${a.date === today ? 'today' : 'tomorrow'} at ${clock12(a.time)}`,
-      reason: 'Take your reports, prescriptions and medicine list with you.',
+      title: w.appointmentTitle(a.showDetails && a.title ? a.title : null, a.date === today, clockIn(w, a.time)),
+      reason: w.appointmentReason,
       route: '/health-reminders',
     }));
 };
 
-const checkups: Rule = ({ checkups: list, today }) => {
+const checkups: Rule = ({ checkups: list, today }, w) => {
   const soon = addDays(today, 7);
   const due = list.filter((c) => c.nextDue <= soon).sort((a, b) => a.nextDue.localeCompare(b.nextDue));
   if (due.length === 0) return null;
   const first = due[0];
-  const name = first.showName && first.name ? first.name : 'A regular check-up';
+  const name = first.showName && first.name ? first.name : w.checkupName;
   const late = daysBetween(first.nextDue, today);
-  const when = late > 0 ? `was due ${plural(late, 'day')} ago` : late === 0 ? 'is due today' : `is due in ${plural(-late, 'day')}`;
+  const when = w.checkupWhen(late);
   return {
     id: 'checkup-due',
     priority: 'important',
     icon: 'clipboard',
     tone: 'info',
-    title: due.length > 1 ? `${due.length} check-ups due soon` : `${name} ${when}`,
-    reason: due.length > 1 ? `${name} ${when}. Book them and mark them done when finished.` : 'Book it and mark it done when finished.',
+    title: due.length > 1 ? w.checkupManyTitle(due.length) : w.checkupOneTitle(name, when),
+    reason: due.length > 1 ? w.checkupManyReason(name, when) : w.checkupOneReason,
     route: '/health-reminders',
   };
 };
 
-const vaccines: Rule = ({ vaccinesOverdue }) =>
+const vaccines: Rule = ({ vaccinesOverdue }, w) =>
   vaccinesOverdue > 0
     ? {
         id: 'vaccines-overdue',
         priority: 'important',
         icon: 'shield-checkmark',
         tone: 'info',
-        title: vaccinesOverdue === 1 ? 'A vaccine dose is overdue' : `${vaccinesOverdue} vaccine doses are overdue`,
-        reason: 'Ask your doctor or a government health centre when to take it.',
+        title: w.vaccineTitle(vaccinesOverdue),
+        reason: w.vaccineReason,
         route: '/medical-records',
       }
     : null;
 
-const medicines: Rule = ({ medicines: list, minuteOfDay }) => {
+const medicines: Rule = ({ medicines: list, minuteOfDay }, w) => {
   const upcoming = list
     .flatMap((m) => m.times.map((t) => ({ m, t, at: minutesOf(t) })))
     .filter((x) => x.at >= minuteOfDay)
@@ -333,23 +335,23 @@ const medicines: Rule = ({ medicines: list, minuteOfDay }) => {
     priority: 'routine',
     icon: 'medkit',
     tone: 'info',
-    title: `Medicines at ${clock12(next.t)}`,
+    title: w.medicinesTitle(clockIn(w, next.t)),
     reason: names
-      ? `${names}. ${upcoming.length > atNext.length ? `${plural(upcoming.length - atNext.length, 'more dose')} later today.` : 'Last dose for today.'}`
-      : `${plural(upcoming.length, 'dose')} left today.`,
+      ? w.medicinesNamedReason(names, upcoming.length - atNext.length)
+      : w.medicinesLeftReason(upcoming.length),
     route: '/medicines',
   };
 };
 
-const checkIn: Rule = ({ checkIn: c }) =>
+const checkIn: Rule = ({ checkIn: c }, w) =>
   c
     ? {
         id: 'check-in',
         priority: 'routine',
         icon: 'checkmark-circle',
         tone: 'success',
-        title: 'Daily check-in done',
-        reason: 'Your mood, water, activity and sleep are in today’s score.',
+        title: w.checkInDoneTitle,
+        reason: w.checkInDoneReason,
         route: '/daily-health-checkin',
         done: true,
       }
@@ -358,12 +360,12 @@ const checkIn: Rule = ({ checkIn: c }) =>
         priority: 'routine',
         icon: 'clipboard',
         tone: 'primary',
-        title: 'Do today’s check-in',
-        reason: 'A minute on mood, water, activity and sleep. It fills in your health score.',
+        title: w.checkInTitle,
+        reason: w.checkInReason,
         route: '/daily-health-checkin',
       };
 
-const walking: Rule = ({ steps, stepGoal, minuteOfDay }) => {
+const walking: Rule = ({ steps, stepGoal, minuteOfDay }, w) => {
   if (stepGoal <= 0) return null;
   if (steps >= stepGoal) {
     return {
@@ -371,8 +373,8 @@ const walking: Rule = ({ steps, stepGoal, minuteOfDay }) => {
       priority: 'routine',
       icon: 'walk',
       tone: 'success',
-      title: 'Step goal reached',
-      reason: `${plural(steps, 'step')} today. Well done.`,
+      title: w.stepsDoneTitle,
+      reason: w.stepsDoneReason(steps),
       route: '/walking',
       done: true,
     };
@@ -385,8 +387,8 @@ const walking: Rule = ({ steps, stepGoal, minuteOfDay }) => {
       priority: 'routine',
       icon: 'walk',
       tone: 'primary',
-      title: 'Plan a morning walk',
-      reason: `${plural(left, 'step')} short of today’s goal. A walk after you wake up is an easy start tomorrow.`,
+      title: w.morningWalkTitle,
+      reason: w.morningWalkReason(left),
       route: '/walking',
     };
   }
@@ -396,13 +398,13 @@ const walking: Rule = ({ steps, stepGoal, minuteOfDay }) => {
     priority: 'routine',
     icon: 'walk',
     tone: 'primary',
-    title: `Walk ${plural(left, 'more step')}`,
-    reason: `About ${minutes} minutes of brisk walking. Split it into short walks if that’s easier.`,
+    title: w.walkTitle(left),
+    reason: w.walkReason(minutes),
     route: '/walking',
   };
 };
 
-const water: Rule = ({ checkIn: c, waterGoal }) => {
+const water: Rule = ({ checkIn: c, waterGoal }, w) => {
   const goal = waterGoal ?? DEFAULT_WATER_GLASSES;
   if (!c) return null; // The check-in item already asks for this.
   if (c.water >= goal) {
@@ -411,8 +413,8 @@ const water: Rule = ({ checkIn: c, waterGoal }) => {
       priority: 'routine',
       icon: 'water',
       tone: 'success',
-      title: 'Water goal reached',
-      reason: `${plural(c.water, 'glass', 'glasses')} today.`,
+      title: w.waterDoneTitle,
+      reason: w.waterDoneReason(c.water),
       route: '/daily-health-checkin',
       done: true,
     };
@@ -423,59 +425,59 @@ const water: Rule = ({ checkIn: c, waterGoal }) => {
     priority: 'routine',
     icon: 'water',
     tone: 'info',
-    title: `Drink ${plural(left, 'more glass', 'more glasses')} of water`,
-    reason: `Your goal is ${goal} a day. Keep a bottle nearby; more in hot weather or after a walk. Update it in your check-in.`,
+    title: w.waterTitle(left),
+    reason: w.waterReason(goal),
     route: '/daily-health-checkin',
   };
 };
 
-const sleep: Rule = ({ sleep: s, checkIn: c, sleepGoalHours }) => {
+const sleep: Rule = ({ sleep: s, checkIn: c, sleepGoalHours }, w) => {
   const shortLastNight = s?.lastNightMinutes != null && s.lastNightMinutes < SHORT_NIGHT_MINUTES;
   const shortOnAverage = !!s && s.nights >= 3 && s.averageMinutes != null && s.averageMinutes < SLEEP_MIN_MINUTES;
   const feltShort = c?.sleep === 'not-enough';
   if (!shortLastNight && !shortOnAverage && !feltShort) return null;
   const goalMinutes = Math.max(SLEEP_MIN_MINUTES, (sleepGoalHours ?? 0) * 60);
   const why = shortLastNight
-    ? `You slept ${hours(s!.lastNightMinutes!)} last night.`
+    ? w.sleepLastNight(hours(w, s!.lastNightMinutes!))
     : shortOnAverage
-      ? `You’ve averaged ${hours(s!.averageMinutes!)} a night this week.`
-      : 'You said you didn’t sleep enough.';
+      ? w.sleepAverage(hours(w, s!.averageMinutes!))
+      : w.sleepFelt;
   const bedtime = s?.typicalWake ? hhmm(minutesOf(s.typicalWake) - goalMinutes - 15) : null;
   return {
     id: 'sleep',
     priority: 'routine',
     icon: 'moon',
     tone: 'info',
-    title: bedtime ? `Aim to be in bed by ${clock12(bedtime)}` : 'Get to bed a little earlier tonight',
+    title: bedtime ? w.sleepBedTitle(clockIn(w, bedtime)) : w.sleepEarlierTitle,
     reason: bedtime
-      ? `${why} That gives you ${hours(goalMinutes)} before your usual ${clock12(s!.typicalWake!)} wake-up.`
-      : `${why} Adults need 7 hours or more.`,
+      ? w.sleepBedReason(why, hours(w, goalMinutes), clockIn(w, s!.typicalWake!))
+      : w.sleepAdultReason(why),
     route: '/sleep',
   };
 };
 
-const moveMore: Rule = ({ activityLevel, checkIn: c, minuteOfDay }) =>
+const moveMore: Rule = ({ activityLevel, checkIn: c, minuteOfDay }, w) =>
   (activityLevel === 'sedentary' || c?.activity === 'not-yet') && minuteOfDay >= 10 * 60 && minuteOfDay < 21 * 60
     ? {
         id: 'stretch',
         priority: 'routine',
         icon: 'body',
         tone: 'streak',
-        title: 'Take a stretch break',
-        reason: 'Six gentle moves, about 3 minutes. Good after sitting for a long time.',
+        title: w.stretchTitle,
+        reason: w.stretchReason,
         route: '/stretch-break',
       }
     : null;
 
-const breathe: Rule = ({ checkIn: c, needsMoodSupport }) =>
+const breathe: Rule = ({ checkIn: c, needsMoodSupport }, w) =>
   c?.mood === 'care' && !needsMoodSupport
     ? {
         id: 'breathe',
         priority: 'routine',
         icon: 'leaf',
         tone: 'success',
-        title: 'Try a short breathing exercise',
-        reason: 'Slow breathing for a minute or two can help you feel calmer.',
+        title: w.breatheTitle,
+        reason: w.breatheReason,
         route: '/breathing',
       }
     : null;
@@ -507,10 +509,10 @@ const RANK: Record<PlanPriority, number> = { urgent: 0, important: 1, routine: 2
  * Today's plan: every urgent and important item, then up to
  * PLAN_LIMITS.routine everyday items, then up to PLAN_LIMITS.done ticked ones.
  */
-export function buildDailyPlan(ctx: PlanContext): PlanItem[] {
+export function buildDailyPlan(ctx: PlanContext, words: PlanWords): PlanItem[] {
   const items: PlanItem[] = [];
   for (const rule of RULES) {
-    const out = rule(ctx);
+    const out = rule(ctx, words);
     if (Array.isArray(out)) items.push(...out);
     else if (out) items.push(out);
   }
