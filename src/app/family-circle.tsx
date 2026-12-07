@@ -6,6 +6,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { confirmDestructive } from '@/lib/confirm';
 import { FEATURES } from '@/lib/features';
+import { useT } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import {
   CircleMember,
@@ -253,6 +254,8 @@ function FamilyCircle() {
       </Card>
       {notice}
 
+      <FamilyGoalCard members={members} />
+
       <SectionHeader title="Today" />
       <Card padded={false}>
         {members.map((m, i) => (
@@ -447,6 +450,65 @@ function MemberRow({
         </AppText>
       )}
     </View>
+  );
+}
+
+/**
+ * Team goal for today: everyone who shares, added together. Uses only what
+ * family_list_members already returns (steps today and step goal of members
+ * who share), so it needs nothing new on the server.
+ */
+function FamilyGoalCard({ members }: { members: CircleMember[] }) {
+  const t = useT();
+  const w = t.team;
+  const sharing = members.filter((m) => m.stepsToday !== null && m.stepGoal !== null);
+  const fmt = (n: number) => n.toLocaleString('en-IN');
+
+  if (sharing.length < 2) {
+    return (
+      <Card variant="outline" style={styles.mt12}>
+        <View style={styles.row}>
+          <IconBadge name="people-circle-outline" tone="info" />
+          <AppText variant="caption" tone="muted" style={styles.flex}>
+            {w.needTwo}
+          </AppText>
+        </View>
+      </Card>
+    );
+  }
+
+  const total = sharing.reduce((sum, m) => sum + Math.max(0, m.stepsToday ?? 0), 0);
+  const target = sharing.reduce((sum, m) => sum + Math.max(1, m.stepGoal ?? 0), 0);
+  const reachedOwn = sharing.filter((m) => (m.stepsToday ?? 0) >= (m.stepGoal ?? Infinity)).length;
+  const progress = Math.min(1, total / target);
+  const done = total >= target;
+
+  return (
+    <Card style={styles.mt12}>
+      <View style={styles.row}>
+        <IconBadge name={done ? 'trophy' : 'people'} tone={done ? 'success' : 'primary'} />
+        <View style={styles.flex}>
+          <AppText variant="bodyStrong">{w.title}</AppText>
+          <AppText variant="caption" tone="muted">
+            {w.together(fmt(total), fmt(target))}
+          </AppText>
+        </View>
+      </View>
+      <View style={styles.mt12}>
+        <ProgressBar
+          value={progress}
+          height={10}
+          color={done ? colors.success : colors.primary}
+          accessibilityLabel={w.progressLabel(Math.round(progress * 100))}
+        />
+      </View>
+      <AppText variant="caption" tone="muted" style={styles.mt8}>
+        {done ? w.done : w.left(fmt(target - total))}
+      </AppText>
+      <AppText variant="caption" tone="muted" style={styles.mt4}>
+        {w.reachedCount(reachedOwn, sharing.length)}
+      </AppText>
+    </Card>
   );
 }
 

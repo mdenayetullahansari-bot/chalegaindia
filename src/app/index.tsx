@@ -10,6 +10,7 @@ import { localUserId } from '@/lib/localUser';
 import { useT, type Strings } from '@/lib/i18n';
 import { readTodayStepsFromHealthConnect } from '@/lib/healthConnect';
 import { keepWalkNudgesFresh } from '@/lib/walkNudges';
+import { stepStreakFromRows } from '@/lib/stepStreak';
 import { syncDailySteps } from '@/services/dailyStepsService';
 import { AajKolkataCard } from '@/components/home/AajKolkataCard';
 import { FEATURES } from '@/lib/features';
@@ -46,35 +47,11 @@ const getLocalDateKey = () => {
   return `${year}-${month}-${day}`;
 };
 
+/** Days in a row with steps, with one rest day a week (src/lib/stepStreak.ts). */
 const getStreakFromSteps = (
-  rows: Array<{ step_date: string; steps: number | null }>,
+  rows: { step_date: string; steps: number | null }[],
   today: string,
-) => {
-  const stepsByDate = new Map<string, number>();
-
-  for (const row of rows) {
-    stepsByDate.set(row.step_date, Math.max(0, Number(row.steps) || 0));
-  }
-
-  let streak = 0;
-  const cursor = new Date(`${today}T00:00:00`);
-
-  while (true) {
-    const year = cursor.getFullYear();
-    const month = String(cursor.getMonth() + 1).padStart(2, '0');
-    const day = String(cursor.getDate()).padStart(2, '0');
-    const dateKey = `${year}-${month}-${day}`;
-
-    if ((stepsByDate.get(dateKey) ?? 0) <= 0) {
-      break;
-    }
-
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-
-  return streak;
-};
+) => stepStreakFromRows(rows, today).days;
 
 const getGreeting = (t: Strings) => {
   const hour = new Date().getHours();

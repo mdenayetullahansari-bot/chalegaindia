@@ -252,6 +252,19 @@ export const en = {
       'Invite someone in your family for a walk together.',
     ],
   },
+  streak: {
+    restUsed: 'Rest day used this week. Your streak is safe.',
+    restFree: 'Missed a day? One rest day a week keeps your streak going.',
+  },
+  team: {
+    title: 'Family goal today',
+    together: (steps: string, goal: string): string => `${steps} of ${goal} steps together`,
+    reachedCount: (n: number, total: number): string => `${n} of ${total} reached their own goal`,
+    done: 'Family goal reached today. Well walked, everyone!',
+    left: (steps: string): string => `${steps} steps to go together. Every walk helps.`,
+    needTwo: 'The family goal starts when at least 2 people share their steps.',
+    progressLabel: (pct: number): string => `${pct}% of the family goal`,
+  },
   more: {
     title: 'More',
     guestTitle: 'You’re exploring as a guest',
