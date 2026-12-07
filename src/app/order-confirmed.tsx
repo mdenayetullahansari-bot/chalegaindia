@@ -6,6 +6,8 @@ import {
   useRouter,
 } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import { useT } from '@/lib/i18n';
+import { orderStatusWord } from '@/lib/i18n/orderWords';
 import {
   AppText,
   Button,
@@ -33,28 +35,7 @@ type VerifiedOrder = {
   delivery_deadline?: string | null;
 };
 
-const TIMELINE = [
-  {
-    title: 'Order Received',
-    description: 'We have received your order.',
-  },
-  {
-    title: 'Preparing Your Order',
-    description: 'Your products are being prepared.',
-  },
-  {
-    title: 'Ready for Delivery',
-    description: 'Your order is ready for the delivery process.',
-  },
-  {
-    title: 'Out for Delivery',
-    description: 'Your order is on its way to you.',
-  },
-  {
-    title: 'Delivered',
-    description: 'Your order has been delivered.',
-  },
-];
+/** Step titles and descriptions come from t.confirmed.steps. */
 
 
 function getStatusStep(status: string): number {
@@ -70,6 +51,7 @@ function getStatusStep(status: string): number {
 }
 export default function OrderConfirmedScreen() {
   const router = useRouter();
+  const t = useT();
   const params = useLocalSearchParams();
 
     const orderId =
@@ -231,33 +213,33 @@ export default function OrderConfirmedScreen() {
 
   const title =
     verification === 'loading'
-      ? 'Checking Your Order'
+      ? t.confirmed.checking
       : verification === 'unavailable'
-        ? 'Order Status Unavailable'
+        ? t.confirmed.unavailable
         : isCancelled
-          ? 'Order Cancelled'
+          ? t.confirmed.cancelled
           : paymentFailed
             ? paymentStatus === 'refunded'
-              ? 'Payment Refunded'
-              : 'Payment Failed'
+              ? t.confirmed.refunded
+              : t.confirmed.failed
             : !isSuccessful
-              ? 'Payment Pending'
+              ? t.confirmed.pending
               : statusKey.includes('out for delivery')
-                ? 'Order On The Way'
+                ? t.confirmed.onTheWay
                 : statusKey.includes('deliver')
-                  ? 'Order Delivered'
+                  ? t.confirmed.delivered
                   : statusKey.includes('complete')
-                    ? 'Order Completed'
-                    : 'Order Confirmed!';
+                    ? t.confirmed.completed
+                    : t.confirmed.confirmed;
 
   const subtitle =
     verification === 'loading'
-      ? 'Please wait while we verify your order.'
+      ? t.confirmed.checkingBody
       : verification === 'unavailable'
-        ? 'We could not verify this order right now. It may still exist. Please retry or check My Orders.'
+        ? t.confirmed.unavailableBody
         : isCancelled
-          ? 'This order has been cancelled. Please check your order history for details.'
-          : `Current order status: ${orderStatus}.`;
+          ? t.confirmed.cancelledBody
+          : t.confirmed.currentStatus(orderStatusWord(t, orderStatus));
 
   const trackOrder = () => {
     if (!orderId) {
@@ -297,7 +279,7 @@ export default function OrderConfirmedScreen() {
             ? 'time'
             : 'checkmark';
 
-  const paymentLabel = isCod ? 'Cash on delivery' : isRazorpay ? 'Paid online' : null;
+  const paymentLabel = isCod ? t.orders.paymentMethod.cod : isRazorpay ? t.orders.paymentMethod.razorpay : null;
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -322,7 +304,7 @@ export default function OrderConfirmedScreen() {
 
         {isSuccessful && order?.customer_name ? (
           <AppText variant="bodyStrong" tone="primary" align="center" style={styles.mt8}>
-            Thank you, {order.customer_name}!
+            {t.confirmed.thanks(order.customer_name)}
           </AppText>
         ) : null}
       </View>
@@ -330,7 +312,7 @@ export default function OrderConfirmedScreen() {
       {/* Order details */}
       <Card>
         <AppText variant="overline" tone="muted">
-          Order number
+          {t.confirmed.orderNumber}
         </AppText>
         <AppText
           variant="heading"
@@ -339,7 +321,7 @@ export default function OrderConfirmedScreen() {
           adjustsFontSizeToFit
           style={styles.mt4}
         >
-          {orderId || 'Unavailable'}
+          {orderId || t.confirmed.noNumber}
         </AppText>
 
         <View style={styles.pills}>
@@ -347,10 +329,10 @@ export default function OrderConfirmedScreen() {
             tone={tone}
             label={
               verification === 'loading'
-                ? 'Checking…'
+                ? t.confirmed.checkingPill
                 : verification === 'unavailable'
-                  ? 'Not verified'
-                  : orderStatus
+                  ? t.confirmed.notVerified
+                  : orderStatusWord(t, orderStatus)
             }
           />
           {verification === 'verified' && paymentLabel ? (
@@ -359,13 +341,13 @@ export default function OrderConfirmedScreen() {
         </View>
 
         {verification === 'verified' && formattedDeliveryDeadline ? (
-          <DetailRow icon="time-outline" label="Delivery by" value={formattedDeliveryDeadline} />
+          <DetailRow icon="time-outline" label={t.confirmed.deliveryBy} value={formattedDeliveryDeadline} />
         ) : null}
 
         {showTotal ? (
           <DetailRow
             icon="receipt-outline"
-            label="Verified total"
+            label={t.confirmed.verifiedTotal}
             value={`₹${verifiedTotal!.toLocaleString('en-IN')}`}
             strong
           />
@@ -375,15 +357,15 @@ export default function OrderConfirmedScreen() {
       {/* Actions */}
       <View style={styles.actions}>
         <Button
-          label="Track my order"
+          label={t.confirmed.trackMyOrder}
           icon="navigate"
           fullWidth
           onPress={trackOrder}
-          accessibilityHint="Opens live order status"
+          accessibilityHint={t.confirmed.trackHint}
         />
         {verification === 'unavailable' ? (
           <Button
-            label="Retry status check"
+            label={t.confirmed.retry}
             icon="refresh"
             variant="secondary"
             fullWidth
@@ -396,11 +378,11 @@ export default function OrderConfirmedScreen() {
       {isSuccessful ? (
         <>
           <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-            Order progress
+            {t.confirmed.progress}
           </AppText>
           <Card>
             <Timeline
-              steps={TIMELINE.map((stage, index) => ({
+              steps={t.confirmed.steps.map((stage, index) => ({
                 title: stage.title,
                 description: stage.description,
                 state:
@@ -417,12 +399,12 @@ export default function OrderConfirmedScreen() {
 
       <View style={styles.actions}>
         <Button
-          label="Continue shopping"
+          label={t.confirmed.continueShopping}
           variant="secondary"
           fullWidth
           onPress={() => router.replace('/shop')}
         />
-        <Button label="Go to Home" variant="ghost" fullWidth onPress={() => router.replace('/')} />
+        <Button label={t.confirmed.goHome} variant="ghost" fullWidth onPress={() => router.replace('/')} />
       </View>
     </Screen>
   );

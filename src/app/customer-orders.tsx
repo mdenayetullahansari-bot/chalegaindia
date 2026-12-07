@@ -4,6 +4,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { supabase } from '@/lib/supabase';
 import { isPifGiftOrder } from '@/services/pifGiftService';
+import { useT, type Strings } from '@/lib/i18n';
+import { paymentMethodWord, paymentStatusWord } from '@/lib/i18n/orderWords';
 import {
   AppText,
   Button,
@@ -47,16 +49,12 @@ type Order = {
   isGift?: boolean;
 };
 
-const formatPaymentMethod = (value?: string | null) => {
-  if (!value?.trim()) return 'Not available';
-
-  const normalized = value.trim().toLowerCase();
-  if (normalized === 'cod' || normalized === 'cash on delivery') {
-    return 'Cash on Delivery';
-  }
-  if (normalized === 'upi') return 'UPI';
-  if (normalized === 'card') return 'Card';
-  if (normalized === 'online') return 'Online Payment';
+const formatPaymentMethod = (t: Strings, value?: string | null) => {
+  if (!value?.trim()) return t.orders.notAvailable;
+  // Razorpay is shown as "Online payment" here; the status row says whether it was paid.
+  if (value.trim().toLowerCase() === 'razorpay') return t.orders.paymentMethod.online;
+  const word = paymentMethodWord(t, value);
+  if (word) return word;
 
   return value
     .trim()
@@ -64,8 +62,10 @@ const formatPaymentMethod = (value?: string | null) => {
     .replace(/\b\w/g, (character) => character.toUpperCase());
 };
 
-const formatPaymentStatus = (value?: string | null) => {
-  if (!value?.trim()) return 'Not available';
+const formatPaymentStatus = (t: Strings, value?: string | null) => {
+  if (!value?.trim()) return t.orders.notAvailable;
+  const word = paymentStatusWord(t, value);
+  if (word) return word;
 
   return value
     .trim()
@@ -90,20 +90,20 @@ const getStatusNumber = (status?: string) => {
   }
 };
 
-const getStatusText = (status?: string) => {
+const getStatusText = (t: Strings, status?: string) => {
   switch (status) {
     case 'Preparing':
-      return 'Preparing Your Order';
+      return t.orders.status.preparing;
     case 'Out for Delivery':
-      return 'Out for Delivery';
+      return t.orders.status['out for delivery'];
     case 'Delivered':
-      return 'Delivered';
+      return t.orders.status.delivered;
     case 'Completed':
-      return 'Completed';
+      return t.orders.status.completed;
     case 'Cancelled':
-      return 'Cancelled';
+      return t.orders.status.cancelled;
     default:
-      return 'Order Received';
+      return t.orders.status['order received'];
   }
 };
 
@@ -126,6 +126,7 @@ const getStatusEmoji = (status?: string) => {
 
 export default function CustomerOrdersScreen() {
   const router = useRouter();
+  const t = useT();
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -263,23 +264,22 @@ export default function CustomerOrdersScreen() {
 
         await loadOrders();
 
-        const message =
-          'Your Community Market order has been cancelled and the stock reservation released.';
+        const message = t.orders.cancelledBody;
 
         if (Platform.OS === 'web') {
           window.alert(message);
         } else {
-          Alert.alert('Order cancelled', message);
+          Alert.alert(t.orders.cancelledTitle, message);
         }
       } catch (error: any) {
         const message =
           error?.message ||
-          'This order could not be cancelled. Please contact support if you need help.';
+          t.orders.cancelFailedBody;
 
         if (Platform.OS === 'web') {
-          window.alert(`Could not cancel order: ${message}`);
+          window.alert(`${t.orders.cancelFailed}: ${message}`);
         } else {
-          Alert.alert('Could not cancel order', message);
+          Alert.alert(t.orders.cancelFailed, message);
         }
       } finally {
         setCancellingOrderId(null);
@@ -292,7 +292,7 @@ export default function CustomerOrdersScreen() {
 
     if (Platform.OS === 'web') {
       const confirmed = window.confirm(
-        'Cancel this Community Market order? Your reserved stock will be restored.'
+        t.orders.cancelConfirmWeb
       );
 
       if (confirmed) confirmCancellation();
@@ -300,12 +300,12 @@ export default function CustomerOrdersScreen() {
     }
 
     Alert.alert(
-      'Cancel Community Market order?',
-      'This is only available before preparation starts. Your reserved stock will be restored.',
+      t.orders.cancelConfirmTitle,
+      t.orders.cancelConfirmBody,
       [
-        { text: 'Keep order', style: 'cancel' },
+        { text: t.orders.keepOrder, style: 'cancel' },
         {
-          text: 'Cancel order',
+          text: t.orders.cancelOrder,
           style: 'destructive',
           onPress: confirmCancellation,
         },
@@ -318,12 +318,12 @@ export default function CustomerOrdersScreen() {
   /* copied unchanged from the previous screen.                       */
   /* ---------------------------------------------------------------- */
 
-  const header = <ScreenHeader title="My orders" fallbackHref="/shop" />;
+  const header = <ScreenHeader title={t.orders.title} fallbackHref="/shop" />;
 
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading your orders…" />
+        <LoadingState label={t.orders.loading} />
       </Screen>
     );
   }
@@ -338,8 +338,8 @@ export default function CustomerOrdersScreen() {
       {loadError ? (
         <Card>
           <ErrorState
-            title="We couldn’t load your orders"
-            message="Your orders are safe. Check your connection and try again."
+            title={t.orders.loadFailed}
+            message={t.orders.loadFailedBody}
             onRetry={refreshOrders}
           />
         </Card>
@@ -347,16 +347,16 @@ export default function CustomerOrdersScreen() {
         <Card>
           <EmptyState
             icon="bag-handle-outline"
-            title="No orders yet"
-            message="Your orders will appear here after you place your first one."
-            actionLabel="Start shopping"
+            title={t.orders.empty}
+            message={t.orders.emptyBody}
+            actionLabel={t.orders.startShopping}
             onAction={() => router.replace('/shop')}
           />
         </Card>
       ) : (
         <View style={styles.list}>
           <AppText variant="caption" tone="muted">
-            Pull down to refresh. Tap an order to track it.
+            {t.orders.pullHint}
           </AppText>
 
           {orders.map((order, index) => {
@@ -372,7 +372,7 @@ export default function CustomerOrdersScreen() {
               getStatusNumber(status);
 
             const paymentStatusText =
-              (String(order.status || '').trim().toLowerCase() === 'cancelled' && String(order.payment_method || '').trim().toLowerCase() === 'cod' && String(order.payment_status || '').trim().toLowerCase() === 'pending') ? 'Not collected - order cancelled' : formatPaymentStatus(order.payment_status);
+              (String(order.status || '').trim().toLowerCase() === 'cancelled' && String(order.payment_method || '').trim().toLowerCase() === 'cod' && String(order.payment_status || '').trim().toLowerCase() === 'pending') ? t.orders.notCollected : formatPaymentStatus(t, order.payment_status);
 
             const canCancel =
               status === 'Order Received' &&
@@ -393,8 +393,8 @@ export default function CustomerOrdersScreen() {
                 onPress={() => trackOrder(order)}
                 accessibilityLabel={
                   order.isGift
-                    ? `Pay It Forward gift ${orderId}, total ₹${Number(order.total || 0).toLocaleString('en-IN')}. Open Pay It Forward`
-                    : `Order ${orderId}, ${getStatusText(status)}, total ₹${Number(order.total || 0).toLocaleString('en-IN')}. Open tracking`
+                    ? t.orders.giftLabel(orderId, `₹${Number(order.total || 0).toLocaleString('en-IN')}`)
+                    : t.orders.orderLabel(orderId, getStatusText(t, status), `₹${Number(order.total || 0).toLocaleString('en-IN')}`)
                 }
               >
                 {/* Header */}
@@ -405,14 +405,14 @@ export default function CustomerOrdersScreen() {
                     </AppText>
                     {order.createdAt ? (
                       <AppText variant="caption" tone="muted">
-                        Placed {formatDate(order.createdAt)}
+                        {t.orders.placed(formatDate(order.createdAt))}
                       </AppText>
                     ) : null}
                   </View>
                   {order.isGift ? (
-                    <StatusPill label="Gift for a neighbour" tone="primary" icon="gift-outline" />
+                    <StatusPill label={t.orders.giftPill} tone="primary" icon="gift-outline" />
                   ) : (
-                    <StatusPill label={getStatusText(status)} tone={statusTone} />
+                    <StatusPill label={getStatusText(t, status)} tone={statusTone} />
                   )}
                 </View>
 
@@ -423,31 +423,40 @@ export default function CustomerOrdersScreen() {
                       total={5}
                       filled={statusNumber}
                       color={statusTone === 'success' ? colors.success : colors.primary}
-                      accessibilityLabel="Order progress"
+                      accessibilityLabel={t.orders.progress}
                     />
                   </View>
                 ) : null}
 
                 {/* Key facts */}
                 <View style={styles.facts}>
-                  <Fact label="Items" value={String(order.items || 0)} />
-                  <Fact label="Total" value={`₹${Number(order.total || 0).toLocaleString('en-IN')}`} strong />
-                  <Fact label="Delivery" value={order.isGift ? 'To a neighbour' : order.delivery || 'Standard'} />
+                  <Fact label={t.orders.items} value={String(order.items || 0)} />
+                  <Fact label={t.orders.total} value={`₹${Number(order.total || 0).toLocaleString('en-IN')}`} strong />
+                  <Fact
+                    label={t.orders.delivery}
+                    value={
+                      order.isGift
+                        ? t.orders.toNeighbour
+                        : order.delivery === 'Chalega 24-Hour'
+                          ? t.orders.delivery24
+                          : order.delivery || 'Standard'
+                    }
+                  />
                 </View>
 
                 {/* Payment */}
                 <View style={styles.payment}>
                   <View style={styles.payRow}>
                     <AppText variant="caption" tone="muted">
-                      Payment
+                      {t.orders.payment}
                     </AppText>
                     <AppText variant="caption" style={styles.bold}>
-                      {formatPaymentMethod(order.payment_method)}
+                      {formatPaymentMethod(t, order.payment_method)}
                     </AppText>
                   </View>
                   <View style={styles.payRow}>
                     <AppText variant="caption" tone="muted">
-                      Payment status
+                      {t.orders.paymentStatusLabel}
                     </AppText>
                     <AppText variant="caption" style={styles.bold}>
                       {paymentStatusText}
@@ -471,7 +480,7 @@ export default function CustomerOrdersScreen() {
                     ))}
                     {order.products.length > 3 ? (
                       <AppText variant="caption" tone="subtle">
-                        + {order.products.length - 3} more product{order.products.length - 3 === 1 ? '' : 's'}
+                        {t.orders.moreProducts(order.products.length - 3)}
                       </AppText>
                     ) : null}
                   </View>
@@ -481,20 +490,20 @@ export default function CustomerOrdersScreen() {
                 <View style={styles.actions}>
                   <View style={styles.trackHint}>
                     <AppText variant="caption" tone="primary" style={styles.bold}>
-                      {order.isGift ? 'See in Pay It Forward' : 'Track order'}
+                      {order.isGift ? t.orders.seeInPif : t.orders.track}
                     </AppText>
                     <Ionicons name="chevron-forward" size={14} color={colors.primary} />
                   </View>
                   {canCancel ? (
                     <Button
-                      label={cancellingOrderId === orderId ? 'Cancelling…' : 'Cancel order'}
+                      label={cancellingOrderId === orderId ? t.orders.cancelling : t.orders.cancelOrder}
                       variant="secondary"
                       size="sm"
                       icon="close-circle-outline"
                       loading={cancellingOrderId === orderId}
                       disabled={cancellingOrderId === orderId}
                       onPress={() => cancelCommunityOrder(order)}
-                      accessibilityHint="Cancels this Community Market order and releases the reserved stock"
+                      accessibilityHint={t.orders.cancelHint}
                     />
                   ) : null}
                 </View>
