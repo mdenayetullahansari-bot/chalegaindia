@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Share, StyleSheet, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { inviteLink } from '@/lib/invite';
+import { getStrings, useT } from '@/lib/i18n';
 
 import {
   getMyReferralCode,
@@ -28,7 +28,8 @@ import {
 
 // --- Referral logic below is unchanged apart from a load-error flag. ---
 export default function ReferralScreen() {
-  const router = useRouter();
+  const t = useT();
+  const w = t.referral;
 
   const [referralCode, setReferralCode] = useState('');
   const [loading, setLoading] = useState(true);
@@ -57,10 +58,8 @@ export default function ReferralScreen() {
       console.log('Could not load referral code:', error);
       setLoadError(true);
 
-      Alert.alert(
-        'Referral unavailable',
-        'We could not load your referral code right now. Please try again.'
-      );
+      const r = getStrings().referral;
+      Alert.alert(r.loadAlertTitle, r.loadAlertBody);
     } finally {
       setLoading(false);
     }
@@ -79,13 +78,7 @@ export default function ReferralScreen() {
       const referralLink = inviteLink({ ref: referralCode });
 
       await Share.share({
-        message:
-          'Join me on Chalega Kolkata - walk, compete and connect.\n\n' +
-          'Join using my referral link:\n' +
-          referralLink +
-          '\n\nReferral code: ' +
-          referralCode +
-          '\n\nChalega Kolkata',
+        message: w.shareMessage(referralLink, referralCode),
       });
     } catch (error) {
       console.log('Referral sharing failed:', error);
@@ -99,50 +92,50 @@ export default function ReferralScreen() {
   return (
     <Screen
       edges={['top', 'bottom']}
-      header={<ScreenHeader title="Refer & grow" fallbackHref="/more" />}
+      header={<ScreenHeader title={w.title} fallbackHref="/more" />}
     >
       <Card variant="hero" style={styles.hero}>
         <View style={styles.heroIcon}>
           <Ionicons name="people" size={26} color={palette.midnight} />
         </View>
         <AppText variant="title" tone="onDark" style={styles.mt12}>
-          Bring your people to Chalega
+          {w.heroTitle}
         </AppText>
         <AppText tone="onDarkMuted" style={styles.mt4}>
-          Invite friends and family to walk, compete and build healthier habits together.
+          {w.heroBody}
         </AppText>
       </Card>
 
       {loading ? (
         <Card style={styles.mt16}>
-          <LoadingState label="Loading your referral code…" />
+          <LoadingState label={w.loading} />
         </Card>
       ) : loadError ? (
         <Card style={styles.mt16}>
           <ErrorState
-            title="We couldn’t load your referral code"
-            message="Check your connection and try again."
+            title={w.errorTitle}
+            message={w.errorBody}
             onRetry={loadReferralCode}
           />
         </Card>
       ) : (
         <>
-          <SectionHeader title="Your referral code" />
+          <SectionHeader title={w.codeSection} />
           <Card style={styles.codeCard}>
             <AppText
               variant="display"
               selectable
               align="center"
               style={styles.code}
-              accessibilityLabel={`Your referral code is ${referralCode.split('').join(' ')}`}
+              accessibilityLabel={w.codeLabel(referralCode.split('').join(' '))}
             >
               {referralCode || '—'}
             </AppText>
             <AppText variant="caption" tone="muted" align="center">
-              Long-press to copy, or share it directly.
+              {w.copyHint}
             </AppText>
             <Button
-              label="Share my code"
+              label={w.share}
               icon="share-social"
               fullWidth
               disabled={!referralCode}
@@ -152,25 +145,24 @@ export default function ReferralScreen() {
           </Card>
 
           <View style={styles.stats}>
-            <Stat label="Invited" icon="person-add" tone="primary" value={String(summary.totalReferrals)} />
-            <Stat label="Rewarded" icon="checkmark-circle" tone="success" value={String(summary.rewardedReferrals)} />
-            <Stat label="Points earned" icon="star" tone="points" value={String(summary.coinsEarned)} />
+            <Stat label={w.invited} icon="person-add" tone="primary" value={String(summary.totalReferrals)} />
+            <Stat label={w.rewarded} icon="checkmark-circle" tone="success" value={String(summary.rewardedReferrals)} />
+            <Stat label={w.pointsEarned} icon="star" tone="points" value={String(summary.coinsEarned)} />
           </View>
           {summary.pendingReferrals > 0 ? (
             <AppText variant="caption" tone="muted" style={styles.mt8}>
-              {summary.pendingReferrals} {summary.pendingReferrals === 1 ? 'friend has' : 'friends have'} joined
-              and {summary.pendingReferrals === 1 ? 'is' : 'are'} working towards their first 1,000 steps.
+              {w.pending(summary.pendingReferrals)}
             </AppText>
           ) : null}
         </>
       )}
 
-      <SectionHeader title="How referrals work" />
+      <SectionHeader title={w.howSection} />
       <Card padded={false}>
-        <HowStep n={1} title="Share your code" text="Send your code or link to someone you know." />
-        <HowStep n={2} title="They join Chalega" text="They sign up using your referral link or code." divider />
-        <HowStep n={3} title="They walk 1,000 steps" text="Once they reach their first 1,000 steps, the referral qualifies." divider />
-        <HowStep n={4} title="You both earn" text="You each receive 25 Chalega Points." divider />
+        <HowStep n={1} title={w.step1Title} text={w.step1} />
+        <HowStep n={2} title={w.step2Title} text={w.step2} divider />
+        <HowStep n={3} title={w.step3Title} text={w.step3} divider />
+        <HowStep n={4} title={w.step4Title} text={w.step4} divider />
       </Card>
     </Screen>
   );
