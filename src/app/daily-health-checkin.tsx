@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useT, type Strings } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { calculateHealthScore as calculateSharedHealthScore } from '@/lib/health/score';
 import {
@@ -51,11 +52,14 @@ type CheckInData = {
   streak?: number;
 };
 
-const moodOptions: Option<string>[] = [
-  { value: 'great', label: 'Great', emoji: '😄' },
-  { value: 'good', label: 'Good', emoji: '🙂' },
-  { value: 'okay', label: 'Okay', emoji: '😐' },
-  { value: 'care', label: 'Need a little care', emoji: '💙' },
+// Stored values (great, walked, not-enough…) never change; only the labels follow the language.
+type CheckinWords = Strings['checkin'];
+
+const moodOptions = (w: CheckinWords): Option<string>[] => [
+  { value: 'great', label: w.mood.great, emoji: '😄' },
+  { value: 'good', label: w.mood.good, emoji: '🙂' },
+  { value: 'okay', label: w.mood.okay, emoji: '😐' },
+  { value: 'care', label: w.mood.care, emoji: '💙' },
 ];
 
 const waterOptions: Option<number>[] = [
@@ -66,20 +70,21 @@ const waterOptions: Option<number>[] = [
   { value: 8, label: '8', emoji: '💧' },
 ];
 
-const activityOptions: Option<string>[] = [
-  { value: 'walked', label: 'Walked today', emoji: '🚶' },
-  { value: 'movement', label: 'Some movement', emoji: '🏃' },
-  { value: 'not-yet', label: 'Not yet', emoji: '🌱' },
+const activityOptions = (w: CheckinWords): Option<string>[] => [
+  { value: 'walked', label: w.activity.walked, emoji: '🚶' },
+  { value: 'movement', label: w.activity.movement, emoji: '🏃' },
+  { value: 'not-yet', label: w.activity.notYet, emoji: '🌱' },
 ];
 
-const sleepOptions: Option<string>[] = [
-  { value: 'good', label: 'Good', emoji: '😴' },
-  { value: 'okay', label: 'Okay', emoji: '🙂' },
-  { value: 'not-enough', label: 'Not enough', emoji: '🥱' },
+const sleepOptions = (w: CheckinWords): Option<string>[] => [
+  { value: 'good', label: w.sleep.good, emoji: '😴' },
+  { value: 'okay', label: w.sleep.okay, emoji: '🙂' },
+  { value: 'not-enough', label: w.sleep.notEnough, emoji: '🥱' },
 ];
 
 export default function DailyHealthCheckIn() {
   const router = useRouter();
+  const w = useT().checkin;
 
   const [mood, setMood] = useState<string | null>(null);
   const [water, setWater] = useState<number | null>(null);
@@ -153,10 +158,7 @@ export default function DailyHealthCheckIn() {
       }
 
       if (!user) {
-        Alert.alert(
-          'Sign in required',
-          'Please sign in to save your daily health check-in.'
-        );
+        Alert.alert(w.signInTitle, w.signInBody);
         return;
       }
 
@@ -322,10 +324,7 @@ export default function DailyHealthCheckIn() {
       !activity ||
       !sleep
     ) {
-      Alert.alert(
-        'Complete your check-in',
-        'Please answer all four questions before submitting.'
-      );
+      Alert.alert(w.incompleteTitle, w.incompleteBody);
       return;
     }
 
@@ -346,10 +345,7 @@ export default function DailyHealthCheckIn() {
       }
 
       if (!user) {
-        Alert.alert(
-          'Sign in required',
-          'Please sign in to save your daily health check-in.'
-        );
+        Alert.alert(w.signInTitle, w.signInBody);
         return;
       }
 
@@ -481,15 +477,9 @@ export default function DailyHealthCheckIn() {
       setCompleted(true);
 
       if (result.awarded) {
-        Alert.alert(
-          '❤️ Health Check-in Complete!',
-          `+10 Chalega Points\n\nToday's wellness score is ${healthScore}/100.\n\nYour check-in has been saved for your Health History.`
-        );
+        Alert.alert(w.rewardTitle, w.rewardBody(healthScore));
       } else {
-        Alert.alert(
-          '❤️ Check-in Complete',
-          `Today's wellness score is ${healthScore}/100.\n\nYour check-in has been saved. You have already received today's points.`
-        );
+        Alert.alert(w.savedTitle, w.savedBody(healthScore));
       }
     } catch (error) {
       console.log(
@@ -497,10 +487,7 @@ export default function DailyHealthCheckIn() {
         error
       );
 
-      Alert.alert(
-        'Something went wrong',
-        'Your check-in could not be saved. Please try again.'
-      );
+      Alert.alert(w.saveErrorTitle, w.saveErrorBody);
     } finally {
       setSaving(false);
     }
@@ -561,7 +548,7 @@ export default function DailyHealthCheckIn() {
     if (!completed || deleting || saving) return;
     confirmDeleteHealthCheckin({
       isToday: true,
-      dayLabel: 'Today',
+      dayLabel: '', // Not shown for today.
       onConfirm: async () => {
         setDeleting(true);
         try {
@@ -587,12 +574,12 @@ export default function DailyHealthCheckIn() {
   return (
     <Screen
       edges={['top', 'bottom']}
-      header={<ScreenHeader title="Daily check-in" subtitle="About 30 seconds" fallbackHref="/explore" />}
+      header={<ScreenHeader title={w.header} subtitle={w.headerSub} fallbackHref="/explore" />}
       footer={
         <View style={styles.footerBar}>
           {completed ? (
             <Button
-              label="Back to Health"
+              label={w.back}
               icon="arrow-back"
               variant="secondary"
               fullWidth
@@ -601,19 +588,19 @@ export default function DailyHealthCheckIn() {
           ) : (
             <>
               <AppText variant="caption" tone="muted" style={styles.answered}>
-                {answered}/4 answered
+                {w.answered(answered)}
               </AppText>
               <Button
                 label={
                   saving
-                    ? 'Saving…'
+                    ? w.saving
                     : rewardAlreadyEarned
-                    ? 'Complete check-in'
-                    : 'Complete · +10 points'
+                    ? w.complete
+                    : w.completeReward
                 }
                 accessibilityHint={
                   rewardAlreadyEarned
-                    ? 'You already received today’s check-in points.'
+                    ? w.alreadyEarnedHint
                     : undefined
                 }
                 icon="checkmark"
@@ -632,8 +619,8 @@ export default function DailyHealthCheckIn() {
         <View style={styles.mb16}>
           <ErrorState
             compact
-            title="Couldn’t load today’s check-in"
-            message="Your answers may already be saved. Check your connection."
+            title={w.loadErrorTitle}
+            message={w.loadErrorBody}
             onRetry={() => loadTodayCheckIn()}
           />
         </View>
@@ -644,9 +631,9 @@ export default function DailyHealthCheckIn() {
           <View style={styles.row}>
             <IconBadge name="checkmark-circle" tone="success" size="lg" />
             <View style={styles.flex}>
-              <AppText variant="subheading">Today’s check-in is done</AppText>
+              <AppText variant="subheading">{w.doneTitle}</AppText>
               <AppText variant="caption" tone="muted">
-                Your answers and today’s snapshot are saved.
+                {w.doneBody}
               </AppText>
             </View>
             {savedScore !== null ? (
@@ -661,52 +648,52 @@ export default function DailyHealthCheckIn() {
             ) : null}
           </View>
           <Button
-            label={deleting ? 'Deleting…' : 'Delete today’s check-in'}
+            label={deleting ? w.deleting : w.deleteToday}
             icon="trash-outline"
             variant="danger"
             size="sm"
             loading={deleting}
             disabled={deleting}
             onPress={deleteTodayCheckIn}
-            accessibilityHint="Removes today’s answers and score. Points already earned stay."
+            accessibilityHint={w.deleteHint}
             style={styles.deleteBtn}
           />
         </Card>
       ) : (
         <AppText tone="muted" style={styles.mb16}>
-          There are no right or wrong answers. This is a quick daily reflection.
+          {w.intro}
         </AppText>
       )}
 
       <View style={styles.statRow}>
-        <Stat label="Steps" icon="walk" tone="primary" value={steps.toLocaleString('en-IN')} />
-        <Stat label="Goal" icon="flag" tone="neutral" value={goal.toLocaleString('en-IN')} />
-        <Stat label="Streak" icon="flame" tone="streak" value={String(streak)} />
+        <Stat label={w.steps} icon="walk" tone="primary" value={steps.toLocaleString('en-IN')} />
+        <Stat label={w.goal} icon="flag" tone="neutral" value={goal.toLocaleString('en-IN')} />
+        <Stat label={w.streak} icon="flame" tone="streak" value={String(streak)} />
       </View>
 
-      <Question n={1} title="How are you feeling today?" done={mood !== null}>
-        {renderChoices(moodOptions, mood, setMood, { showEmoji: true })}
+      <Question n={1} title={w.q1} done={mood !== null}>
+        {renderChoices(moodOptions(w), mood, setMood, { showEmoji: true })}
       </Question>
 
       <Question
         n={2}
-        title="How much water have you had?"
-        hint="Glasses so far today"
+        title={w.q2}
+        hint={w.q2Hint}
         done={water !== null}
       >
         {renderChoices(waterOptions, water, setWater, { equal: true })}
       </Question>
 
-      <Question n={3} title="How active have you been?" done={activity !== null}>
-        {renderChoices(activityOptions, activity, setActivity)}
+      <Question n={3} title={w.q3} done={activity !== null}>
+        {renderChoices(activityOptions(w), activity, setActivity)}
       </Question>
 
-      <Question n={4} title="How was your sleep?" done={sleep !== null}>
-        {renderChoices(sleepOptions, sleep, setSleep)}
+      <Question n={4} title={w.q4} done={sleep !== null}>
+        {renderChoices(sleepOptions(w), sleep, setSleep)}
       </Question>
 
       <AppText variant="caption" tone="subtle" align="center" style={styles.disclaimer}>
-        This check-in is for everyday wellness tracking and is not a medical diagnosis.
+        {w.disclaimer}
       </AppText>
     </Screen>
   );

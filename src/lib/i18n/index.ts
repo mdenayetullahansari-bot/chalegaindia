@@ -66,6 +66,11 @@ export function useLanguage(): Language {
   return useSyncExternalStore(subscribe, getLanguage, getLanguage);
 }
 
+/** The text for the current language, outside React (alerts from services). */
+export function getStrings(): Strings {
+  return DICTIONARIES[current];
+}
+
 /** The text for the current language. */
 export function useT(): Strings {
   return DICTIONARIES[useLanguage()];
