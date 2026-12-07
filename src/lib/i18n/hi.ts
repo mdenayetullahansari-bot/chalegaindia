@@ -733,4 +733,24 @@ export const hi: Strings = {
     send: 'भेजें',
     cancel: 'रद्द करें',
   },
+  help: {
+    title: 'मदद और सहायता',
+    orderProblem: 'ऑर्डर में दिक़्क़त?',
+    orderProblemBody: 'ऑर्डर खोलें और “समस्या बताएँ” पर टैप करें। हमारा जवाब वहीं दिखेगा।',
+    goToOrders: 'मेरे ऑर्डर पर जाएँ',
+    anythingElse: 'कुछ और',
+    contactBody: (whatsApp: boolean, email: string) =>
+      `हमें ${whatsApp ? 'WhatsApp या ईमेल' : 'ईमेल'} करें${email ? ` ${email} पर` : ''}। हम आमतौर पर एक दिन में जवाब देते हैं।`,
+    whatsApp: 'WhatsApp करें',
+    email: 'ईमेल करें',
+    reported: 'आपकी बताई समस्याएँ',
+    noneReported: 'आपने अभी तक कोई समस्या नहीं बताई है।',
+  },
+  plan: {
+    urgent: 'ज़रूरी',
+    urgentPrefix: 'ज़रूरी। ',
+    doneSuffix: ' हो गया।',
+    disclaimer:
+      'ऐप में आपकी डाली जानकारी से आसान नियमों पर बने सुझाव। यह कोई जाँच या डॉक्टरी सलाह नहीं है; सेहत की दिक़्क़त हो तो डॉक्टर को दिखाएँ।',
+  },
 };

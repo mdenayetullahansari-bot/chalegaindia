@@ -728,6 +728,26 @@ export const en = {
     send: 'Send',
     cancel: 'Cancel',
   },
+  help: {
+    title: 'Help & support',
+    orderProblem: 'Problem with an order?',
+    orderProblemBody: 'Open the order and tap “Report a problem”. You’ll see our reply there.',
+    goToOrders: 'Go to My orders',
+    anythingElse: 'Anything else',
+    contactBody: (whatsApp: boolean, email: string): string =>
+      `${whatsApp ? 'WhatsApp or email' : 'Email'} us${email ? ` at ${email}` : ''}. We usually reply within a day.`,
+    whatsApp: 'WhatsApp us',
+    email: 'Email us',
+    reported: 'Problems you reported',
+    noneReported: 'You haven’t reported any problems.',
+  },
+  plan: {
+    urgent: 'Urgent',
+    urgentPrefix: 'Urgent. ',
+    doneSuffix: ' Done.',
+    disclaimer:
+      'Suggestions from simple rules using what you’ve entered in the app. They aren’t a diagnosis or medical advice; for health problems, see a doctor.',
+  },
 };
 
 export type Strings = typeof en;

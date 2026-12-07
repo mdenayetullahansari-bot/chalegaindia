@@ -735,4 +735,24 @@ export const bn: Strings = {
     send: 'পাঠান',
     cancel: 'বাতিল',
   },
+  help: {
+    title: 'সাহায্য ও সহায়তা',
+    orderProblem: 'অর্ডারে সমস্যা?',
+    orderProblemBody: 'অর্ডারটা খুলে “সমস্যা জানান”-এ ট্যাপ করুন। আমাদের উত্তর সেখানেই দেখতে পাবেন।',
+    goToOrders: 'আমার অর্ডারে যান',
+    anythingElse: 'অন্য কিছু',
+    contactBody: (whatsApp: boolean, email: string) =>
+      `আমাদের ${whatsApp ? 'WhatsApp বা ইমেল' : 'ইমেল'} করুন${email ? ` ${email}-এ` : ''}। সাধারণত এক দিনের মধ্যে উত্তর দিই।`,
+    whatsApp: 'WhatsApp করুন',
+    email: 'ইমেল করুন',
+    reported: 'আপনার জানানো সমস্যা',
+    noneReported: 'আপনি এখনও কোনো সমস্যা জানাননি।',
+  },
+  plan: {
+    urgent: 'জরুরি',
+    urgentPrefix: 'জরুরি। ',
+    doneSuffix: ' হয়ে গেছে।',
+    disclaimer:
+      'অ্যাপে আপনি যা লিখেছেন তা থেকে সহজ নিয়মে তৈরি পরামর্শ। এটা রোগনির্ণয় বা ডাক্তারি পরামর্শ নয়; শরীর খারাপ হলে ডাক্তার দেখান।',
+  },
 };
