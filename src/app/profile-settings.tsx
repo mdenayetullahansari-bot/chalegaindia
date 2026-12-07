@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
+import { useT } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import {
   AppText,
@@ -27,6 +28,7 @@ const GOAL_PRESETS = ['4000', '6000', '8000', '10000'];
 type Gender = 'women' | 'men';
 
 export default function ProfileSettingsScreen() {
+  const w = useT().profileSettings;
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
@@ -63,9 +65,9 @@ export default function ProfileSettingsScreen() {
 
       if (!user) {
         Alert.alert(
-          'Sign in required',
-          'Please sign in to edit your Chalega profile.',
-          [{ text: 'OK', onPress: () => router.replace('/auth') }]
+          w.signInTitle,
+          w.signInBody,
+          [{ text: w.ok, onPress: () => router.replace('/auth') }]
         );
         return;
       }
@@ -126,55 +128,37 @@ export default function ProfileSettingsScreen() {
     );
 
     if (!cleanedName) {
-      notify('Name required', 'Please enter your full name.');
+      notify(w.nameRequired, w.nameRequiredBody);
       return;
     }
 
     if (cleanedName.length < 2) {
-      notify(
-        'Name too short',
-        'Please enter at least 2 characters for your name.'
-      );
+      notify(w.nameShort, w.nameShortBody);
       return;
     }
 
     if (!cleanedUsername) {
-      notify(
-        'Username required',
-        'Please choose a username.'
-      );
+      notify(w.usernameRequired, w.usernameRequiredBody);
       return;
     }
 
     if (!/^[a-z0-9._]{3,30}$/.test(cleanedUsername)) {
-      notify(
-        'Invalid username',
-        'Use 3-30 characters: lowercase letters, numbers, dots or underscores.'
-      );
+      notify(w.usernameInvalid, w.usernameInvalidBody);
       return;
     }
 
     if (!Number.isFinite(ageNumber) || !Number.isInteger(ageNumber)) {
-      notify(
-        'Age required',
-        'Please enter your age as a whole number.'
-      );
+      notify(w.ageRequired, w.ageRequiredBody);
       return;
     }
 
     if (ageNumber < 18 || ageNumber > 100) {
-      notify(
-        'Invalid age',
-        'Your age must be between 18 and 100.'
-      );
+      notify(w.ageInvalid, w.ageInvalidBody);
       return;
     }
 
     if (!gender) {
-      notify(
-        'Gender required',
-        'Please select Women or Men so we can place you in the correct competition category.'
-      );
+      notify(w.genderRequired, w.genderRequiredBody);
       return;
     }
 
@@ -182,18 +166,12 @@ export default function ProfileSettingsScreen() {
       !Number.isFinite(goalNumber) ||
       !Number.isInteger(goalNumber)
     ) {
-      notify(
-        'Invalid step goal',
-        'Please enter a whole number for your daily step goal.'
-      );
+      notify(w.goalInvalid, w.goalWholeBody);
       return;
     }
 
     if (goalNumber < 1000 || goalNumber > 50000) {
-      notify(
-        'Invalid step goal',
-        'Your daily step goal must be between 1,000 and 50,000 steps.'
-      );
+      notify(w.goalInvalid, w.goalRangeBody);
       return;
     }
 
@@ -207,10 +185,7 @@ export default function ProfileSettingsScreen() {
       const user = session?.user;
 
       if (!user) {
-        notify(
-          'Sign in required',
-          'Your session has expired. Please sign in again.'
-        );
+        notify(w.signInTitle, w.sessionExpired);
         return;
       }
 
@@ -231,11 +206,11 @@ export default function ProfileSettingsScreen() {
 
         const message =
           error.code === '23505'
-            ? 'That username is already being used. Please choose another one.'
+            ? w.usernameTaken
             : error.message ||
-              'We could not save your profile.';
+              w.couldNotSave;
 
-        notify('Could not save profile', message);
+        notify(w.couldNotSaveTitle, message);
         return;
       }
 
@@ -269,14 +244,14 @@ export default function ProfileSettingsScreen() {
         );
       }
 
-      setFormMessage({ text: 'Your profile has been updated.', error: false });
+      setFormMessage({ text: w.updatedBanner, error: false });
       if (Platform.OS === 'web') {
         setTimeout(() => router.back(), 900);
       } else {
         Alert.alert(
-          'Profile Updated',
-          'Your Chalega profile has been updated successfully.',
-          [{ text: 'Done', onPress: () => router.back() }]
+          w.updatedTitle,
+          w.updatedBody,
+          [{ text: w.done, onPress: () => router.back() }]
         );
       }
     } catch (error) {
@@ -284,10 +259,7 @@ export default function ProfileSettingsScreen() {
         '[PROFILE SETTINGS] Unexpected save error:',
         error
       );
-      notify(
-        'Something went wrong',
-        'We could not save your profile. Please try again.'
-      );
+      notify(w.wrongTitle, w.wrongBody);
     } finally {
       setSaving(false);
     }
@@ -301,12 +273,12 @@ export default function ProfileSettingsScreen() {
   /* UI — presentation only. Validation and save logic above.         */
   /* ---------------------------------------------------------------- */
 
-  const header = <ScreenHeader title="Profile settings" fallbackHref="/profile" />;
+  const header = <ScreenHeader title={w.title} fallbackHref="/profile" />;
 
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading your profile…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -316,8 +288,8 @@ export default function ProfileSettingsScreen() {
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
           <ErrorState
-            title="We couldn’t load your profile"
-            message="Check your connection and try again."
+            title={w.loadError}
+            message={w.loadErrorBody}
             onRetry={loadProfile}
           />
         </Card>
@@ -333,7 +305,7 @@ export default function ProfileSettingsScreen() {
         footer={
           <View style={styles.footerBar}>
             <Button
-              label={saving ? 'Saving…' : 'Save profile'}
+              label={saving ? w.saving : w.save}
               icon="checkmark"
               loading={saving}
               disabled={saving}
@@ -365,20 +337,20 @@ export default function ProfileSettingsScreen() {
 
         {/* About you */}
         <AppText variant="heading" accessibilityRole="header" style={styles.sectionFirst}>
-          About you
+          {w.aboutYou}
         </AppText>
         <Card>
           <TextField
-            label="Full name"
+            label={w.fullName}
             value={fullName}
             onChangeText={setFullName}
-            placeholder="Your full name"
+            placeholder={w.fullNamePh}
             autoCapitalize="words"
             autoCorrect={false}
             autoComplete="name"
           />
           <TextField
-            label="Username"
+            label={w.username}
             value={username}
             onChangeText={setUsername}
             placeholder="choose_a_name"
@@ -386,13 +358,13 @@ export default function ProfileSettingsScreen() {
             autoCapitalize="none"
             autoCorrect={false}
             maxLength={30}
-            hint="3–30 characters: lowercase letters, numbers, dots or underscores."
+            hint={w.usernameHint}
           />
           <TextField
-            label="Area / locality (optional)"
+            label={w.area}
             value={area}
             onChangeText={setArea}
-            placeholder="e.g. Park Street"
+            placeholder={w.areaPh}
             autoCapitalize="words"
             autoCorrect={false}
           />
@@ -400,33 +372,32 @@ export default function ProfileSettingsScreen() {
 
         {/* Competition */}
         <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-          Competition category
+          {w.category}
         </AppText>
         <AppText variant="caption" tone="muted" style={styles.sectionHint}>
-          Your age and category place you in the right walking competition, for example Women 30–44
-          or Men 45–59.
+          {w.categoryHint}
         </AppText>
         <Card>
           <TextField
-            label="Age"
+            label={w.age}
             value={age}
             onChangeText={setAge}
-            placeholder="e.g. 35"
+            placeholder={w.agePh}
             keyboardType="number-pad"
             maxLength={3}
-            hint="You must be between 18 and 100."
+            hint={w.ageHint}
           />
           <View style={styles.options} accessibilityRole="radiogroup">
             <RadioOption
-              title="Women"
-              description="Women’s competition"
+              title={w.women}
+              description={w.womenSub}
               icon="woman"
               selected={gender === 'women'}
               onPress={() => setGender('women')}
             />
             <RadioOption
-              title="Men"
-              description="Men’s competition"
+              title={w.men}
+              description={w.menSub}
               icon="man"
               selected={gender === 'men'}
               onPress={() => setGender('men')}
@@ -436,7 +407,7 @@ export default function ProfileSettingsScreen() {
 
         {/* Goal */}
         <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-          Daily step goal
+          {w.goal}
         </AppText>
         <Card>
           <View style={styles.presets} accessibilityRole="radiogroup">
@@ -466,28 +437,28 @@ export default function ProfileSettingsScreen() {
             })}
           </View>
           <TextField
-            label="Or enter your own"
+            label={w.ownGoal}
             value={dailyGoal}
             onChangeText={setDailyGoal}
             placeholder="4000"
             keyboardType="number-pad"
             maxLength={5}
-            hint="Between 1,000 and 50,000 steps per day."
+            hint={w.goalHint}
           />
         </Card>
 
         {/* Ward */}
-        <Card variant="hero" onPress={openWardFinder} accessibilityLabel="Find and verify your KMC ward" style={styles.ward}>
+        <Card variant="hero" onPress={openWardFinder} accessibilityLabel={w.wardA11y} style={styles.ward}>
           <View style={styles.row}>
             <View style={styles.wardIcon}>
               <Ionicons name="location" size={22} color={palette.midnight} />
             </View>
             <View style={styles.flex}>
               <AppText variant="subheading" tone="onDark">
-                Find and verify your ward
+                {w.wardTitle}
               </AppText>
               <AppText variant="caption" tone="onDarkMuted">
-                Uses your current location to find your KMC ward. Your exact location isn’t stored.
+                {w.wardBody}
               </AppText>
             </View>
             <Ionicons name="chevron-forward" size={18} color={palette.onDark2} />
@@ -495,7 +466,7 @@ export default function ProfileSettingsScreen() {
         </Card>
 
         <AppText variant="caption" tone="subtle" align="center" style={styles.note}>
-          Your points, walking history and activity don’t change when you edit your profile.
+          {w.note}
         </AppText>
       </Screen>
     </KeyboardAvoidingView>
