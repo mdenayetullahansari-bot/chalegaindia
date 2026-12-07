@@ -273,6 +273,33 @@ export const bn: Strings = {
     needTwo: 'অন্তত 2 জন পা গোনা শেয়ার করলে পরিবারের লক্ষ্য শুরু হবে।',
     progressLabel: (pct: number) => `পরিবারের লক্ষ্যের ${pct}%`,
   },
+  invite: {
+    title: 'আপনাকে আমন্ত্রণ',
+    friendTitle: 'Chalega Kolkata-য় বন্ধুর সঙ্গে হাঁটুন',
+    familyTitle: 'আপনার পরিবারের স্বাস্থ্য সার্কেলে যোগ দিন',
+    friendBody: 'একজন বন্ধু আপনাকে Chalega Kolkata-য় হাঁটতে, পয়েন্ট পেতে আর নিজের স্বাস্থ্যের যত্ন নিতে আমন্ত্রণ জানিয়েছেন।',
+    familyBody: (code: string) =>
+      `আপনার পরিবার আপনাকে তাদের স্বাস্থ্য সার্কেলে ডেকেছে। সাইন ইন করে “Join circle”-এ ট্যাপ করুন: কোড ${code} আগে থেকেই লেখা থাকবে।`,
+    plainBody: 'Chalega Kolkata-র সঙ্গে রোজ হাঁটুন, পয়েন্ট পান আর নিজের স্বাস্থ্যের যত্ন নিন।',
+    codeSaved: (code: string) => `আমন্ত্রণ কোড ${code} সেভ হয়েছে। অ্যাকাউন্ট খোলার সময় এটি যুক্ত হবে।`,
+    alreadyMember: 'আপনার আগে থেকেই অ্যাকাউন্ট আছে, তাই আমন্ত্রণ কোড লাগবে না। আমন্ত্রণ কোড শুধু নতুন সদস্যদের জন্য।',
+    whatTitle: 'আপনি যা পাবেন',
+    what1: 'পা গুনুন আর রোজ টানা হাঁটা বজায় রাখুন।',
+    what2: 'হাঁটা আর রোজকার মিশনের জন্য Chalega Points পান।',
+    what3: 'English, বাংলা আর हिन्दी-তে সহজ স্বাস্থ্য সরঞ্জাম।',
+    checking: 'দেখা হচ্ছে…',
+    signUp: 'আপনার অ্যাকাউন্ট খুলুন',
+    openCircle: 'পরিবারের সার্কেল খুলুন',
+    goHome: 'হোমে যান',
+    openApp: 'Chalega Kolkata অ্যাপে খুলুন',
+    continueWeb: (action: string) => `ওয়েবে: ${action}`,
+    appNote: 'অ্যাপ আছে? “অ্যাপে খুলুন” এই আমন্ত্রণটি সেখানে নিয়ে যাবে।',
+  },
+  share: {
+    button: 'আমার সপ্তাহ শেয়ার করুন',
+    week: (p: { bars: string; total: string; goalDays: number; streak: number; link: string }) =>
+      `Chalega Kolkata-য় আমার হাঁটার সপ্তাহ 🚶\n\n${p.bars}\n${p.total} পা · 7 দিনের মধ্যে ${p.goalDays} দিন লক্ষ্য পূরণ · টানা ${p.streak} দিন\n\nআমার সঙ্গে হাঁটুন: ${p.link}`,
+  },
   more: {
     title: 'আরও',
     guestTitle: 'আপনি অতিথি হিসেবে দেখছেন',

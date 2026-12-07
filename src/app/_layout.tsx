@@ -181,12 +181,15 @@ export default function RootLayout() {
   // The privacy policy and terms must be readable before signing up, and on
   // the website for the app stores.
   const isLegalRoute = pathname === '/privacy' || pathname === '/terms';
+  // Invite links must show who invited you and keep the code, before sign-up.
+  const isInviteRoute = pathname === '/invite';
 
   if (
     !session &&
     !guestMode &&
     !isDeliveryRoute &&
     !isLegalRoute &&
+    !isInviteRoute &&
     pathname !== '/auth' &&
     pathname !== '/reset-password'
   ) {

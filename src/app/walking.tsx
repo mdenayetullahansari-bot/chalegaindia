@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pedometer } from 'expo-sensors';
-import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -19,6 +19,7 @@ import {
 } from '@/lib/healthConnect';
 import { keepWalkNudgesFresh } from '@/lib/walkNudges';
 import { stepStreak } from '@/lib/stepStreak';
+import { myInviteLink, weekBars } from '@/lib/weekShare';
 import { useT } from '@/lib/i18n';
 import {
   AppText,
@@ -319,6 +320,23 @@ export default function WalkingScreen() {
       return () => clearInterval(interval);
     }, []),
   );
+
+  /* Share my week: text with a small bar chart and the person's invite link. */
+  const shareWeek = async () => {
+    try {
+      await Share.share({
+        message: t.share.week({
+          bars: weekBars(week.map((d) => d.steps)),
+          total: fmt(weekTotal),
+          goalDays: daysOnGoal,
+          streak: displayStreak,
+          link: await myInviteLink(),
+        }),
+      });
+    } catch (e) {
+      console.log('Week sharing failed:', e);
+    }
+  };
 
   /* Walk nudges: moved forward once a day, quiet for the rest of today once the goal is reached. */
   useEffect(() => {
@@ -892,6 +910,16 @@ export default function WalkingScreen() {
               <AppText variant="caption" tone="muted" style={styles.mt8}>
                 {streakInfo.restUsedRecently ? t.streak.restUsed : t.streak.restFree}
               </AppText>
+            ) : null}
+            {history !== null ? (
+              <Button
+                label={t.share.button}
+                icon="share-social-outline"
+                variant="secondary"
+                size="sm"
+                onPress={shareWeek}
+                style={styles.mt12}
+              />
             ) : null}
 
             <View

@@ -265,6 +265,33 @@ export const en = {
     needTwo: 'The family goal starts when at least 2 people share their steps.',
     progressLabel: (pct: number): string => `${pct}% of the family goal`,
   },
+  invite: {
+    title: 'You’re invited',
+    friendTitle: 'Walk with a friend on Chalega Kolkata',
+    familyTitle: 'Join your family’s health circle',
+    friendBody: 'A friend invited you to walk, earn points and look after your health with Chalega Kolkata.',
+    familyBody: (code: string): string =>
+      `Your family invited you to their health circle. Sign in, then tap “Join circle”: the code ${code} is filled in for you.`,
+    plainBody: 'Walk every day, earn points and look after your health with Chalega Kolkata.',
+    codeSaved: (code: string): string => `Invite code ${code} is saved. It’s added when you create your account.`,
+    alreadyMember: 'You already have an account, so the invite code isn’t needed. Invite codes are for new members.',
+    whatTitle: 'What you get',
+    what1: 'Count your steps and keep a daily walking streak.',
+    what2: 'Earn Chalega Points for walking and daily missions.',
+    what3: 'Simple health tools in English, বাংলা and हिन्दी.',
+    checking: 'Checking…',
+    signUp: 'Create your account',
+    openCircle: 'Open Family circle',
+    goHome: 'Go to Home',
+    openApp: 'Open in the Chalega Kolkata app',
+    continueWeb: (action: string): string => `${action} on the web`,
+    appNote: 'Have the app? “Open in the app” takes this invite there.',
+  },
+  share: {
+    button: 'Share my week',
+    week: (p: { bars: string; total: string; goalDays: number; streak: number; link: string }): string =>
+      `My walking week on Chalega Kolkata 🚶\n\n${p.bars}\n${p.total} steps · goal met ${p.goalDays} of 7 days · ${p.streak}-day streak\n\nWalk with me: ${p.link}`,
+  },
   more: {
     title: 'More',
     guestTitle: 'You’re exploring as a guest',

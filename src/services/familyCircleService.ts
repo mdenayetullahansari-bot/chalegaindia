@@ -8,6 +8,7 @@
  * Members see each other's steps today, step goal, walking streak and
  * whether today's check-in is done, only while that person's sharing is on.
  */
+import { inviteLink } from '@/lib/invite';
 import { supabase } from '@/lib/supabase';
 
 export type MyCircle = {
@@ -107,5 +108,10 @@ export async function newInviteCode(): Promise<string> {
 
 /** Text for the share sheet when inviting someone. */
 export const inviteText = (circleName: string, code: string) =>
-  `Join our family health circle "${circleName}" on Chalega Kolkata so we can cheer each other on. ` +
-  `Open Chalega Kolkata → More → Family Health Circle and enter the code ${code}.`;
+  `Join our family health circle "${circleName}" on Chalega Kolkata so we can cheer each other on.
+
+` +
+  `Tap to join: ${inviteLink({ family: code })}
+
+` +
+  `Or open Chalega Kolkata → More → Family Health Circle and enter the code ${code}.`;
