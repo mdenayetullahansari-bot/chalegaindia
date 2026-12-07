@@ -1,12 +1,13 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { confirmDestructive } from '@/lib/confirm';
 import { FEATURES } from '@/lib/features';
 import { useT } from '@/lib/i18n';
+import { cleanInviteCode, takePendingFamilyCode } from '@/lib/invite';
 import { supabase } from '@/lib/supabase';
 import {
   CircleMember,
@@ -61,7 +62,13 @@ function FamilyCircle() {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; tone: 'danger' | 'success' } | null>(null);
   const [name, setName] = useState('');
-  const [code, setCode] = useState('');
+  // An invite link (/invite?family=CODE) fills in the code; joining still needs a tap.
+  const params = useLocalSearchParams<{ code?: string }>();
+  const linkCode = cleanInviteCode(params.code);
+  const [code, setCode] = useState(linkCode ?? '');
+  useEffect(() => {
+    if (linkCode) setCode(linkCode);
+  }, [linkCode]);
 
   const load = useCallback(async () => {
     try {
@@ -73,6 +80,11 @@ function FamilyCircle() {
       const mine = await getMyCircle();
       setCircle(mine);
       setMembers(mine ? await listMembers() : []);
+      if (!mine) {
+        // A family invite opened before signing up.
+        const pending = await takePendingFamilyCode();
+        if (pending) setCode((c) => c || pending);
+      }
       setStatus('ready');
     } catch (e) {
       console.log('Family circle load error:', e);

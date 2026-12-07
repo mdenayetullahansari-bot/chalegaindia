@@ -271,6 +271,33 @@ export const hi: Strings = {
     needTwo: 'कम से कम 2 लोग अपने कदम साझा करें, तब परिवार लक्ष्य शुरू होगा।',
     progressLabel: (pct: number) => `परिवार लक्ष्य का ${pct}%`,
   },
+  invite: {
+    title: 'आपको न्योता',
+    friendTitle: 'Chalega Kolkata पर दोस्त के साथ चलें',
+    familyTitle: 'अपने परिवार के सेहत सर्कल से जुड़ें',
+    friendBody: 'एक दोस्त ने आपको Chalega Kolkata पर चलने, पॉइंट कमाने और अपनी सेहत का ध्यान रखने के लिए बुलाया है।',
+    familyBody: (code: string) =>
+      `आपके परिवार ने आपको अपने सेहत सर्कल में बुलाया है। साइन इन करें, फिर “Join circle” पर टैप करें: कोड ${code} पहले से भरा होगा।`,
+    plainBody: 'Chalega Kolkata के साथ रोज़ चलें, पॉइंट कमाएँ और अपनी सेहत का ध्यान रखें।',
+    codeSaved: (code: string) => `न्योता कोड ${code} सेव हो गया है। खाता बनाते समय यह जुड़ जाएगा।`,
+    alreadyMember: 'आपका खाता पहले से है, इसलिए न्योता कोड की ज़रूरत नहीं। न्योता कोड सिर्फ़ नए सदस्यों के लिए हैं।',
+    whatTitle: 'आपको क्या मिलेगा',
+    what1: 'अपने कदम गिनें और रोज़ चलने का सिलसिला बनाए रखें।',
+    what2: 'चलने और रोज़ के मिशन के लिए Chalega Points कमाएँ।',
+    what3: 'English, বাংলা और हिन्दी में आसान सेहत टूल।',
+    checking: 'देखा जा रहा है…',
+    signUp: 'अपना खाता बनाएँ',
+    openCircle: 'परिवार सर्कल खोलें',
+    goHome: 'होम पर जाएँ',
+    openApp: 'Chalega Kolkata ऐप में खोलें',
+    continueWeb: (action: string) => `वेब पर: ${action}`,
+    appNote: 'ऐप है? “ऐप में खोलें” यह न्योता वहाँ ले जाएगा।',
+  },
+  share: {
+    button: 'मेरा हफ़्ता साझा करें',
+    week: (p: { bars: string; total: string; goalDays: number; streak: number; link: string }) =>
+      `Chalega Kolkata पर मेरा चलने का हफ़्ता 🚶\n\n${p.bars}\n${p.total} कदम · 7 में से ${p.goalDays} दिन लक्ष्य पूरा · लगातार ${p.streak} दिन\n\nमेरे साथ चलें: ${p.link}`,
+  },
   more: {
     title: 'और',
     guestTitle: 'आप मेहमान के रूप में देख रहे हैं',

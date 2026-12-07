@@ -3,6 +3,7 @@ import { Alert, Share, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { inviteLink } from '@/lib/invite';
 
 import {
   getMyReferralCode,
@@ -75,9 +76,7 @@ export default function ReferralScreen() {
     }
 
     try {
-      const referralLink =
-        'https://chalegaindia.vercel.app/auth?ref=' +
-        encodeURIComponent(referralCode);
+      const referralLink = inviteLink({ ref: referralCode });
 
       await Share.share({
         message:
