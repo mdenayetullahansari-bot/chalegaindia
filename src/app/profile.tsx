@@ -3,6 +3,7 @@ import { Image, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useT } from '@/lib/i18n';
+import { stepStreakFromRows } from '@/lib/stepStreak';
 import { supabase } from '@/lib/supabase';
 import {
   AppText,
@@ -131,14 +132,8 @@ export default function ProfileScreen() {
         byDate.set(row.step_date, Math.max(0, Number(row.steps) || 0));
       }
       setSteps(byDate.get(toDateKey(today)) ?? 0);
-
-      let run = 0;
-      const cursor = new Date();
-      while ((byDate.get(toDateKey(cursor)) ?? 0) > 0) {
-        run += 1;
-        cursor.setDate(cursor.getDate() - 1);
-      }
-      setStreak(run);
+      // One rest day a week, same as Home and Walk (src/lib/stepStreak.ts).
+      setStreak(stepStreakFromRows(stepRows ?? [], toDateKey(today)).days);
     } catch (error) {
       console.warn('[PROFILE] Profile load error:', error);
       setLoadError(true);
