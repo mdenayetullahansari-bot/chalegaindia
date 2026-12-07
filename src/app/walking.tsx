@@ -17,6 +17,7 @@ import {
   readTodayStepsFromHealthConnect,
   type HealthConnectStatus,
 } from '@/lib/healthConnect';
+import { keepWalkNudgesFresh } from '@/lib/walkNudges';
 import { useT } from '@/lib/i18n';
 import {
   AppText,
@@ -327,6 +328,11 @@ export default function WalkingScreen() {
       return () => clearInterval(interval);
     }, []),
   );
+
+  /* Walk nudges: moved forward once a day, quiet for the rest of today once the goal is reached. */
+  useEffect(() => {
+    void keepWalkNudgesFresh(todayComplete);
+  }, [todayComplete]);
 
   /* Automatic walking mission completion when the goal is reached. */
   useEffect(() => {

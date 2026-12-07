@@ -130,3 +130,44 @@ export async function readTodayStepsFromHealthConnect(): Promise<number | null> 
     return null;
   }
 }
+
+/**
+ * The apps that wrote today's steps into Health Connect (Android package
+ * names, e.g. a watch's phone app), or null when not connected or the read
+ * fails. Used by "Connect your watch" to show where steps come from.
+ */
+export async function readTodayStepSources(): Promise<string[] | null> {
+  const HC = loadHealthConnect();
+  if (!HC) return null;
+  try {
+    if (!(await wantsSync())) return null;
+    if ((await ready(HC)) !== 'ok') return null;
+    if (!(await hasStepsPermission(HC))) return null;
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const result = await HC.aggregateRecord({
+      recordType: 'Steps',
+      timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: new Date().toISOString() },
+    });
+    return Array.isArray(result.dataOrigins) ? result.dataOrigins.filter((x) => typeof x === 'string') : [];
+  } catch (e) {
+    console.log('Health Connect sources read failed:', e);
+    return null;
+  }
+}
+
+/** Friendly names for the phone apps of common watches and step counters. */
+const KNOWN_SOURCES: Record<string, string> = {
+  'com.sec.android.app.shealth': 'Samsung Health',
+  'com.garmin.android.apps.connectmobile': 'Garmin Connect',
+  'com.fitbit.FitbitMobile': 'Fitbit',
+  'com.google.android.apps.fitness': 'Google Fit',
+  'com.google.android.apps.healthdata': 'Health Connect',
+  'com.xiaomi.wearable': 'Mi Fitness',
+  'com.huami.watch.hmwatchmanager': 'Zepp (Amazfit)',
+};
+
+/** "com.sec.android.app.shealth" -> "Samsung Health"; unknown names are shown as they are. */
+export function stepSourceName(packageName: string): string {
+  return KNOWN_SOURCES[packageName] ?? packageName;
+}

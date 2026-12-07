@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { localUserId } from '@/lib/localUser';
 import { useT, type Strings } from '@/lib/i18n';
 import { readTodayStepsFromHealthConnect } from '@/lib/healthConnect';
+import { keepWalkNudgesFresh } from '@/lib/walkNudges';
 import { syncDailySteps } from '@/services/dailyStepsService';
 import { AajKolkataCard } from '@/components/home/AajKolkataCard';
 import { FEATURES } from '@/lib/features';
@@ -284,6 +285,8 @@ export default function HomeScreen() {
     try {
       const next = await fetchHomeData();
       setData(next);
+      // Moves walk nudges forward once a day and quiets them once today's goal is reached.
+      void keepWalkNudgesFresh(next.steps >= (next.goal > 0 ? next.goal : 4000));
       setStatus('ready');
       setStaleSince(null);
       hasLoaded.current = true;

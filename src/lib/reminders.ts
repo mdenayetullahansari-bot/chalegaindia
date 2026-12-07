@@ -5,11 +5,12 @@
  */
 import { cancelAllCareReminders, restoreCareReminders } from '@/lib/healthReminders';
 import { cancelAllMedicineReminders, restoreMedicineReminders } from '@/lib/medicineReminders';
+import { cancelAllWalkNudges, restoreWalkNudges } from '@/lib/walkNudges';
 
 export async function cancelAllReminders(): Promise<void> {
-  await Promise.all([cancelAllMedicineReminders(), cancelAllCareReminders()]);
+  await Promise.all([cancelAllMedicineReminders(), cancelAllCareReminders(), cancelAllWalkNudges()]);
 }
 
 export async function restoreAllReminders(): Promise<void> {
-  await Promise.all([restoreMedicineReminders(), restoreCareReminders()]);
+  await Promise.all([restoreMedicineReminders(), restoreCareReminders(), restoreWalkNudges()]);
 }
