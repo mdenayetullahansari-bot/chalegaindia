@@ -21,7 +21,8 @@ export type KolkataWeather = {
   temperature: number;
   feelsLike: number;
   humidity: number;
-  condition: string;
+  /** Key into the translated condition names (t.aaj.conditions). */
+  condition: WeatherCondition;
   icon: 'sunny' | 'partly-sunny' | 'cloudy' | 'rainy' | 'thunderstorm' | 'cloudy-night' | 'moon';
   rainChanceNext3h: number;
   heatWarning: boolean;
@@ -29,17 +30,28 @@ export type KolkataWeather = {
   fetchedAt: number;
 };
 
+export type WeatherCondition =
+  | 'clearSky'
+  | 'clearNight'
+  | 'partlyCloudy'
+  | 'overcast'
+  | 'foggy'
+  | 'rain'
+  | 'rainShowers'
+  | 'thunderstorm'
+  | 'cloudy';
+
 let cache: KolkataWeather | null = null;
 
 const describe = (code: number, isDay: boolean): Pick<KolkataWeather, 'condition' | 'icon'> => {
-  if (code === 0) return { condition: isDay ? 'Clear sky' : 'Clear night', icon: isDay ? 'sunny' : 'moon' };
-  if (code <= 2) return { condition: 'Partly cloudy', icon: isDay ? 'partly-sunny' : 'cloudy-night' };
-  if (code === 3) return { condition: 'Overcast', icon: 'cloudy' };
-  if (code === 45 || code === 48) return { condition: 'Foggy', icon: 'cloudy' };
-  if (code >= 51 && code <= 67) return { condition: 'Rain', icon: 'rainy' };
-  if (code >= 80 && code <= 82) return { condition: 'Rain showers', icon: 'rainy' };
-  if (code >= 95) return { condition: 'Thunderstorm', icon: 'thunderstorm' };
-  return { condition: 'Cloudy', icon: 'cloudy' };
+  if (code === 0) return { condition: isDay ? 'clearSky' : 'clearNight', icon: isDay ? 'sunny' : 'moon' };
+  if (code <= 2) return { condition: 'partlyCloudy', icon: isDay ? 'partly-sunny' : 'cloudy-night' };
+  if (code === 3) return { condition: 'overcast', icon: 'cloudy' };
+  if (code === 45 || code === 48) return { condition: 'foggy', icon: 'cloudy' };
+  if (code >= 51 && code <= 67) return { condition: 'rain', icon: 'rainy' };
+  if (code >= 80 && code <= 82) return { condition: 'rainShowers', icon: 'rainy' };
+  if (code >= 95) return { condition: 'thunderstorm', icon: 'thunderstorm' };
+  return { condition: 'cloudy', icon: 'cloudy' };
 };
 
 /** A walk is comfortable when it feels 30°C or cooler with a low chance of rain. */

@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { formatHour, getKolkataWeather, KolkataWeather } from '@/lib/weather';
+import { getKolkataWeather, KolkataWeather } from '@/lib/weather';
+import { useLanguage, useT, type Strings } from '@/lib/i18n';
 import { AppText, Card, Skeleton, StatusPill, colors, radius, space, tones } from '@/ui';
 
 /** Short, original thoughts for the day, in Bengali with an English line. */
@@ -24,8 +25,10 @@ const thoughtForToday = () => {
   return THOUGHTS[dayOfYear % THOUGHTS.length];
 };
 
-const todayLabel = () =>
-  new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+const todayLabel = (t: Strings) => {
+  const d = new Date();
+  return t.dates.longDay(t.dates.weekdays[d.getDay()], d.getDate(), t.dates.months[d.getMonth()]);
+};
 
 /**
  * "Aaj Kolkata": today's weather, the most comfortable time to walk and a
@@ -33,6 +36,8 @@ const todayLabel = () =>
  * reached the card still shows the date and the thought.
  */
 export function AajKolkataCard() {
+  const t = useT();
+  const language = useLanguage();
   const [weather, setWeather] = useState<KolkataWeather | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const thought = thoughtForToday();
@@ -60,14 +65,14 @@ export function AajKolkataCard() {
   const walkNowish = walk && !walk.tomorrow && walk.hour <= new Date().getHours();
 
   return (
-    <Card style={styles.card} accessibilityLabel="Aaj Kolkata, today's weather and best time to walk">
+    <Card style={styles.card} accessibilityLabel={t.aaj.cardLabel}>
       <View style={styles.headerRow}>
         <View style={styles.flex}>
           <AppText variant="overline" tone="primary">
-            Aaj Kolkata
+            {t.aaj.title}
           </AppText>
           <AppText variant="caption" tone="muted" style={styles.mt2}>
-            {todayLabel()}
+            {todayLabel(t)}
           </AppText>
         </View>
         {state === 'ready' && weather ? (
@@ -90,7 +95,7 @@ export function AajKolkataCard() {
       {state === 'ready' && weather ? (
         <>
           <AppText variant="caption" tone="muted" style={styles.mt4}>
-            {weather.condition} · Feels like {weather.feelsLike}° · Humidity {weather.humidity}%
+            {t.aaj.weatherLine(t.aaj.conditions[weather.condition], weather.feelsLike, weather.humidity)}
           </AppText>
 
           {walk ? (
@@ -99,11 +104,11 @@ export function AajKolkataCard() {
               <View style={styles.flex}>
                 <AppText variant="bodyStrong">
                   {walkNowish
-                    ? 'Good time to walk now'
-                    : `Best time to walk: ${walk.tomorrow ? 'tomorrow ' : ''}${formatHour(walk.hour)}`}
+                    ? t.aaj.walkNow
+                    : t.aaj.bestTime(t.dates.hour(walk.hour), walk.tomorrow)}
                 </AppText>
                 <AppText variant="caption" tone="muted">
-                  Feels like {walk.feelsLike}°, {walk.rainChance}% chance of rain
+                  {t.aaj.walkDetail(walk.feelsLike, walk.rainChance)}
                 </AppText>
               </View>
             </View>
@@ -112,10 +117,10 @@ export function AajKolkataCard() {
           {weather.heatWarning || weather.rainChanceNext3h >= 60 ? (
             <View style={styles.pills}>
               {weather.heatWarning ? (
-                <StatusPill label="Very hot: walk early, carry water" tone="warning" icon="sunny" />
+                <StatusPill label={t.aaj.veryHot} tone="warning" icon="sunny" />
               ) : null}
               {weather.rainChanceNext3h >= 60 ? (
-                <StatusPill label="Rain likely soon" tone="info" icon="umbrella" />
+                <StatusPill label={t.aaj.rainSoon} tone="info" icon="umbrella" />
               ) : null}
             </View>
           ) : null}
@@ -124,15 +129,17 @@ export function AajKolkataCard() {
 
       {state === 'error' ? (
         <AppText variant="caption" tone="subtle" style={styles.mt4}>
-          Weather isn’t available right now.
+          {t.aaj.noWeather}
         </AppText>
       ) : null}
 
       <View style={styles.thought}>
         <AppText variant="bodyStrong">{thought.bn}</AppText>
-        <AppText variant="caption" tone="muted">
-          {thought.en}
-        </AppText>
+        {language === 'en' ? (
+          <AppText variant="caption" tone="muted">
+            {thought.en}
+          </AppText>
+        ) : null}
       </View>
     </Card>
   );

@@ -17,6 +17,7 @@ import {
   readTodayStepsFromHealthConnect,
   type HealthConnectStatus,
 } from '@/lib/healthConnect';
+import { useT } from '@/lib/i18n';
 import {
   AppText,
   Button,
@@ -64,8 +65,7 @@ const toDateKey = (d: Date) =>
 const getTodayKey = () => toDateKey(new Date());
 
 /** The last seven days (oldest first), labelled with weekday initials. */
-const buildWeek = (stepsByDate: Map<string, number>): DayData[] => {
-  const labels = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const buildWeek = (stepsByDate: Map<string, number>, labels: string[]): DayData[] => {
   const today = new Date();
   const days: DayData[] = [];
 
@@ -103,6 +103,7 @@ const streakFromSteps = (stepsByDate: Map<string, number>) => {
 
 export default function WalkingScreen() {
   const router = useRouter();
+  const t = useT();
 
   const [steps, setSteps] = useState(0);
   const [goal, setGoal] = useState(DAILY_GOAL);
@@ -139,13 +140,14 @@ export default function WalkingScreen() {
   const activeMinutes = Math.round(steps / 100);
 
   const levelInfo = useMemo(() => getLevel(points), [points]);
+  const levelName = t.walk.levelNames[levelInfo.level - 1] ?? levelInfo.name;
 
   const week = useMemo(() => {
     const map = new Map(history ?? []);
     // Show live steps for today even before the next server sync lands.
     map.set(getTodayKey(), Math.max(map.get(getTodayKey()) ?? 0, steps));
-    return buildWeek(map);
-  }, [history, steps]);
+    return buildWeek(map, t.dates.weekdayInitials);
+  }, [history, steps, t]);
 
   const displayStreak = useMemo(() => {
     const map = new Map(history ?? []);
@@ -293,11 +295,11 @@ export default function WalkingScreen() {
       if (status === 'connected') {
         await pullHealthConnectSteps();
       } else if (status === 'not_connected') {
-        Alert.alert('Not connected', 'Chalega needs permission to read your steps in Health Connect.');
+        Alert.alert(t.walk.hcNotConnectedTitle, t.walk.hcNotConnectedBody);
       }
     } catch (e) {
       console.log('Health Connect connect failed:', e);
-      Alert.alert('Health Connect', 'Could not connect right now. Please try again.');
+      Alert.alert(t.walk.hcErrorTitle, t.walk.hcErrorBody);
     } finally {
       setHcBusy(false);
     }
@@ -450,9 +452,7 @@ export default function WalkingScreen() {
 
       // Only announce when the mission reward was newly awarded by the server.
       if (missionResult.awarded) {
-        setNotice(
-          `Walking mission complete. The server added +${WALK_MISSION_POINTS} mission points and today’s streak reward to your balance.`,
-        );
+        setNotice(t.walk.missionNotice(WALK_MISSION_POINTS));
       }
       return true;
     } catch (error) {
@@ -490,10 +490,7 @@ export default function WalkingScreen() {
       setPedometerAvailable(available);
 
       if (!available) {
-        Alert.alert(
-          'Step tracking unavailable',
-          'Your phone does not currently provide step data to Chalega.',
-        );
+        Alert.alert(t.walk.unavailableTitle, t.walk.unavailableBody);
         return;
       }
 
@@ -501,10 +498,7 @@ export default function WalkingScreen() {
 
       if (!permission.granted) {
         setPedometerPermission(false);
-        Alert.alert(
-          'Permission needed',
-          'Please allow physical activity access so Chalega can count your steps.',
-        );
+        Alert.alert(t.walk.permissionTitle, t.walk.permissionBody);
         return;
       }
 
@@ -519,10 +513,7 @@ export default function WalkingScreen() {
       await saveWalkingData(baseSteps, goal, streak);
     } catch (error) {
       console.log('Pedometer error:', error);
-      Alert.alert(
-        'Step tracking error',
-        'Chalega could not access your step data right now. Please try again.',
-      );
+      Alert.alert(t.walk.errorTitle, t.walk.errorBody);
     }
   };
 
@@ -558,7 +549,7 @@ export default function WalkingScreen() {
     } catch (error) {
       console.log('Could not save step goal:', error);
       setGoal(previous);
-      Alert.alert('Goal not saved', 'Please check your connection and try again.');
+      Alert.alert(t.walk.goalNotSaved, t.walk.goalNotSavedBody);
     } finally {
       setSavingGoal(false);
     }
@@ -574,10 +565,7 @@ export default function WalkingScreen() {
     const ok = await completeWalkMissionIfNeeded();
     setClaiming(false);
     if (!ok) {
-      Alert.alert(
-        'Reward not claimed yet',
-        'Please make sure you are signed in and connected, then try again.',
-      );
+      Alert.alert(t.walk.notClaimedTitle, t.walk.notClaimedBody);
     }
   };
 
@@ -649,20 +637,20 @@ export default function WalkingScreen() {
 
   const sensorLine =
     pedometerAvailable === false
-      ? 'Step sensor isn’t available on this device'
+      ? t.walk.sensorUnavailable
       : tracking && pedometerPermission
-        ? 'Counting your steps live'
-        : 'Tap start to count steps with your phone';
+        ? t.walk.countingLive
+        : t.walk.tapStart;
 
   return (
     <Screen>
       <PageTitle
         eyebrow="Chalega Kolkata"
-        title="Walk"
+        title={t.walk.title}
         right={
           <Card
             onPress={() => router.push('/points-activity')}
-            accessibilityLabel={`${points === null ? 'Loading' : fmt(points)} Chalega Points. Open points activity`}
+            accessibilityLabel={t.walk.pointsLabel(points === null ? t.walk.loading : fmt(points))}
             padded={false}
             style={styles.pointsChip}
           >
@@ -671,7 +659,7 @@ export default function WalkingScreen() {
               {points === null ? '—' : fmt(points)}
             </AppText>
             <AppText variant="caption" tone="muted">
-              pts
+              {t.walk.pts}
             </AppText>
           </Card>
         }
@@ -681,7 +669,7 @@ export default function WalkingScreen() {
       <Card variant="hero" style={styles.hero}>
         <View style={styles.rowBetween}>
           <AppText variant="overline" tone="onDarkMuted">
-            Today
+            {t.walk.today}
           </AppText>
           <View style={styles.livePill}>
             <View
@@ -691,7 +679,7 @@ export default function WalkingScreen() {
               ]}
             />
             <AppText variant="caption" tone="onDark" style={styles.bold}>
-              {tracking ? 'Tracking' : 'Paused'}
+              {tracking ? t.walk.tracking : t.walk.paused}
             </AppText>
           </View>
         </View>
@@ -701,7 +689,7 @@ export default function WalkingScreen() {
             {fmt(steps)}
           </AppText>
           <AppText tone="onDarkMuted" style={styles.semibold}>
-            / {fmt(goal)} steps
+            {t.walk.ofGoal(fmt(goal))}
           </AppText>
         </View>
 
@@ -710,12 +698,12 @@ export default function WalkingScreen() {
           color={todayComplete ? palette.limeBright : palette.tealBright}
           track={palette.midnight3}
           height={10}
-          accessibilityLabel="Daily step goal progress"
+          accessibilityLabel={t.walk.goalProgress}
         />
 
         <View style={[styles.rowBetween, styles.mt12]}>
           <AppText tone="onDarkMuted">
-            {todayComplete ? 'Daily goal reached. Well walked!' : `${fmt(remainingSteps)} steps to go`}
+            {todayComplete ? t.walk.goalReached : t.walk.stepsToGo(fmt(remainingSteps))}
           </AppText>
           <AppText variant="caption" tone="onDarkAccent" style={styles.bold}>
             {Math.round(progress * 100)}%
@@ -723,13 +711,13 @@ export default function WalkingScreen() {
         </View>
 
         <Button
-          label={tracking ? 'Pause tracking' : 'Start walking'}
+          label={tracking ? t.walk.pauseTracking : t.walk.startWalking}
           icon={tracking ? 'pause' : 'play'}
           variant="onDark"
           fullWidth
           onPress={startTracking}
           style={styles.mt16}
-          accessibilityHint="Uses your phone's step sensor"
+          accessibilityHint={t.walk.sensorHint}
         />
 
         <AppText variant="caption" tone="onDarkMuted" align="center" style={styles.mt8}>
@@ -742,16 +730,14 @@ export default function WalkingScreen() {
           <View style={styles.rowGap}>
             <IconBadge name="fitness" tone="success" />
             <View style={styles.flex}>
-              <AppText variant="bodyStrong">Count steps from Health Connect</AppText>
+              <AppText variant="bodyStrong">{t.walk.hcTitle}</AppText>
               <AppText variant="caption" tone="muted">
-                {hcStatus === 'needs_update'
-                  ? 'Install or update Health Connect to use steps from Google Fit, Samsung Health or your watch.'
-                  : 'Use steps from Google Fit, Samsung Health or your watch, even when Chalega is closed. Chalega only reads steps.'}
+                {hcStatus === 'needs_update' ? t.walk.hcNeedsUpdate : t.walk.hcBody}
               </AppText>
             </View>
           </View>
           <Button
-            label={hcStatus === 'needs_update' ? 'Get Health Connect' : 'Connect'}
+            label={hcStatus === 'needs_update' ? t.walk.hcGet : t.walk.hcConnect}
             variant="secondary"
             fullWidth
             loading={hcBusy}
@@ -767,11 +753,11 @@ export default function WalkingScreen() {
         <View style={[styles.rowGap, styles.mt12]}>
           <Ionicons name="checkmark-circle" size={18} color={colors.success} />
           <AppText variant="caption" tone="muted" style={styles.flex}>
-            Also using today’s steps from Health Connect
+            {t.walk.hcConnected}
           </AppText>
           <Pressable onPress={disconnectHc} accessibilityRole="button" hitSlop={12}>
             <AppText variant="caption" tone="primary" style={styles.bold}>
-              Turn off
+              {t.walk.hcTurnOff}
             </AppText>
           </Pressable>
         </View>
@@ -785,7 +771,7 @@ export default function WalkingScreen() {
             <Pressable
               onPress={() => setNotice(null)}
               accessibilityRole="button"
-              accessibilityLabel="Dismiss"
+              accessibilityLabel={t.walk.dismiss}
               hitSlop={12}
             >
               <Ionicons name="close" size={20} color={colors.textMuted} />
@@ -815,19 +801,18 @@ export default function WalkingScreen() {
 
       {/* Estimates */}
       <View style={styles.statRow}>
-        <Stat label="Distance" icon="navigate" tone="info" value={distanceKm} hint="km" />
-        <Stat label="Active" icon="time" tone="success" value={fmt(activeMinutes)} hint="minutes" />
-        <Stat label="Energy" icon="flame" tone="points" value={fmt(calories)} hint="kcal" />
+        <Stat label={t.walk.distance} icon="navigate" tone="info" value={distanceKm} hint={t.walk.km} />
+        <Stat label={t.walk.active} icon="time" tone="success" value={fmt(activeMinutes)} hint={t.walk.minutes} />
+        <Stat label={t.walk.energy} icon="flame" tone="points" value={fmt(calories)} hint={t.walk.kcal} />
       </View>
       <AppText variant="caption" tone="subtle" style={styles.mt8}>
-        Distance, time and energy are rough estimates from your step count, not
-        medical measurements.
+        {t.walk.estimatesNote}
       </AppText>
 
       {/* Mission */}
       <SectionHeader
-        title="Walking mission"
-        actionLabel="All missions"
+        title={t.walk.missionSection}
+        actionLabel={t.walk.allMissions}
         onAction={() => router.push('/missions')}
       />
       <Card>
@@ -837,20 +822,20 @@ export default function WalkingScreen() {
             tone={walkMissionComplete ? 'success' : 'primary'}
           />
           <View style={styles.flex}>
-            <AppText variant="subheading">Reach {fmt(WALK_MISSION_GOAL)} steps</AppText>
+            <AppText variant="subheading">{t.walk.reachSteps(fmt(WALK_MISSION_GOAL))}</AppText>
             <AppText variant="caption" tone="muted">
               {walkMissionComplete
-                ? 'Completed today'
-                : `+${WALK_MISSION_POINTS} Chalega Points when complete`}
+                ? t.walk.completedToday
+                : t.walk.pointsWhenComplete(WALK_MISSION_POINTS)}
             </AppText>
           </View>
           <StatusPill
             label={
               walkMissionComplete
-                ? 'Done'
+                ? t.walk.done
                 : missionRemaining === 0
-                  ? 'Ready'
-                  : `${fmt(missionRemaining)} left`
+                  ? t.walk.ready
+                  : t.walk.left(fmt(missionRemaining))
             }
             tone={walkMissionComplete ? 'success' : missionRemaining === 0 ? 'points' : 'neutral'}
           />
@@ -859,12 +844,12 @@ export default function WalkingScreen() {
           <ProgressBar
             value={Math.min(steps / WALK_MISSION_GOAL, 1)}
             color={walkMissionComplete ? colors.success : colors.primary}
-            accessibilityLabel="Walking mission progress"
+            accessibilityLabel={t.walk.missionProgress}
           />
         </View>
         {!walkMissionComplete && missionRemaining === 0 ? (
           <Button
-            label="Claim mission reward"
+            label={t.walk.claim}
             icon="gift"
             fullWidth
             loading={claiming}
@@ -875,13 +860,13 @@ export default function WalkingScreen() {
       </Card>
 
       {/* Week */}
-      <SectionHeader title="Last 7 days" />
+      <SectionHeader title={t.walk.last7} />
       <Card>
         {historyError ? (
           <ErrorState
             compact
-            title="History unavailable"
-            message="We couldn’t load your recent days."
+            title={t.walk.historyUnavailable}
+            message={t.walk.historyBody}
             onRetry={loadWalkingData}
           />
         ) : (
@@ -892,17 +877,17 @@ export default function WalkingScreen() {
                   {history === null ? '—' : fmt(weekTotal)}
                 </AppText>
                 <AppText variant="caption" tone="muted">
-                  steps this week
+                  {t.walk.stepsThisWeek}
                 </AppText>
               </View>
               <View style={styles.alignEnd}>
                 <StatusPill
                   icon="flame"
                   tone="streak"
-                  label={`${displayStreak} day${displayStreak === 1 ? '' : 's'} streak`}
+                  label={t.walk.streakDays(displayStreak)}
                 />
                 <AppText variant="caption" tone="muted" style={styles.mt4}>
-                  Goal met {daysOnGoal} of 7 days
+                  {t.walk.goalMetDays(daysOnGoal)}
                 </AppText>
               </View>
             </View>
@@ -910,9 +895,7 @@ export default function WalkingScreen() {
             <View
               style={styles.chart}
               accessible
-              accessibilityLabel={`Steps for the last seven days: ${week
-                .map((d) => `${fmt(d.steps)}`)
-                .join(', ')}`}
+              accessibilityLabel={t.walk.chartLabel(week.map((d) => fmt(d.steps)).join(', '))}
             >
               {week.map((d) => {
                 const h = d.steps > 0 ? Math.max((d.steps / weekMax) * 100, 6) : 2;
@@ -949,11 +932,11 @@ export default function WalkingScreen() {
             <View style={[styles.rowGap, styles.mt8]}>
               <View style={[styles.legendDot, { backgroundColor: colors.success }]} />
               <AppText variant="caption" tone="muted">
-                Goal met
+                {t.walk.goalMet}
               </AppText>
               <View style={[styles.legendDot, { backgroundColor: colors.primary }]} />
               <AppText variant="caption" tone="muted">
-                Today
+                {t.walk.todayLegend}
               </AppText>
             </View>
           </>
@@ -961,10 +944,10 @@ export default function WalkingScreen() {
 
         <View style={[styles.rowBetween, styles.goalRow]}>
           <AppText variant="caption" tone="muted">
-            Daily goal · {fmt(goal)} steps
+            {t.walk.dailyGoal(fmt(goal))}
           </AppText>
           <Button
-            label={goalPickerOpen ? 'Close' : 'Change goal'}
+            label={goalPickerOpen ? t.walk.close : t.walk.changeGoal}
             variant="ghost"
             size="sm"
             onPress={() => setGoalPickerOpen((o) => !o)}
@@ -1004,10 +987,10 @@ export default function WalkingScreen() {
       </Card>
 
       {/* Level */}
-      <SectionHeader title="Your level" />
+      <SectionHeader title={t.walk.levelSection} />
       <Card
         onPress={() => router.push('/rewards')}
-        accessibilityLabel={`Level ${levelInfo.level}, ${levelInfo.name}. Open rewards`}
+        accessibilityLabel={t.walk.levelLabel(levelInfo.level, levelName)}
       >
         <View style={styles.rowGap}>
           <View style={styles.levelBadge}>
@@ -1017,12 +1000,12 @@ export default function WalkingScreen() {
           </View>
           <View style={styles.flex}>
             <AppText variant="subheading">
-              Level {levelInfo.level} · {levelInfo.name}
+              {t.walk.levelTitle(levelInfo.level, levelName)}
             </AppText>
             <AppText variant="caption" tone="muted">
               {levelInfo.isMax
-                ? 'Top level reached'
-                : `${fmt(levelInfo.pointsToNext)} points to level ${levelInfo.level + 1}`}
+                ? t.walk.topLevel
+                : t.walk.toNextLevel(fmt(levelInfo.pointsToNext), levelInfo.level + 1)}
             </AppText>
           </View>
         </View>
@@ -1034,15 +1017,15 @@ export default function WalkingScreen() {
       {/* Compete */}
       <Card
         onPress={() => router.push('/competitions?from=walk')}
-        accessibilityLabel="Open competitions"
+        accessibilityLabel={t.walk.openCompetitions}
         style={styles.mt12}
       >
         <View style={styles.rowGap}>
           <IconBadge name="trophy" tone="streak" />
           <View style={styles.flex}>
-            <AppText variant="subheading">Walk with Kolkata</AppText>
+            <AppText variant="subheading">{t.walk.competeTitle}</AppText>
             <AppText variant="caption" tone="muted">
-              Join competitions and see how your ward is doing
+              {t.walk.competeBody}
             </AppText>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />

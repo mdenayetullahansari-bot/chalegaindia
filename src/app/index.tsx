@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { supabase } from '@/lib/supabase';
 import { localUserId } from '@/lib/localUser';
+import { useT, type Strings } from '@/lib/i18n';
 import { readTodayStepsFromHealthConnect } from '@/lib/healthConnect';
 import { syncDailySteps } from '@/services/dailyStepsService';
 import { AajKolkataCard } from '@/components/home/AajKolkataCard';
@@ -74,12 +75,12 @@ const getStreakFromSteps = (
   return streak;
 };
 
-const getGreeting = () => {
+const getGreeting = (t: Strings) => {
   const hour = new Date().getHours();
-  if (hour < 5) return 'Good evening';
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
+  if (hour < 5) return t.home.goodEvening;
+  if (hour < 12) return t.home.goodMorning;
+  if (hour < 17) return t.home.goodAfternoon;
+  return t.home.goodEvening;
 };
 
 /** Refresh while Home is visible so steps synced from Walk show up. */
@@ -235,11 +236,11 @@ async function readSavedHome(): Promise<SavedHome | null> {
 }
 
 /** "9:14 pm", or "4 Dec, 9:14 pm" for an earlier day. */
-function savedAtLabel(iso: string): string {
+function savedAtLabel(iso: string, t: Strings): string {
   const d = new Date(iso);
-  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  const time = t.dates.time(d.getHours(), d.getMinutes());
   if (d.toDateString() === new Date().toDateString()) return time;
-  return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${time}`;
+  return t.dates.shortDayTime(d.getDate(), t.dates.monthsShort[d.getMonth()], time);
 }
 
 /**
@@ -269,6 +270,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
 
 export default function HomeScreen() {
   const router = useRouter();
+  const t = useT();
 
   const [data, setData] = useState<HomeData>(EMPTY);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -339,13 +341,13 @@ export default function HomeScreen() {
             Chalega Kolkata
           </AppText>
           <AppText variant="title" accessibilityRole="header" style={styles.mt4}>
-            {getGreeting()}
+            {getGreeting(t)}
           </AppText>
         </View>
 
         <Card
           onPress={() => router.push('/rewards')}
-          accessibilityLabel={`${fmt(data.points)} Chalega Points. Open rewards`}
+          accessibilityLabel={t.home.pointsLabel(fmt(data.points))}
           padded={false}
           style={styles.pointsChip}
         >
@@ -354,7 +356,7 @@ export default function HomeScreen() {
             {status === 'ready' ? fmt(data.points) : '—'}
           </AppText>
           <AppText variant="caption" tone="muted">
-            pts
+            {t.home.pts}
           </AppText>
         </Card>
       </View>
@@ -363,13 +365,13 @@ export default function HomeScreen() {
         <Card
           variant="muted"
           onPress={onRefresh}
-          accessibilityLabel="Can't refresh right now. Tap to try again"
+          accessibilityLabel={t.home.staleLabel}
           style={styles.staleNote}
         >
           <View style={styles.rowGap}>
             <Ionicons name="cloud-offline-outline" size={18} color={colors.textMuted} />
             <AppText variant="caption" tone="muted" style={styles.flex}>
-              Can’t refresh right now. Showing your numbers from {savedAtLabel(staleSince)}. Tap to try again.
+              {t.home.stale(savedAtLabel(staleSince, t))}
             </AppText>
           </View>
         </Card>
@@ -378,8 +380,8 @@ export default function HomeScreen() {
       {status === 'error' ? (
         <Card>
           <ErrorState
-            title="We couldn't load today's progress"
-            message="Check your internet connection, then pull down or tap retry."
+            title={t.home.errorTitle}
+            message={t.home.errorBody}
             onRetry={() => {
               setStatus('loading');
               load();
@@ -392,13 +394,13 @@ export default function HomeScreen() {
           <Card variant="hero" style={styles.hero}>
             <View style={styles.heroTop}>
               <AppText variant="overline" tone="onDarkMuted">
-                Today’s walk
+                {t.home.todaysWalk}
               </AppText>
               {status === 'ready' ? (
                 <View style={styles.scorePill}>
                   <Ionicons name="heart" size={12} color={palette.tealBright} />
                   <AppText variant="caption" tone="onDark" style={styles.bold}>
-                    Health score {healthScore}
+                    {t.home.healthScore(healthScore)}
                   </AppText>
                 </View>
               ) : null}
@@ -416,7 +418,7 @@ export default function HomeScreen() {
                     {fmt(data.steps)}
                   </AppText>
                   <AppText tone="onDarkMuted" style={styles.stepsGoal}>
-                    / {fmt(goal)} steps
+                    {t.home.ofGoal(fmt(goal))}
                   </AppText>
                 </View>
 
@@ -425,19 +427,19 @@ export default function HomeScreen() {
                   color={goalReached ? palette.limeBright : palette.tealBright}
                   track={palette.midnight3}
                   height={10}
-                  accessibilityLabel="Daily step goal progress"
+                  accessibilityLabel={t.home.goalProgress}
                 />
 
                 <AppText tone="onDarkMuted" style={styles.mt12}>
                   {goalReached
-                    ? 'Daily goal reached. Well walked!'
-                    : `${fmt(remaining)} steps to go today.`}
+                    ? t.home.goalReached
+                    : t.home.stepsToGo(fmt(remaining))}
                 </AppText>
               </>
             )}
 
             <Button
-              label={goalReached ? 'View walk' : 'Start walking'}
+              label={goalReached ? t.home.viewWalk : t.home.startWalking}
               icon="walk"
               variant="onDark"
               onPress={() => router.push('/walking')}
@@ -451,17 +453,17 @@ export default function HomeScreen() {
           {/* Today at a glance */}
           <View style={styles.statRow}>
             <Stat
-              label="Streak"
+              label={t.home.streak}
               icon="flame"
               tone="streak"
-              value={status === 'loading' ? '—' : `${data.streak} ${data.streak === 1 ? 'day' : 'days'}`}
+              value={status === 'loading' ? '—' : t.home.days(data.streak)}
               onPress={() => router.push('/missions')}
             />
             <Stat
-              label="Check-in"
+              label={t.home.checkIn}
               icon={checkedInToday ? 'checkmark-circle' : 'heart-outline'}
               tone={checkedInToday ? 'success' : 'primary'}
-              value={status === 'loading' ? '—' : checkedInToday ? 'Done' : 'To do'}
+              value={status === 'loading' ? '—' : checkedInToday ? t.home.done : t.home.toDo}
               onPress={() => router.push('/daily-health-checkin')}
             />
           </View>
@@ -469,17 +471,17 @@ export default function HomeScreen() {
           {/* Hydration */}
           <Card
             onPress={() => router.push('/daily-health-checkin')}
-            accessibilityLabel={`Water: ${data.water} of ${WATER_TARGET} glasses. Update in health check-in`}
+            accessibilityLabel={t.home.waterLabel(data.water, WATER_TARGET)}
             style={styles.mt12}
           >
             <View style={styles.rowBetween}>
               <View style={styles.rowGap}>
                 <Ionicons name="water" size={18} color={colors.info} />
-                <AppText variant="bodyStrong">Water today</AppText>
+                <AppText variant="bodyStrong">{t.home.waterToday}</AppText>
               </View>
               <AppText variant="bodyStrong" style={styles.tabular}>
                 {data.water}/{WATER_TARGET}
-                <AppText variant="caption" tone="muted"> glasses</AppText>
+                <AppText variant="caption" tone="muted">{t.home.glasses}</AppText>
               </AppText>
             </View>
             <View style={styles.mt12}>
@@ -489,28 +491,28 @@ export default function HomeScreen() {
 
           {/* Quick actions */}
           <Card padded={false} style={[styles.mt12, styles.tiles]}>
-            <Tile label="Missions" icon="flag" tone="primary" onPress={() => router.push('/missions')} />
-            <Tile label="Rewards" icon="gift" tone="points" onPress={() => router.push('/rewards')} />
-            <Tile label="Health" icon="heart" tone="danger" onPress={() => router.push('/explore')} />
-            <Tile label="Compete" icon="trophy" tone="streak" onPress={() => router.push('/competitions?from=home')} />
+            <Tile label={t.home.tileMissions} icon="flag" tone="primary" onPress={() => router.push('/missions')} />
+            <Tile label={t.home.tileRewards} icon="gift" tone="points" onPress={() => router.push('/rewards')} />
+            <Tile label={t.home.tileHealth} icon="heart" tone="danger" onPress={() => router.push('/explore')} />
+            <Tile label={t.home.tileCompete} icon="trophy" tone="streak" onPress={() => router.push('/competitions?from=home')} />
           </Card>
 
           {/* Today's mission */}
           <SectionHeader
-            title="Today’s mission"
-            actionLabel="All missions"
+            title={t.home.todaysMission}
+            actionLabel={t.home.allMissions}
             onAction={() => router.push('/missions')}
           />
-          <Card onPress={() => router.push('/missions')} accessibilityLabel="Open daily missions">
+          <Card onPress={() => router.push('/missions')} accessibilityLabel={t.home.openMissions}>
             <View style={styles.rowBetween}>
               <View style={styles.flex}>
-                <AppText variant="subheading">Walk {fmt(goal)} steps</AppText>
+                <AppText variant="subheading">{t.home.walkSteps(fmt(goal))}</AppText>
                 <AppText variant="caption" tone="muted" style={styles.mt4}>
-                  Complete your daily goal to earn Chalega Points.
+                  {t.home.missionBody}
                 </AppText>
               </View>
               <StatusPill
-                label={goalReached ? 'Complete' : `${Math.round(stepProgress * 100)}%`}
+                label={goalReached ? t.home.complete : `${Math.round(stepProgress * 100)}%`}
                 tone={goalReached ? 'success' : 'primary'}
                 icon={goalReached ? 'checkmark' : undefined}
               />
@@ -519,35 +521,35 @@ export default function HomeScreen() {
               <ProgressBar
                 value={stepProgress}
                 color={goalReached ? colors.success : colors.primary}
-                accessibilityLabel="Walking mission progress"
+                accessibilityLabel={t.home.missionProgress}
               />
             </View>
           </Card>
 
           {/* Community */}
-          <SectionHeader title="In your community" />
+          <SectionHeader title={t.home.communitySection} />
           <Card padded={false}>
             <ListRow
               icon="leaf"
               tone="success"
-              title="GardenVerse"
-              subtitle="Learn to grow and care for plants at home"
+              title={t.home.garden}
+              subtitle={t.home.gardenSub}
               onPress={() => router.push('/garden')}
             />
             <ListRow
               divider
               icon="basket"
               tone="primary"
-              title="Community Market"
-              subtitle="Produce grown by Kolkata residents"
+              title={t.more.market}
+              subtitle={t.more.marketSub}
               onPress={() => router.push('/community-market')}
             />
             <ListRow
               divider
               icon="restaurant"
               tone="points"
-              title="Home Kitchens"
-              subtitle="Home-cooked food from your neighbourhood"
+              title={t.more.kitchens}
+              subtitle={t.more.kitchensSub}
               onPress={() => router.push('/home-kitchens')}
             />
             {FEATURES.wardSkills ? (
@@ -555,8 +557,8 @@ export default function HomeScreen() {
                 divider
                 icon="construct"
                 tone="points"
-                title="Ward Skills"
-                subtitle="Book cooks, painters, AC repair and more nearby"
+                title={t.more.skills}
+                subtitle={t.home.skillsSub}
                 onPress={() => router.push('/skills')}
               />
             ) : null}
@@ -565,8 +567,8 @@ export default function HomeScreen() {
                 divider
                 icon="heart-circle"
                 tone="success"
-                title="Pay It Forward"
-                subtitle="Baskets for neighbours in need, and where every rupee went"
+                title={t.more.pif}
+                subtitle={t.home.pifSub}
                 onPress={() => router.push('/pay-it-forward')}
               />
             ) : null}
@@ -575,8 +577,8 @@ export default function HomeScreen() {
                 divider
                 icon="pricetags"
                 tone="info"
-                title="Bazaar prices"
-                subtitle="What fish and vegetables cost today"
+                title={t.more.bazaar}
+                subtitle={t.home.bazaarSub}
                 onPress={() => router.push('/bazaar-prices')}
               />
             ) : null}
@@ -584,34 +586,34 @@ export default function HomeScreen() {
               divider
               icon="location"
               tone="info"
-              title="My KMC Ward"
-              subtitle="Your ward and local activity"
+              title={t.more.ward}
+              subtitle={t.more.wardSub}
               onPress={() => router.push('/kmc-ward')}
             />
           </Card>
 
           {/* Shop */}
-          <SectionHeader title="Shop" />
+          <SectionHeader title={t.home.shopSection} />
           <Card padded={false}>
             <ListRow
               icon="bag-handle"
               tone="primary"
-              title="Health Shop"
-              subtitle="Everyday products for an active lifestyle"
+              title={t.more.healthShop}
+              subtitle={t.more.healthShopSub}
               onPress={() => router.push('/shop')}
             />
             <ListRow
               divider
               icon="receipt"
               tone="neutral"
-              title="My orders"
-              subtitle="Track and review your orders"
+              title={t.more.orders}
+              subtitle={t.more.ordersSub}
               onPress={() => router.push('/customer-orders')}
             />
           </Card>
 
           <AppText variant="caption" tone="subtle" align="center" style={styles.footer}>
-            Move people · Healthy communities · A brighter tomorrow
+            {t.home.footer}
           </AppText>
         </>
       )}
