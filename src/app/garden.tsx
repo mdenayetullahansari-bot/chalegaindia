@@ -1,8 +1,10 @@
 import { supabase } from '@/lib/supabase';
 import { getCatalog } from '@/lib/catalog';
+import { confirmDestructive } from '@/lib/confirm';
+import { getStrings, useT } from '@/lib/i18n';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import {
@@ -45,6 +47,7 @@ const daysSince = (date: string) => {
 
 export default function GardenScreen() {
   const router = useRouter();
+  const w = useT().myGarden;
   const params = useLocalSearchParams<{ addProductId?: string }>();
   const [plants, setPlants] = useState<GardenPlant[]>([]);
   const [loading, setLoading] = useState(true);
@@ -99,7 +102,7 @@ export default function GardenScreen() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) {
-        Alert.alert('Sign in required', 'Please sign in to create your garden.');
+        Alert.alert(getStrings().myGarden.signInTitle, getStrings().myGarden.signInBody);
         return;
       }
 
@@ -117,7 +120,7 @@ export default function GardenScreen() {
 
       if (error) {
         console.log('Could not add garden plant:', error);
-        Alert.alert('Could not add plant', 'Please try again.');
+        Alert.alert(getStrings().myGarden.addFailed, getStrings().myGarden.tryAgain);
         return;
       }
 
@@ -154,7 +157,7 @@ export default function GardenScreen() {
     setBusyPlantId(null);
 
     if (error) {
-      Alert.alert('Could not update', 'Please try again.');
+      Alert.alert(getStrings().myGarden.updateFailed, getStrings().myGarden.tryAgain);
       return;
     }
     await loadGarden();
@@ -169,24 +172,20 @@ export default function GardenScreen() {
         .eq('id', plant.id);
       setBusyPlantId(null);
       if (error) {
-        Alert.alert('Could not remove', 'Please try again.');
+        Alert.alert(getStrings().myGarden.removeFailed, getStrings().myGarden.tryAgain);
         return;
       }
       await loadGarden();
     };
 
-    // Multi-button Alerts don't render on web; use the browser confirm there.
-    if (Platform.OS === 'web') {
-      if (window.confirm('Remove plant? It will leave your active garden but remain in your history.')) {
-        await doArchive();
-      }
-      return;
-    }
-
-    Alert.alert('Remove plant?', 'It will leave your active garden but remain in your history.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: doArchive },
-    ]);
+    // confirmDestructive uses the browser's confirm on web.
+    const s = getStrings().myGarden;
+    confirmDestructive({
+      title: s.removeTitle,
+      message: s.removeBody,
+      confirmLabel: s.remove,
+      onConfirm: () => void doArchive(),
+    });
   };
 
   const gardenCount = plants.length;
@@ -200,30 +199,30 @@ export default function GardenScreen() {
   return (
     <Screen
       edges={['top', 'bottom']}
-      header={<ScreenHeader title="My Garden" subtitle="GardenVerse" fallbackHref="/" />}
+      header={<ScreenHeader title={w.title} subtitle="GardenVerse" fallbackHref="/" />}
     >
       <AppText tone="muted" style={styles.intro}>
-        From a balcony to the universe. Add your plants, care for them and grow a greener Kolkata.
+        {w.intro}
       </AppText>
 
       <View style={styles.statRow}>
-        <Stat label="Plants" icon="leaf" tone="success" value={loading || loadError ? '—' : String(gardenCount)} />
-        <Stat label="Growing" icon="trending-up" tone="primary" value={loading || loadError ? '—' : String(growingCount)} />
-        <Stat label="Watered" icon="water" tone="info" value={loading || loadError ? '—' : String(wateredToday)} hint="today" />
+        <Stat label={w.plants} icon="leaf" tone="success" value={loading || loadError ? '—' : String(gardenCount)} />
+        <Stat label={w.growing} icon="trending-up" tone="primary" value={loading || loadError ? '—' : String(growingCount)} />
+        <Stat label={w.watered} icon="water" tone="info" value={loading || loadError ? '—' : String(wateredToday)} hint={w.today} />
       </View>
 
       {/* Add plant */}
       {showAdd ? (
         <Card style={styles.mt16}>
           <View style={styles.rowBetween}>
-            <AppText variant="subheading">Add a plant</AppText>
+            <AppText variant="subheading">{w.addTitle}</AppText>
             <Pressable
               onPress={() => {
                 setShowAdd(false);
                 setSelectedProductId(null);
               }}
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel={w.close}
               hitSlop={10}
             >
               <Ionicons name="close" size={22} color={colors.textMuted} />
@@ -250,7 +249,7 @@ export default function GardenScreen() {
                   <View style={styles.flex}>
                     <AppText variant="bodyStrong">{product.name}</AppText>
                     <AppText variant="caption" tone="muted">
-                      ₹{product.price.toLocaleString('en-IN')} / {product.unit}
+                      {w.choosePrice(product.price.toLocaleString('en-IN'), product.unit)}
                     </AppText>
                   </View>
                   {selected ? (
@@ -263,7 +262,7 @@ export default function GardenScreen() {
 
           {selectedProductId ? (
             <Button
-              label="Choose a different plant"
+              label={w.chooseOther}
               variant="ghost"
               size="sm"
               onPress={() => setSelectedProductId(null)}
@@ -272,15 +271,15 @@ export default function GardenScreen() {
           ) : null}
 
           <TextField
-            label="Plant name (optional)"
+            label={w.nameLabel}
             value={nickname}
             onChangeText={setNickname}
-            placeholder="e.g. Maa’s Tulsi"
+            placeholder={w.namePlaceholder}
             maxLength={40}
           />
 
           <Button
-            label="Add to My Garden"
+            label={w.addButton}
             icon="add"
             fullWidth
             loading={adding}
@@ -291,30 +290,29 @@ export default function GardenScreen() {
       ) : (
         <Card style={styles.mt16}>
           <AppText variant="overline" tone="success">
-            Mission 01
+            {w.mission}
           </AppText>
           <AppText variant="subheading" style={styles.mt4}>
-            Grow your first living thing
+            {w.missionTitle}
           </AppText>
           <AppText variant="caption" tone="muted" style={styles.mt4}>
-            Add a plant, name it, care for it and watch your home become part of Kolkata’s green
-            network.
+            {w.missionBody}
           </AppText>
-          <Button label="Add a plant" icon="add" fullWidth onPress={() => setShowAdd(true)} style={styles.mt12} />
+          <Button label={w.addTitle} icon="add" fullWidth onPress={() => setShowAdd(true)} style={styles.mt12} />
         </Card>
       )}
 
       {/* Plants */}
-      <SectionHeader title="Your plants" />
+      <SectionHeader title={w.yourPlants} />
       {loading ? (
         <Card>
-          <LoadingState label="Growing your garden…" />
+          <LoadingState label={w.loading} />
         </Card>
       ) : loadError ? (
         <Card>
           <ErrorState
-            title="We couldn’t load your garden"
-            message="Your plants are safe. Check your connection and try again."
+            title={w.loadError}
+            message={w.loadErrorBody}
             onRetry={() => {
               setLoading(true);
               loadGarden();
@@ -325,9 +323,9 @@ export default function GardenScreen() {
         <Card>
           <EmptyState
             icon="leaf-outline"
-            title="Your garden is waiting"
-            message="Start with one plant. One balcony. One small ecosystem."
-            actionLabel={showAdd ? undefined : 'Add your first plant'}
+            title={w.emptyTitle}
+            message={w.emptyBody}
+            actionLabel={showAdd ? undefined : w.addFirst}
             onAction={showAdd ? undefined : () => setShowAdd(true)}
           />
         </Card>
@@ -348,17 +346,17 @@ export default function GardenScreen() {
                       {plant.nickname || plant.plant_name}
                     </AppText>
                     <AppText variant="caption" tone="muted">
-                      {plant.nickname ? plant.plant_name : 'Your Chalega plant'}
+                      {plant.nickname ? plant.plant_name : w.yourPlant}
                     </AppText>
                     <AppText variant="caption" tone="success" style={styles.mt4}>
-                      Growing for {days} day{days === 1 ? '' : 's'}
+                      {w.growingFor(days)}
                     </AppText>
                   </View>
-                  {watered ? <StatusPill label="Watered" tone="info" icon="water" /> : null}
+                  {watered ? <StatusPill label={w.watered} tone="info" icon="water" /> : null}
                 </View>
                 <View style={[styles.rowBetween, styles.mt12]}>
                   <Button
-                    label={watered ? 'Watered today' : 'Log watering'}
+                    label={watered ? w.wateredToday : w.logWatering}
                     icon="water"
                     size="sm"
                     variant={watered ? 'secondary' : 'primary'}
@@ -367,7 +365,7 @@ export default function GardenScreen() {
                     onPress={() => waterPlant(plant)}
                   />
                   <Button
-                    label="Remove"
+                    label={w.remove}
                     size="sm"
                     variant="ghost"
                     disabled={busy}
@@ -381,37 +379,37 @@ export default function GardenScreen() {
       )}
 
       {/* More GardenVerse */}
-      <SectionHeader title="Grow further" />
+      <SectionHeader title={w.further} />
       <Card padded={false}>
         <ListRow
           icon="school"
           tone="primary"
-          title="Learn & Grow"
-          subtitle="Short lessons on plant care, food and composting"
+          title={w.learn}
+          subtitle={w.learnSub}
           onPress={() => router.push('/garden-learn')}
         />
         <ListRow
           divider
           icon="storefront"
           tone="success"
-          title="Become a grower"
-          subtitle="List what you grow and sell to neighbours"
+          title={w.grower}
+          subtitle={w.growerSub}
           onPress={() => router.push('/grower')}
         />
         <ListRow
           divider
           icon="basket"
           tone="success"
-          title="Shop community-grown"
-          subtitle="Produce from Kolkata residents"
+          title={w.market}
+          subtitle={w.marketSub}
           onPress={() => router.push('/community-market')}
         />
         <ListRow
           divider
           icon="bag-handle"
           tone="neutral"
-          title="Buy plants & supplies"
-          subtitle="Plants, pots and gardening essentials"
+          title={w.shop}
+          subtitle={w.shopSub}
           onPress={() => router.push('/shop')}
         />
       </Card>

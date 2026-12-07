@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { useT } from '@/lib/i18n';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -39,6 +40,7 @@ type Listing = {
 
 export default function CommunityMarketScreen() {
   const router = useRouter();
+  const w = useT().market;
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -91,7 +93,7 @@ export default function CommunityMarketScreen() {
   return (
     <Screen
       edges={['top', 'bottom']}
-      header={<ScreenHeader title="Community Market" subtitle="Grown by Kolkata residents" fallbackHref="/shop" />}
+      header={<ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/shop" />}
       refreshing={false}
       onRefresh={load}
     >
@@ -102,11 +104,10 @@ export default function CommunityMarketScreen() {
           </View>
           <View style={styles.flex}>
             <AppText variant="subheading" tone="onDark">
-              Buy local. Help a neighbour grow.
+              {w.heroTitle}
             </AppText>
             <AppText variant="caption" tone="onDarkMuted" style={styles.mt4}>
-              Every listing comes from a resident grower and is reviewed before it appears here.
-              Chalega handles pickup and delivery.
+              {w.heroBody}
             </AppText>
           </View>
         </View>
@@ -114,13 +115,13 @@ export default function CommunityMarketScreen() {
 
       {loading ? (
         <Card style={styles.mt16}>
-          <LoadingState label="Finding community growers…" />
+          <LoadingState label={w.loading} />
         </Card>
       ) : loadError ? (
         <Card style={styles.mt16}>
           <ErrorState
-            title="We couldn’t load the market"
-            message="Check your connection and try again."
+            title={w.loadError}
+            message={w.loadErrorBody}
             onRetry={load}
           />
         </Card>
@@ -128,9 +129,9 @@ export default function CommunityMarketScreen() {
         <Card style={styles.mt16}>
           <EmptyState
             icon="flower-outline"
-            title="The community market is about to bloom"
-            message="Resident growers are joining GardenVerse. Approved listings will appear here."
-            actionLabel="Become a grower"
+            title={w.emptyTitle}
+            message={w.emptyBody}
+            actionLabel={w.becomeGrower}
             onAction={() => router.push('/grower')}
           />
         </Card>
@@ -138,11 +139,11 @@ export default function CommunityMarketScreen() {
         <>
           <View style={styles.mt16}>
             <TextField
-              label="Search"
+              label={w.search}
               icon="search"
               value={search}
               onChangeText={setSearch}
-              placeholder="Produce, grower or area"
+              placeholder={w.searchPlaceholder}
               autoCorrect={false}
             />
           </View>
@@ -172,7 +173,7 @@ export default function CommunityMarketScreen() {
                       variant="caption"
                       style={[styles.bold, { color: selected ? palette.white : colors.text }]}
                     >
-                      {c}
+                      {c === 'All' ? w.all : c}
                     </AppText>
                   </Pressable>
                 );
@@ -182,10 +183,10 @@ export default function CommunityMarketScreen() {
 
           <View style={styles.listHeader}>
             <AppText variant="heading" accessibilityRole="header">
-              Fresh from the community
+              {w.fresh}
             </AppText>
             <AppText variant="caption" tone="muted">
-              {visible.length} listing{visible.length === 1 ? '' : 's'}
+              {w.listings(visible.length)}
             </AppText>
           </View>
 
@@ -193,9 +194,9 @@ export default function CommunityMarketScreen() {
             <Card>
               <EmptyState
                 icon="search"
-                title="Nothing matches"
-                message="Try another word or category."
-                actionLabel="Show everything"
+                title={w.noMatch}
+                message={w.noMatchBody}
+                actionLabel={w.showAll}
                 onAction={() => {
                   setSearch('');
                   setCategory('All');
@@ -241,11 +242,11 @@ export default function CommunityMarketScreen() {
 
                   <View style={styles.footerRow}>
                     <StatusPill
-                      label={`${listing.quantity_available} available`}
+                      label={w.available(listing.quantity_available)}
                       tone={listing.quantity_available <= 3 ? 'warning' : 'success'}
                     />
                     <Button
-                      label="Order"
+                      label={w.order}
                       size="sm"
                       icon="arrow-forward"
                       iconPosition="right"
@@ -261,21 +262,21 @@ export default function CommunityMarketScreen() {
         </>
       )}
 
-      <SectionHeader title="More from your neighbourhood" />
+      <SectionHeader title={w.more} />
       <Card padded={false}>
         <ListRow
           icon="storefront"
           tone="success"
-          title="Become a community grower"
-          subtitle="Have a balcony, terrace or garden? List what you grow."
+          title={w.growerRow}
+          subtitle={w.growerRowSub}
           onPress={() => router.push('/grower')}
         />
         <ListRow
           divider
           icon="restaurant"
           tone="points"
-          title="Home Kitchens"
-          subtitle="Verified home-cooked food from residents"
+          title={w.kitchens}
+          subtitle={w.kitchensSub}
           onPress={() => router.push('/home-kitchens')}
         />
       </Card>
