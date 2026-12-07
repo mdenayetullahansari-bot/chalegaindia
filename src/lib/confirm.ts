@@ -1,5 +1,7 @@
 import { Alert, Platform } from 'react-native';
 
+import { getStrings } from '@/lib/i18n';
+
 const isWeb = Platform.OS === 'web' && typeof window !== 'undefined';
 
 /**
@@ -12,7 +14,8 @@ export function confirmDestructive(options: {
   confirmLabel?: string;
   onConfirm: () => void;
 }): void {
-  const { title, message, confirmLabel = 'Delete', onConfirm } = options;
+  const ui = getStrings().ui;
+  const { title, message, confirmLabel = ui.delete, onConfirm } = options;
 
   if (isWeb) {
     if (window.confirm(`${title}\n\n${message}`)) onConfirm();
@@ -23,7 +26,7 @@ export function confirmDestructive(options: {
     title,
     message,
     [
-      { text: 'Cancel', style: 'cancel' },
+      { text: ui.cancel, style: 'cancel' },
       { text: confirmLabel, style: 'destructive', onPress: onConfirm },
     ],
     { cancelable: true },

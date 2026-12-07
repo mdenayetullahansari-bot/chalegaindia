@@ -17,6 +17,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { getStrings } from '@/lib/i18n';
 import { localUserId } from '@/lib/localUser';
 import { supabase } from '@/lib/supabase';
 import { SignedOutError } from '@/services/healthProfileService';
@@ -163,10 +164,11 @@ async function writeAll(userId: string, entries: JournalEntry[]): Promise<void> 
 /** Problem with an entry before saving, or null. */
 export function validateEntry(input: JournalInput): string | null {
   const text = input.text.trim();
-  if (!text && input.feelings.length === 0) return 'Write something or choose a feeling.';
-  if (text.length > JOURNAL_LIMITS.textMax) return `Keep it under ${JOURNAL_LIMITS.textMax} characters.`;
-  if (input.feelings.length > JOURNAL_LIMITS.feelingsMax) return `Choose up to ${JOURNAL_LIMITS.feelingsMax} feelings.`;
-  if (!input.feelings.every(isFeeling)) return 'One of the feelings is not valid.';
+  const w = getStrings().journal;
+  if (!text && input.feelings.length === 0) return w.errEmpty;
+  if (text.length > JOURNAL_LIMITS.textMax) return w.errTooLong(JOURNAL_LIMITS.textMax);
+  if (input.feelings.length > JOURNAL_LIMITS.feelingsMax) return w.errTooMany(JOURNAL_LIMITS.feelingsMax);
+  if (!input.feelings.every(isFeeling)) return w.errInvalid;
   return null;
 }
 
@@ -182,9 +184,7 @@ export async function addEntry(input: JournalInput): Promise<JournalEntry[]> {
   const userId = await requireUserId();
   const all = await readAll(userId);
   if (all.length >= JOURNAL_LIMITS.entriesMax) {
-    throw new JournalInputError(
-      `Your journal has ${JOURNAL_LIMITS.entriesMax} entries, the most this phone keeps. Delete some older ones to add more.`,
-    );
+    throw new JournalInputError(getStrings().journal.errFull(JOURNAL_LIMITS.entriesMax));
   }
   const now = new Date().toISOString();
   const entry: JournalEntry = {
@@ -206,7 +206,7 @@ export async function updateEntry(id: string, input: JournalInput): Promise<Jour
   if (problem) throw new JournalInputError(problem);
   const userId = await requireUserId();
   const all = await readAll(userId);
-  if (!all.some((e) => e.id === id)) throw new JournalInputError('That entry was deleted.');
+  if (!all.some((e) => e.id === id)) throw new JournalInputError(getStrings().journal.errGone);
   const next = all.map((e) =>
     e.id === id
       ? { ...e, feelings: [...new Set(input.feelings)], text: input.text.trim(), updatedAt: new Date().toISOString() }
@@ -251,7 +251,8 @@ export class JournalInputError extends Error {
 
 /** Short message for the user. */
 export function journalErrorMessage(error: unknown): string {
-  if (error instanceof SignedOutError) return 'Please sign in to use your journal.';
+  const w = getStrings().journal;
+  if (error instanceof SignedOutError) return w.errSignedOut;
   if (error instanceof JournalInputError) return error.message;
-  return 'Something went wrong saving on this phone. Please try again.';
+  return w.errGeneric;
 }
