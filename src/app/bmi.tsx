@@ -16,6 +16,7 @@ import {
   tones,
 } from '@/ui';
 import type { Tone } from '@/ui';
+import { useT } from '@/lib/i18n';
 
 /**
  * BMI and healthy-weight check — calculated on the device, never stored.
@@ -25,13 +26,14 @@ import type { Tone } from '@/ui';
  * the standard international cut-offs under-estimate risk for South Asians.
  */
 
-type Band = { label: string; tone: Tone; min: number; max: number; note: string };
+type Band = { id: 'under' | 'healthy' | 'over' | 'obese'; tone: Tone; min: number; max: number };
 
+/** Labels and notes are in t.bmi.bands. */
 const BANDS: Band[] = [
-  { label: 'Underweight', tone: 'info', min: 0, max: 18.5, note: 'Below the healthy range for your height.' },
-  { label: 'Healthy range', tone: 'success', min: 18.5, max: 23, note: 'Within the healthy range for Asian adults.' },
-  { label: 'Overweight', tone: 'warning', min: 23, max: 25, note: 'Above the healthy range for Asian adults.' },
-  { label: 'Obesity range', tone: 'danger', min: 25, max: 100, note: 'Well above the healthy range for Asian adults.' },
+  { id: 'under', tone: 'info', min: 0, max: 18.5 },
+  { id: 'healthy', tone: 'success', min: 18.5, max: 23 },
+  { id: 'over', tone: 'warning', min: 23, max: 25 },
+  { id: 'obese', tone: 'danger', min: 25, max: 100 },
 ];
 
 type Sex = 'women' | 'men';
@@ -42,6 +44,7 @@ const parse = (v: string) => {
 };
 
 export default function BmiScreen() {
+  const t = useT();
   const [height, setHeight] = useState('');
   const [weight, setWeight] = useState('');
   const [waist, setWaist] = useState('');
@@ -51,9 +54,9 @@ export default function BmiScreen() {
   const w = parse(weight);
   const wc = parse(waist);
 
-  const heightError = height && !(h >= 100 && h <= 230) ? 'Enter your height in cm (100–230).' : null;
-  const weightError = weight && !(w >= 25 && w <= 300) ? 'Enter your weight in kg (25–300).' : null;
-  const waistError = waist && !(wc >= 40 && wc <= 200) ? 'Enter your waist in cm (40–200).' : null;
+  const heightError = height && !(h >= 100 && h <= 230) ? t.bmi.heightError : null;
+  const weightError = weight && !(w >= 25 && w <= 300) ? t.bmi.weightError : null;
+  const waistError = waist && !(wc >= 40 && wc <= 200) ? t.bmi.waistError : null;
 
   const result = useMemo(() => {
     if (!(h >= 100 && h <= 230) || !(w >= 25 && w <= 300)) return null;
@@ -73,40 +76,41 @@ export default function BmiScreen() {
 
   // Position of the marker on the scale (BMI 15–32 mapped to 0–100%).
   const markerPct = result ? Math.max(0, Math.min(100, ((result.bmi - 15) / (32 - 15)) * 100)) : 0;
+  const band = result ? t.bmi.bands[result.band.id] : null;
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen edges={['top', 'bottom']} header={<ScreenHeader title="BMI check" subtitle="Healthy weight for your height" fallbackHref="/explore" />}>
+      <Screen edges={['top', 'bottom']} header={<ScreenHeader title={t.bmi.title} subtitle={t.bmi.subtitle} fallbackHref="/explore" />}>
         <Card>
           <View style={styles.twoCol}>
             <View style={styles.flex}>
-              <TextField label="Height (cm)" value={height} onChangeText={setHeight} keyboardType="decimal-pad" placeholder="e.g. 165" maxLength={5} error={heightError} />
+              <TextField label={t.bmi.heightLabel} value={height} onChangeText={setHeight} keyboardType="decimal-pad" placeholder={t.bmi.heightPlaceholder} maxLength={5} error={heightError} />
             </View>
             <View style={styles.flex}>
-              <TextField label="Weight (kg)" value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder="e.g. 62" maxLength={5} error={weightError} />
+              <TextField label={t.bmi.weightLabel} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder={t.bmi.weightPlaceholder} maxLength={5} error={weightError} />
             </View>
           </View>
           <AppText variant="caption" tone="subtle">
-            Your numbers stay on this phone. Nothing is saved or shared.
+            {t.bmi.privacy}
           </AppText>
         </Card>
 
-        {result ? (
+        {result && band ? (
           <Card style={styles.mt16}>
             <View style={styles.rowBetween}>
               <View>
                 <AppText variant="overline" tone="muted">
-                  Your BMI
+                  {t.bmi.yourBmi}
                 </AppText>
                 <AppText variant="metric" style={styles.tabular}>
                   {result.bmi}
                 </AppText>
               </View>
-              <StatusPill label={result.band.label} tone={result.band.tone} />
+              <StatusPill label={band.label} tone={result.band.tone} />
             </View>
 
             {/* Scale */}
-            <View style={styles.scale} accessible accessibilityLabel={`BMI ${result.bmi}, ${result.band.label}`}>
+            <View style={styles.scale} accessible accessibilityLabel={t.bmi.scaleA11y(result.bmi, band.label)}>
               <View style={[styles.seg, { flex: 3.5, backgroundColor: tones.info.bg }]} />
               <View style={[styles.seg, { flex: 4.5, backgroundColor: tones.success.bg }]} />
               <View style={[styles.seg, { flex: 2, backgroundColor: tones.warning.bg }]} />
@@ -122,21 +126,18 @@ export default function BmiScreen() {
             </View>
 
             <AppText tone="muted" style={styles.mt12}>
-              {result.band.note} For your height, a healthy weight is roughly{' '}
-              <AppText style={styles.bold}>
-                {result.low}–{result.high} kg
-              </AppText>
-              .
+              {band.note} {t.bmi.healthyBefore}{' '}
+              <AppText style={styles.bold}>{t.bmi.kgRange(result.low, result.high)}</AppText>
+              {t.bmi.healthyAfter}
             </AppText>
           </Card>
         ) : null}
 
         {/* Waist */}
-        <SectionHeader title="Waist check (optional)" />
+        <SectionHeader title={t.bmi.waistTitle} />
         <Card>
           <AppText variant="caption" tone="muted" style={styles.mb12}>
-            Weight carried around the waist matters too. Measure just above your hip bones after
-            breathing out.
+            {t.bmi.waistIntro}
           </AppText>
           <View style={styles.sexRow} accessibilityRole="radiogroup">
             {(['women', 'men'] as Sex[]).map((s) => {
@@ -152,13 +153,13 @@ export default function BmiScreen() {
                 >
                   <Ionicons name={s === 'women' ? 'woman' : 'man'} size={18} color={selected ? colors.primary : colors.textMuted} />
                   <AppText variant="bodyStrong" tone={selected ? 'primary' : 'default'}>
-                    {s === 'women' ? 'Woman' : 'Man'}
+                    {s === 'women' ? t.bmi.woman : t.bmi.man}
                   </AppText>
                 </Pressable>
               );
             })}
           </View>
-          <TextField label="Waist (cm)" value={waist} onChangeText={setWaist} keyboardType="decimal-pad" placeholder="e.g. 82" maxLength={5} error={waistError} />
+          <TextField label={t.bmi.waistLabel} value={waist} onChangeText={setWaist} keyboardType="decimal-pad" placeholder={t.bmi.waistPlaceholder} maxLength={5} error={waistError} />
           {waistResult ? (
             <View style={[styles.waistResult, { backgroundColor: waistResult.over ? tones.warning.bg : tones.success.bg }]}>
               <Ionicons
@@ -167,9 +168,7 @@ export default function BmiScreen() {
                 color={waistResult.over ? tones.warning.fg : tones.success.fg}
               />
               <AppText variant="caption" style={styles.flex}>
-                {waistResult.over
-                  ? `At or above ${waistResult.limit} cm, the level where Indian guidelines suggest extra attention to waist size.`
-                  : `Below ${waistResult.limit} cm, the level Indian guidelines use for ${sex === 'men' ? 'men' : 'women'}.`}
+                {waistResult.over ? t.bmi.waistOver(waistResult.limit) : t.bmi.waistUnder(waistResult.limit, sex === 'men')}
               </AppText>
             </View>
           ) : null}
@@ -179,9 +178,7 @@ export default function BmiScreen() {
           <View style={styles.row}>
             <Ionicons name="information-circle-outline" size={20} color={colors.textMuted} />
             <AppText variant="caption" tone="muted" style={styles.flex}>
-              BMI is a simple screening number and doesn’t account for muscle, age, pregnancy or body
-              shape. It isn’t meant for children. Use it as a starting point, and speak to a
-              healthcare professional about your own health.
+              {t.bmi.disclaimer}
             </AppText>
           </View>
         </Card>

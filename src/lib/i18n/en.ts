@@ -1393,6 +1393,42 @@ export const en = {
     notifCheckupNamed: (name: string): string => `Your ${name} is due today.`,
     notifCheckupHidden: 'A check-up is due today. Open the app to see which one.',
   },
+  bmi: {
+    title: 'BMI check',
+    subtitle: 'Healthy weight for your height',
+    heightLabel: 'Height (cm)',
+    heightPlaceholder: 'e.g. 165',
+    weightLabel: 'Weight (kg)',
+    weightPlaceholder: 'e.g. 62',
+    heightError: 'Enter your height in cm (100–230).',
+    weightError: 'Enter your weight in kg (25–300).',
+    waistError: 'Enter your waist in cm (40–200).',
+    privacy: 'Your numbers stay on this phone. Nothing is saved or shared.',
+    yourBmi: 'Your BMI',
+    bands: {
+      under: { label: 'Underweight', note: 'Below the healthy range for your height.' },
+      healthy: { label: 'Healthy range', note: 'Within the healthy range for Asian adults.' },
+      over: { label: 'Overweight', note: 'Above the healthy range for Asian adults.' },
+      obese: { label: 'Obesity range', note: 'Well above the healthy range for Asian adults.' },
+    },
+    scaleA11y: (bmi: number, band: string): string => `BMI ${bmi}, ${band}`,
+    /** "{note} For your height, a healthy weight is roughly [55–62 kg]." */
+    healthyBefore: 'For your height, a healthy weight is roughly',
+    kgRange: (low: number, high: number): string => `${low}–${high} kg`,
+    healthyAfter: '.',
+    waistTitle: 'Waist check (optional)',
+    waistIntro: 'Weight carried around the waist matters too. Measure just above your hip bones after breathing out.',
+    woman: 'Woman',
+    man: 'Man',
+    waistLabel: 'Waist (cm)',
+    waistPlaceholder: 'e.g. 82',
+    waistOver: (limit: number): string =>
+      `At or above ${limit} cm, the level where Indian guidelines suggest extra attention to waist size.`,
+    waistUnder: (limit: number, men: boolean): string =>
+      `Below ${limit} cm, the level Indian guidelines use for ${men ? 'men' : 'women'}.`,
+    disclaimer:
+      'BMI is a simple screening number and doesn’t account for muscle, age, pregnancy or body shape. It isn’t meant for children. Use it as a starting point, and speak to a healthcare professional about your own health.',
+  },
 };
 
 export type Strings = typeof en;
