@@ -2,6 +2,8 @@ import React, { useCallback, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { useT } from '@/lib/i18n';
+import { stepStreakFromRows } from '@/lib/stepStreak';
 import { supabase } from '@/lib/supabase';
 import {
   AppText,
@@ -38,6 +40,7 @@ const toDateKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export default function ProfileScreen() {
+  const w = useT().myProfile;
   const router = useRouter();
 
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -129,14 +132,8 @@ export default function ProfileScreen() {
         byDate.set(row.step_date, Math.max(0, Number(row.steps) || 0));
       }
       setSteps(byDate.get(toDateKey(today)) ?? 0);
-
-      let run = 0;
-      const cursor = new Date();
-      while ((byDate.get(toDateKey(cursor)) ?? 0) > 0) {
-        run += 1;
-        cursor.setDate(cursor.getDate() - 1);
-      }
-      setStreak(run);
+      // One rest day a week, same as Home and Walk (src/lib/stepStreak.ts).
+      setStreak(stepStreakFromRows(stepRows ?? [], toDateKey(today)).days);
     } catch (error) {
       console.warn('[PROFILE] Profile load error:', error);
       setLoadError(true);
@@ -151,22 +148,22 @@ export default function ProfileScreen() {
     }, [loadProfile]),
   );
 
-  const displayName = profile?.full_name?.trim() || profile?.username?.trim() || (isGuest ? 'Guest explorer' : 'Chalega Member');
+  const displayName = profile?.full_name?.trim() || profile?.username?.trim() || (isGuest ? w.guestName : w.memberName);
   const username = profile?.username ? `@${profile.username.replace(/^@/, '')}` : null;
   // Fall back to ward_id if the lookup failed (they are seeded equal today).
-  const wardLabel = profile?.ward_id ? `KMC Ward ${wardNumber ?? profile.ward_id}` : null;
+  const wardLabel = profile?.ward_id ? w.ward(wardNumber ?? profile.ward_id) : null;
   const goal = profile?.daily_step_goal && profile.daily_step_goal > 0 ? profile.daily_step_goal : DEFAULT_GOAL;
   const progress = Math.min(1, steps / Math.max(goal, 1));
 
   const header = (
     <ScreenHeader
-      title="My profile"
+      title={w.title}
       fallbackHref="/more"
       right={
         signedIn ? (
           <Card
             onPress={() => router.push('/profile-settings')}
-            accessibilityLabel="Edit profile"
+            accessibilityLabel={w.edit}
             padded={false}
             style={styles.editBtn}
           >
@@ -180,7 +177,7 @@ export default function ProfileScreen() {
   if (loading && !profile) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading your profile…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -191,9 +188,9 @@ export default function ProfileScreen() {
         <Card>
           <EmptyState
             icon="person-outline"
-            title="Create your Chalega profile"
-            message="Join Chalega to save your progress, choose your KMC ward and build your healthy journey."
-            actionLabel="Create free account"
+            title={w.createTitle}
+            message={w.createBody}
+            actionLabel={w.createAction}
             onAction={() => router.replace('/auth')}
           />
         </Card>
@@ -206,8 +203,8 @@ export default function ProfileScreen() {
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
           <ErrorState
-            title="We couldn’t load your profile"
-            message="Check your connection and try again."
+            title={w.loadError}
+            message={w.loadErrorBody}
             onRetry={loadProfile}
           />
         </Card>
@@ -240,7 +237,7 @@ export default function ProfileScreen() {
           <StatusPill
             icon="location-outline"
             tone={wardLabel ? 'success' : 'neutral'}
-            label={wardLabel ?? 'Ward not set'}
+            label={wardLabel ?? w.wardNotSet}
           />
           {profile?.area ? <StatusPill icon="home-outline" label={profile.area} /> : null}
         </View>
@@ -249,32 +246,32 @@ export default function ProfileScreen() {
       {/* Stats */}
       <View style={styles.statRow}>
         <Stat
-          label="Points"
+          label={w.points}
           icon="star"
           tone="points"
           value={points.toLocaleString('en-IN')}
           onPress={() => router.push('/rewards')}
         />
-        <Stat label="Streak" icon="flame" tone="streak" value={String(streak)} hint={streak === 1 ? 'day' : 'days'} />
+        <Stat label={w.streak} icon="flame" tone="streak" value={String(streak)} hint={w.days(streak)} />
         <Stat
-          label="Steps"
+          label={w.steps}
           icon="walk"
           tone="primary"
           value={steps.toLocaleString('en-IN')}
-          hint="today"
+          hint={w.today}
           onPress={() => router.push('/walking')}
         />
       </View>
 
       {/* Today's goal */}
-      <Card style={styles.mt12} onPress={() => router.push('/walking')} accessibilityLabel="Open Walk">
+      <Card style={styles.mt12} onPress={() => router.push('/walking')} accessibilityLabel={w.openWalk}>
         <View style={styles.rowBetween}>
           <View>
             <AppText variant="overline" tone="muted">
-              Today’s walking goal
+              {w.goalTitle}
             </AppText>
             <AppText variant="subheading" style={styles.tabular}>
-              {steps.toLocaleString('en-IN')} / {goal.toLocaleString('en-IN')} steps
+              {w.goalLine(steps.toLocaleString('en-IN'), goal.toLocaleString('en-IN'))}
             </AppText>
           </View>
           <AppText variant="bodyStrong" tone="primary">
@@ -287,21 +284,21 @@ export default function ProfileScreen() {
       </Card>
 
       {/* Community */}
-      <SectionHeader title="Your community" />
-      <Card variant="hero" onPress={() => router.push('/kmc-ward')} accessibilityLabel="Open My KMC Ward">
+      <SectionHeader title={w.community} />
+      <Card variant="hero" onPress={() => router.push('/kmc-ward')} accessibilityLabel={w.openWard}>
         <View style={styles.row}>
           <View style={styles.wardIcon}>
             <Ionicons name="business" size={22} color={palette.midnight} />
           </View>
           <View style={styles.flex}>
             <AppText variant="overline" tone="onDarkMuted">
-              Kolkata Municipal Corporation
+              {w.kmc}
             </AppText>
             <AppText variant="subheading" tone="onDark">
-              {wardLabel ?? 'Find your ward'}
+              {wardLabel ?? w.findWard}
             </AppText>
             <AppText variant="caption" tone="onDarkMuted">
-              Connect with local activity in your ward.
+              {w.wardBody}
             </AppText>
           </View>
           <Ionicons name="chevron-forward" size={18} color={palette.onDark2} />
@@ -309,21 +306,21 @@ export default function ProfileScreen() {
       </Card>
 
       {/* Journey */}
-      <SectionHeader title="My journey" />
+      <SectionHeader title={w.journey} />
       <Card padded={false}>
-        <ListRow icon="walk" tone="primary" title="Walking" subtitle={`${steps.toLocaleString('en-IN')} steps today`} onPress={() => router.push('/walking')} />
-        <ListRow divider icon="heart" tone="danger" title="Health" subtitle="Your daily wellness" onPress={() => router.push('/explore')} />
-        <ListRow divider icon="flag" tone="primary" title="Missions" subtitle="Build better habits" onPress={() => router.push('/missions')} />
-        <ListRow divider icon="gift" tone="points" title="Rewards" subtitle="Use your points" onPress={() => router.push('/rewards')} />
-        <ListRow divider icon="people" tone="success" title="Refer & grow" subtitle="Invite friends and family to join" onPress={() => router.push('/referral')} />
+        <ListRow icon="walk" tone="primary" title={w.walking} subtitle={w.stepsToday(steps.toLocaleString('en-IN'))} onPress={() => router.push('/walking')} />
+        <ListRow divider icon="heart" tone="danger" title={w.health} subtitle={w.healthSub} onPress={() => router.push('/explore')} />
+        <ListRow divider icon="flag" tone="primary" title={w.missions} subtitle={w.missionsSub} onPress={() => router.push('/missions')} />
+        <ListRow divider icon="gift" tone="points" title={w.rewards} subtitle={w.rewardsSub} onPress={() => router.push('/rewards')} />
+        <ListRow divider icon="people" tone="success" title={w.refer} subtitle={w.referSub} onPress={() => router.push('/referral')} />
       </Card>
 
       <Card padded={false} style={styles.mt12}>
         <ListRow
           icon="settings-outline"
           tone="neutral"
-          title="Profile settings"
-          subtitle="Name, username, age, area and daily goal"
+          title={w.settings}
+          subtitle={w.settingsSub}
           onPress={() => router.push('/profile-settings')}
         />
       </Card>
