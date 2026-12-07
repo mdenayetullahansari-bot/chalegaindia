@@ -8,14 +8,13 @@ import { LockGate } from '@/components/LockGate';
 import { appLockAvailable, isAppLockOn, lockMessage, setAppLock } from '@/lib/appLock';
 import { confirmDestructive, showNotice } from '@/lib/confirm';
 import { FEATURES } from '@/lib/features';
+import { Strings, useT } from '@/lib/i18n';
 import { SignedOutError } from '@/services/healthProfileService';
 import {
-  ALLERGY_KINDS,
   Allergy,
   AllergyInput,
   AllergyKind,
   COMMON_VACCINES,
-  HISTORY_KINDS,
   HISTORY_KIND_ORDER,
   HistoryInput,
   HistoryItem,
@@ -24,7 +23,6 @@ import {
   Prescription,
   PrescriptionInput,
   RECORD_LIMITS,
-  SEVERITIES,
   Severity,
   Vaccination,
   VaccinationInput,
@@ -94,10 +92,11 @@ const SEVERITY_TONE: Record<Severity, 'danger' | 'warning' | 'neutral'> = {
 };
 
 export default function MedicalRecordsScreen() {
-  if (!FEATURES.medicalRecords) return <FeatureUnavailable title="Medical records" fallbackHref="/explore" />;
+  const title = useT().records.title;
+  if (!FEATURES.medicalRecords) return <FeatureUnavailable title={title} fallbackHref="/explore" />;
   if (FEATURES.appLock) {
     return (
-      <LockGate title="Medical records" fallbackHref="/explore">
+      <LockGate title={title} fallbackHref="/explore">
         <MedicalRecordsView />
       </LockGate>
     );
@@ -106,6 +105,9 @@ export default function MedicalRecordsScreen() {
 }
 
 function MedicalRecordsView() {
+  const t = useT();
+  const w = t.records;
+  const fmt = (iso: string) => formatDate(iso, t.dates.monthsShort);
   const router = useRouter();
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'signedOut'>('loading');
   const [records, setRecords] = useState<MedicalRecords>(emptyRecords());
@@ -156,13 +158,13 @@ function MedicalRecordsView() {
 
   const confirmRemove = (name: string, action: () => Promise<MedicalRecords>) =>
     confirmDestructive({
-      title: 'Delete this record?',
-      message: `${name}. This can’t be undone.`,
+      title: w.deleteTitle,
+      message: w.deleteBody(name),
       onConfirm: async () => {
         try {
           saved(await action());
         } catch (error) {
-          showNotice('Not deleted', recordErrorMessage(error));
+          showNotice(w.notDeleted, recordErrorMessage(error));
         }
       },
     });
@@ -171,7 +173,7 @@ function MedicalRecordsView() {
     try {
       setRecords(await setNoKnownAllergies(!records.noKnownAllergies));
     } catch (error) {
-      showNotice('Not saved', recordErrorMessage(error));
+      showNotice(w.notSaved, recordErrorMessage(error));
     }
   };
 
@@ -183,7 +185,7 @@ function MedicalRecordsView() {
       if (r === 'ok') setLockOn(!lockOn);
       else {
         const m = lockMessage(r);
-        if (m) showNotice('Lock not changed', m);
+        if (m) showNotice(w.lockNotChanged, m);
       }
     } finally {
       setLockBusy(false);
@@ -192,26 +194,25 @@ function MedicalRecordsView() {
 
   const removeAll = () =>
     confirmDestructive({
-      title: 'Delete all your medical records?',
-      message:
-        'Your allergies, medical history, vaccinations and prescriptions on this phone will be removed. This can’t be undone.',
-      confirmLabel: 'Delete all',
+      title: w.deleteAllTitle,
+      message: w.deleteAllBody,
+      confirmLabel: w.deleteAll,
       onConfirm: async () => {
         try {
           await deleteAllMyRecords();
           saved(emptyRecords());
         } catch (error) {
-          showNotice('Not deleted', recordErrorMessage(error));
+          showNotice(w.notDeleted, recordErrorMessage(error));
         }
       },
     });
 
-  const header = <ScreenHeader title="Medical records" subtitle="Kept on this phone" fallbackHref="/explore" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/explore" />;
 
   if (status === 'loading') {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading your records…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -222,9 +223,9 @@ function MedicalRecordsView() {
         <Card>
           <EmptyState
             icon="person-outline"
-            title="Sign in to use medical records"
-            message="Your records are kept on this phone for your account only."
-            actionLabel="Go to Health"
+            title={w.signInTitle}
+            message={w.signInBody}
+            actionLabel={w.goHealth}
             onAction={() => router.replace('/explore')}
           />
         </Card>
@@ -236,7 +237,7 @@ function MedicalRecordsView() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <ErrorState title="We couldn’t load your records" onRetry={() => { setStatus('loading'); load(); }} />
+          <ErrorState title={w.loadError} onRetry={() => { setStatus('loading'); load(); }} />
         </Card>
       </Screen>
     );
@@ -264,30 +265,30 @@ function MedicalRecordsView() {
         {/* At a glance: what a doctor or pharmacist asks first. */}
         <Card variant="hero">
           <AppText variant="overline" tone="onDarkMuted">
-            Allergies
+            {w.allergies}
           </AppText>
           <AppText variant="bodyStrong" tone="onDark" style={styles.mt4}>
             {allergies.length
-              ? allergies.map((a) => (a.severity === 'severe' ? `${a.name} (severe)` : a.name)).join(', ')
+              ? allergies.map((a) => (a.severity === 'severe' ? w.severe(a.name) : a.name)).join(', ')
               : records.noKnownAllergies
-                ? 'No known allergies'
-                : 'Not recorded yet'}
+                ? w.noKnown
+                : w.notRecorded}
           </AppText>
           <AppText variant="overline" tone="onDarkMuted" style={styles.mt12}>
-            Ongoing conditions
+            {w.ongoingConditions}
           </AppText>
           <AppText variant="bodyStrong" tone="onDark" style={styles.mt4}>
-            {ongoing.length ? ongoing.map((h) => h.name).join(', ') : 'None recorded'}
+            {ongoing.length ? ongoing.map((h) => h.name).join(', ') : w.noneRecorded}
           </AppText>
           {due.overdue.length || due.upcoming.length ? (
             <>
               <AppText variant="overline" tone="onDarkMuted" style={styles.mt12}>
-                Vaccine doses due
+                {w.dosesDue}
               </AppText>
               <AppText variant="bodyStrong" tone="onDark" style={styles.mt4}>
                 {[
-                  ...due.overdue.map((v) => `${v.name}: was due ${formatDate(v.nextDue)}`),
-                  ...due.upcoming.slice(0, 2).map((v) => `${v.name}: ${formatDate(v.nextDue)}`),
+                  ...due.overdue.map((v) => w.wasDue(v.name, fmt(v.nextDue))),
+                  ...due.upcoming.slice(0, 2).map((v) => w.dueOn(v.name, fmt(v.nextDue))),
                 ].join('\n')}
               </AppText>
             </>
@@ -302,9 +303,9 @@ function MedicalRecordsView() {
           >
             <Ionicons name="document-attach-outline" size={24} color={colors.primary} />
             <View style={styles.flex}>
-              <AppText variant="bodyStrong">Medical documents</AppText>
+              <AppText variant="bodyStrong">{w.docsTitle}</AppText>
               <AppText variant="caption" tone="muted">
-                Photos of prescriptions, reports and scans
+                {w.docsSub}
               </AppText>
             </View>
             <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
@@ -312,11 +313,11 @@ function MedicalRecordsView() {
         ) : null}
 
         <View style={[styles.tabs, styles.mt16]} accessibilityRole="tablist">
-          <TabButton label={`Allergies (${records.allergies.length})`} selected={tab === 'allergies'} onPress={() => switchTab('allergies')} />
-          <TabButton label={`History (${records.history.length})`} selected={tab === 'history'} onPress={() => switchTab('history')} />
-          <TabButton label={`Vaccines (${records.vaccinations.length})`} selected={tab === 'vaccines'} onPress={() => switchTab('vaccines')} />
+          <TabButton label={w.tabAllergies(records.allergies.length)} selected={tab === 'allergies'} onPress={() => switchTab('allergies')} />
+          <TabButton label={w.tabHistory(records.history.length)} selected={tab === 'history'} onPress={() => switchTab('history')} />
+          <TabButton label={w.tabVaccines(records.vaccinations.length)} selected={tab === 'vaccines'} onPress={() => switchTab('vaccines')} />
           <TabButton
-            label={`Prescriptions (${records.prescriptions.length})`}
+            label={w.tabPrescriptions(records.prescriptions.length)}
             selected={tab === 'prescriptions'}
             onPress={() => switchTab('prescriptions')}
           />
@@ -335,7 +336,7 @@ function MedicalRecordsView() {
         {tab === 'allergies' ? (
           <>
             {editing ? null : (
-              <Button label="Add an allergy" icon="add" variant="secondary" onPress={() => startEdit({ tab: 'allergies', item: null })} style={styles.mt12} />
+              <Button label={w.addAllergy} icon="add" variant="secondary" onPress={() => startEdit({ tab: 'allergies', item: null })} style={styles.mt12} />
             )}
             {allergies.length === 0 ? (
               <Card style={styles.mt12}>
@@ -351,7 +352,7 @@ function MedicalRecordsView() {
                     color={records.noKnownAllergies ? colors.primary : colors.textMuted}
                   />
                   <AppText variant="body" style={styles.flex}>
-                    I have no known allergies
+                    {w.noKnownCheck}
                   </AppText>
                 </Pressable>
               </Card>
@@ -362,9 +363,9 @@ function MedicalRecordsView() {
                     key={a.id}
                     first={i === 0}
                     title={a.name}
-                    subtitle={[ALLERGY_KINDS[a.kind], a.reaction].filter(Boolean).join(' · ')}
+                    subtitle={[w.allergyKinds[a.kind], a.reaction].filter(Boolean).join(' · ')}
                     notes={a.notes}
-                    pill={<StatusPill label={SEVERITIES[a.severity]} tone={SEVERITY_TONE[a.severity]} />}
+                    pill={<StatusPill label={w.severities[a.severity]} tone={SEVERITY_TONE[a.severity]} />}
                     onPress={() => startEdit({ tab: 'allergies', item: a })}
                     onDelete={() => confirmRemove(a.name, () => deleteAllergy(a.id))}
                   />
@@ -381,7 +382,7 @@ function MedicalRecordsView() {
                 {HISTORY_KIND_ORDER.map((k) => (
                   <Button
                     key={k}
-                    label={k === 'condition' ? 'Condition' : k === 'surgery' ? 'Operation' : 'Family'}
+                    label={k === 'condition' ? w.addCondition : k === 'surgery' ? w.addOperation : w.addFamily}
                     icon="add"
                     variant="secondary"
                     size="sm"
@@ -394,14 +395,14 @@ function MedicalRecordsView() {
               <Card style={styles.mt12}>
                 <EmptyState
                   icon="document-text-outline"
-                  title="No history yet"
-                  message="Add long-term conditions, past operations or hospital stays, and illnesses that run in your family."
+                  title={w.noHistoryTitle}
+                  message={w.noHistoryBody}
                 />
               </Card>
             ) : (
               HISTORY_KIND_ORDER.filter((k) => history.some((h) => h.kind === k)).map((k) => (
                 <View key={k}>
-                  <SectionHeader title={HISTORY_KINDS[k].plural} />
+                  <SectionHeader title={w.historyKinds[k].plural} />
                   <Card padded={false}>
                     {history
                       .filter((h) => h.kind === k)
@@ -410,9 +411,9 @@ function MedicalRecordsView() {
                           key={h.id}
                           first={i === 0}
                           title={h.name}
-                          subtitle={historySubtitle(h)}
+                          subtitle={historySubtitle(h, w)}
                           notes={h.notes}
-                          pill={k === 'condition' ? <StatusPill label={h.ongoing ? 'Ongoing' : 'Past'} tone={h.ongoing ? 'info' : 'neutral'} /> : null}
+                          pill={k === 'condition' ? <StatusPill label={h.ongoing ? w.ongoing : w.past} tone={h.ongoing ? 'info' : 'neutral'} /> : null}
                           onPress={() => startEdit({ tab: 'history', item: h, kind: h.kind })}
                           onDelete={() => confirmRemove(h.name, () => deleteHistory(h.id))}
                         />
@@ -427,14 +428,14 @@ function MedicalRecordsView() {
         {tab === 'vaccines' ? (
           <>
             {editing ? null : (
-              <Button label="Add a vaccination" icon="add" variant="secondary" onPress={() => startEdit({ tab: 'vaccines', item: null })} style={styles.mt12} />
+              <Button label={w.addVaccination} icon="add" variant="secondary" onPress={() => startEdit({ tab: 'vaccines', item: null })} style={styles.mt12} />
             )}
             {vaccinations.length === 0 ? (
               <Card style={styles.mt12}>
                 <EmptyState
                   icon="shield-checkmark-outline"
-                  title="No vaccinations yet"
-                  message="Add the vaccines you’ve had, from your vaccination card or certificate, and when the next dose is due."
+                  title={w.noVaccTitle}
+                  message={w.noVaccBody}
                 />
               </Card>
             ) : (
@@ -444,9 +445,9 @@ function MedicalRecordsView() {
                     key={v.id}
                     first={i === 0}
                     title={v.dose ? `${v.name}, ${v.dose}` : v.name}
-                    subtitle={[v.givenOn ? `Given ${formatDate(v.givenOn)}` : 'Date not known', v.place].filter(Boolean).join(' · ')}
-                    notes={[v.nextDue ? `Next dose due ${formatDate(v.nextDue)}` : '', v.notes].filter(Boolean).join('\n')}
-                    pill={v.nextDue && v.nextDue < today ? <StatusPill label="Dose due" tone="warning" /> : null}
+                    subtitle={[v.givenOn ? w.given(fmt(v.givenOn)) : w.dateUnknown, v.place].filter(Boolean).join(' · ')}
+                    notes={[v.nextDue ? w.nextDue(fmt(v.nextDue)) : '', v.notes].filter(Boolean).join('\n')}
+                    pill={v.nextDue && v.nextDue < today ? <StatusPill label={w.doseDue} tone="warning" /> : null}
                     onPress={() => startEdit({ tab: 'vaccines', item: v })}
                     onDelete={() => confirmRemove(v.name, () => deleteVaccination(v.id))}
                   />
@@ -459,14 +460,14 @@ function MedicalRecordsView() {
         {tab === 'prescriptions' ? (
           <>
             {editing ? null : (
-              <Button label="Add a prescription" icon="add" variant="secondary" onPress={() => startEdit({ tab: 'prescriptions', item: null })} style={styles.mt12} />
+              <Button label={w.addPrescription} icon="add" variant="secondary" onPress={() => startEdit({ tab: 'prescriptions', item: null })} style={styles.mt12} />
             )}
             {prescriptions.length === 0 ? (
               <Card style={styles.mt12}>
                 <EmptyState
                   icon="receipt-outline"
-                  title="No prescriptions yet"
-                  message="Copy the medicines from a prescription so you have them to hand at the pharmacy or your next visit."
+                  title={w.noRxTitle}
+                  message={w.noRxBody}
                 />
               </Card>
             ) : (
@@ -475,19 +476,19 @@ function MedicalRecordsView() {
                   <RecordRow
                     key={p.id}
                     first={i === 0}
-                    title={p.reason ? `${formatDate(p.date)}: ${p.reason}` : formatDate(p.date)}
+                    title={p.reason ? `${fmt(p.date)}: ${p.reason}` : fmt(p.date)}
                     subtitle={p.doctor}
                     notes={[p.medicines, p.notes].filter(Boolean).join('\n')}
                     notesLines={6}
                     pill={null}
                     onPress={() => startEdit({ tab: 'prescriptions', item: p })}
-                    onDelete={() => confirmRemove(`Prescription from ${formatDate(p.date)}`, () => deletePrescription(p.id))}
+                    onDelete={() => confirmRemove(w.rxFrom(fmt(p.date)), () => deletePrescription(p.id))}
                   />
                 ))}
               </Card>
             )}
             <AppText variant="caption" tone="subtle" style={styles.mt8}>
-              Take medicines only as your doctor prescribed. To be reminded to take them, use Medicine reminders.
+              {w.rxNote}
             </AppText>
           </>
         ) : null}
@@ -503,10 +504,9 @@ function MedicalRecordsView() {
             >
               <Ionicons name={lockOn ? 'lock-closed' : 'lock-open-outline'} size={24} color={lockOn ? colors.primary : colors.textMuted} />
               <View style={styles.flex}>
-                <AppText variant="bodyStrong">{lockOn ? 'Lock is on' : 'Lock these screens'}</AppText>
+                <AppText variant="bodyStrong">{lockOn ? w.lockOn : w.lockOff}</AppText>
                 <AppText variant="caption" tone="muted">
-                  Ask for your fingerprint, face or phone screen lock before opening medical records, documents and
-                  your journal.
+                  {w.lockBody}
                 </AppText>
               </View>
               <Ionicons name={lockOn ? 'toggle' : 'toggle-outline'} size={36} color={lockOn ? colors.primary : colors.textMuted} />
@@ -516,26 +516,24 @@ function MedicalRecordsView() {
 
         <Card variant="outline" style={styles.mt16}>
           <AppText variant="caption" tone="muted">
-            These are your own notes, to help you answer a doctor’s or pharmacist’s questions. The app doesn’t check them
-            or give medical advice. In an emergency, call 112.
+            {w.disclaimer}
           </AppText>
         </Card>
         <AppText variant="caption" tone="subtle" style={styles.mt16}>
-          Your medical records are kept on this phone for your account. They are not uploaded or backed up, and they
-          won’t move to a new phone.
+          {w.storageNote}
         </AppText>
         {hasAny ? (
-          <Button label="Delete all my records" variant="ghost" size="sm" icon="trash-outline" onPress={removeAll} style={styles.mt8} />
+          <Button label={w.deleteAllMine} variant="ghost" size="sm" icon="trash-outline" onPress={removeAll} style={styles.mt8} />
         ) : null}
       </Screen>
     </KeyboardAvoidingView>
   );
 }
 
-function historySubtitle(h: HistoryItem): string {
+function historySubtitle(h: HistoryItem, w: Strings['records']): string {
   const parts: string[] = [];
   if (h.kind === 'family' && h.relation) parts.push(h.relation);
-  if (h.year) parts.push(h.kind === 'condition' ? `Since ${h.year}` : String(h.year));
+  if (h.year) parts.push(h.kind === 'condition' ? w.since(h.year) : String(h.year));
   return parts.join(' · ');
 }
 
@@ -575,11 +573,12 @@ function RecordRow({
   onPress: () => void;
   onDelete: () => void;
 }) {
+  const w = useT().records;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityHint="Change this record"
+      accessibilityHint={w.changeHint}
       style={({ pressed }) => [styles.row, !first && styles.divider, pressed && styles.pressed]}
     >
       <View style={styles.flex}>
@@ -603,7 +602,7 @@ function RecordRow({
       <Pressable
         onPress={onDelete}
         accessibilityRole="button"
-        accessibilityLabel={`Delete ${title}`}
+        accessibilityLabel={w.deleteLabel(title)}
         hitSlop={4}
         style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
       >
@@ -629,10 +628,11 @@ function Chip({ label, selected, onPress }: { label: string; selected: boolean; 
 }
 
 function FormButtons({ saving, isNew, onCancel, onSave }: { saving: boolean; isNew: boolean; onCancel: () => void; onSave: () => void }) {
+  const w = useT().records;
   return (
     <View style={[styles.formButtons, styles.mt12]}>
-      <Button label="Cancel" variant="ghost" onPress={onCancel} />
-      <Button label={isNew ? 'Save' : 'Save changes'} icon="checkmark" loading={saving} onPress={onSave} />
+      <Button label={w.cancel} variant="ghost" onPress={onCancel} />
+      <Button label={isNew ? w.save : w.saveChanges} icon="checkmark" loading={saving} onPress={onSave} />
     </View>
   );
 }
@@ -676,48 +676,49 @@ function useRecordForm<I>(initial: I) {
 /* Forms ------------------------------------------------------------------ */
 
 function AllergyForm({ item, onCancel, onSaved }: FormProps<Allergy>) {
+  const w = useT().records;
   const f = useRecordForm<AllergyInput>(item ?? { kind: 'medicine', name: '', reaction: '', severity: 'unknown', notes: '' });
   const { input, set } = f;
   return (
     <Card style={styles.mt12}>
       <AppText variant="bodyStrong" style={styles.mb12}>
-        {item ? 'Change allergy' : 'Add an allergy'}
+        {item ? w.changeAllergy : w.addAllergy}
       </AppText>
       <AppText variant="caption" style={styles.label}>
-        Type
+        {w.type}
       </AppText>
       <View style={[styles.chips, styles.mb12]}>
-        {(Object.keys(ALLERGY_KINDS) as AllergyKind[]).map((k) => (
-          <Chip key={k} label={ALLERGY_KINDS[k]} selected={input.kind === k} onPress={() => set({ kind: k })} />
+        {(Object.keys(w.allergyKinds) as AllergyKind[]).map((k) => (
+          <Chip key={k} label={w.allergyKinds[k]} selected={input.kind === k} onPress={() => set({ kind: k })} />
         ))}
       </View>
       <TextField
-        label="Allergic to"
+        label={w.allergicTo}
         value={input.name}
         onChangeText={(v) => set({ name: v })}
-        placeholder={input.kind === 'medicine' ? 'e.g. Penicillin' : input.kind === 'food' ? 'e.g. Peanuts' : 'e.g. Dust'}
+        placeholder={input.kind === 'medicine' ? w.egMedicine : input.kind === 'food' ? w.egFood : w.egOther}
         maxLength={RECORD_LIMITS.nameMax}
       />
       <TextField
-        label="Reaction (optional)"
+        label={w.reaction}
         value={input.reaction}
         onChangeText={(v) => set({ reaction: v })}
-        placeholder="e.g. Rash, swelling, breathing trouble"
+        placeholder={w.egReaction}
         maxLength={RECORD_LIMITS.detailMax}
       />
       <AppText variant="caption" style={styles.label}>
-        How bad
+        {w.howBad}
       </AppText>
       <View style={[styles.chips, styles.mb12]}>
-        {(Object.keys(SEVERITIES) as Severity[]).map((s) => (
-          <Chip key={s} label={SEVERITIES[s]} selected={input.severity === s} onPress={() => set({ severity: s })} />
+        {(Object.keys(w.severities) as Severity[]).map((s) => (
+          <Chip key={s} label={w.severities[s]} selected={input.severity === s} onPress={() => set({ severity: s })} />
         ))}
       </View>
       <TextField
-        label="Notes (optional)"
+        label={w.notes}
         value={input.notes}
         onChangeText={(v) => set({ notes: v })}
-        placeholder="e.g. Found in 2019 by Dr Sen"
+        placeholder={w.egAllergyNotes}
         multiline
         maxLength={RECORD_LIMITS.notesMax}
       />
@@ -733,6 +734,7 @@ function AllergyForm({ item, onCancel, onSaved }: FormProps<Allergy>) {
 }
 
 function HistoryForm({ item, kind, onCancel, onSaved }: FormProps<HistoryItem> & { kind: HistoryKind }) {
+  const w = useT().records;
   const f = useRecordForm<HistoryInput>(item ?? { kind, name: '', year: null, ongoing: true, relation: '', notes: '' });
   const { input, set } = f;
   const [yearText, setYearText] = useState(item?.year ? String(item.year) : '');
@@ -744,14 +746,14 @@ function HistoryForm({ item, kind, onCancel, onSaved }: FormProps<HistoryItem> &
     return f.run(validateHistory(next), () => saveHistory(next, item?.id), onSaved);
   };
 
-  const meta = HISTORY_KINDS[input.kind];
+  const meta = w.historyKinds[input.kind];
   return (
     <Card style={styles.mt12}>
       <AppText variant="bodyStrong" style={styles.mb12}>
-        {item ? `Change: ${meta.label.toLowerCase()}` : `Add: ${meta.label.toLowerCase()}`}
+        {item ? w.changeKind(meta.label) : w.addKind(meta.label)}
       </AppText>
       <TextField
-        label={input.kind === 'family' ? 'Illness' : 'Name'}
+        label={input.kind === 'family' ? w.illness : w.name}
         value={input.name}
         onChangeText={(v) => set({ name: v })}
         placeholder={meta.example}
@@ -759,36 +761,36 @@ function HistoryForm({ item, kind, onCancel, onSaved }: FormProps<HistoryItem> &
       />
       {input.kind === 'family' ? (
         <TextField
-          label="Who (optional)"
+          label={w.who}
           value={input.relation}
           onChangeText={(v) => set({ relation: v })}
-          placeholder="e.g. Father, grandmother"
+          placeholder={w.egWho}
           maxLength={RECORD_LIMITS.detailMax}
         />
       ) : (
         <TextField
-          label={input.kind === 'condition' ? 'Since which year (optional)' : 'Year (optional)'}
+          label={input.kind === 'condition' ? w.sinceYear : w.year}
           value={yearText}
           onChangeText={(v) => {
             setYearText(v);
             f.setError(null);
           }}
-          placeholder="e.g. 2018"
+          placeholder={w.egYear}
           keyboardType="number-pad"
           maxLength={4}
         />
       )}
       {input.kind === 'condition' ? (
         <View style={[styles.chips, styles.mb12]}>
-          <Chip label="Ongoing" selected={input.ongoing} onPress={() => set({ ongoing: true })} />
-          <Chip label="In the past" selected={!input.ongoing} onPress={() => set({ ongoing: false })} />
+          <Chip label={w.ongoing} selected={input.ongoing} onPress={() => set({ ongoing: true })} />
+          <Chip label={w.inPast} selected={!input.ongoing} onPress={() => set({ ongoing: false })} />
         </View>
       ) : null}
       <TextField
-        label="Notes (optional)"
+        label={w.notes}
         value={input.notes}
         onChangeText={(v) => set({ notes: v })}
-        placeholder="e.g. Hospital, doctor, treatment"
+        placeholder={w.egHistoryNotes}
         multiline
         maxLength={RECORD_LIMITS.notesMax}
       />
@@ -799,14 +801,15 @@ function HistoryForm({ item, kind, onCancel, onSaved }: FormProps<HistoryItem> &
 }
 
 /** Reads a DD/MM/YYYY field: null when blank, an ISO date, or undefined when it isn't a real date. */
-function dateField(text: string, required: boolean, label: string): { value: string | null; problem: string | null } {
+function dateField(text: string, required: boolean, message: string): { value: string | null; problem: string | null } {
   const v = parseDmy(text);
-  if (v === undefined) return { value: null, problem: `Enter ${label} as DD/MM/YYYY.` };
-  if (v === null && required) return { value: null, problem: `Enter ${label} as DD/MM/YYYY.` };
+  if (v === undefined) return { value: null, problem: message };
+  if (v === null && required) return { value: null, problem: message };
   return { value: v, problem: null };
 }
 
 function VaccinationForm({ item, onCancel, onSaved }: FormProps<Vaccination>) {
+  const w = useT().records;
   const f = useRecordForm<VaccinationInput>(
     item ?? { name: '', dose: '', givenOn: null, place: '', nextDue: null, notes: '' },
   );
@@ -815,8 +818,8 @@ function VaccinationForm({ item, onCancel, onSaved }: FormProps<Vaccination>) {
   const [dueText, setDueText] = useState(toDmy(item?.nextDue ?? null));
 
   const save = () => {
-    const given = dateField(givenText, false, 'the date given');
-    const due = dateField(dueText, false, 'the next due date');
+    const given = dateField(givenText, false, w.errGivenField);
+    const due = dateField(dueText, false, w.errDueField);
     const next = { ...input, givenOn: given.value, nextDue: due.value };
     return f.run(given.problem ?? due.problem ?? validateVaccination(next), () => saveVaccination(next, item?.id), onSaved);
   };
@@ -824,7 +827,7 @@ function VaccinationForm({ item, onCancel, onSaved }: FormProps<Vaccination>) {
   return (
     <Card style={styles.mt12}>
       <AppText variant="bodyStrong" style={styles.mb12}>
-        {item ? 'Change vaccination' : 'Add a vaccination'}
+        {item ? w.changeVacc : w.addVaccination}
       </AppText>
       {item ? null : (
         <View style={[styles.chips, styles.mb12]}>
@@ -834,23 +837,23 @@ function VaccinationForm({ item, onCancel, onSaved }: FormProps<Vaccination>) {
         </View>
       )}
       <TextField
-        label="Vaccine"
+        label={w.vaccine}
         value={input.name}
         onChangeText={(v) => set({ name: v })}
-        placeholder="Choose above or type the name"
+        placeholder={w.egVaccine}
         maxLength={RECORD_LIMITS.nameMax}
       />
       <TextField
-        label="Dose (optional)"
+        label={w.dose}
         value={input.dose}
         onChangeText={(v) => set({ dose: v })}
-        placeholder="e.g. Dose 2, Booster"
+        placeholder={w.egDose}
         maxLength={RECORD_LIMITS.detailMax}
       />
       <View style={styles.dateRow}>
         <View style={styles.flex}>
           <TextField
-            label="Date given"
+            label={w.dateGiven}
             value={givenText}
             onChangeText={(v) => {
               setGivenText(v);
@@ -863,7 +866,7 @@ function VaccinationForm({ item, onCancel, onSaved }: FormProps<Vaccination>) {
         </View>
         <View style={styles.flex}>
           <TextField
-            label="Next dose due"
+            label={w.nextDoseDue}
             value={dueText}
             onChangeText={(v) => {
               setDueText(v);
@@ -876,20 +879,20 @@ function VaccinationForm({ item, onCancel, onSaved }: FormProps<Vaccination>) {
         </View>
       </View>
       <AppText variant="caption" tone="subtle" style={styles.hint}>
-        Both dates are optional. Copy them from your vaccination card or certificate.
+        {w.datesHint}
       </AppText>
       <TextField
-        label="Where (optional)"
+        label={w.where}
         value={input.place}
         onChangeText={(v) => set({ place: v })}
-        placeholder="e.g. Ward health centre"
+        placeholder={w.egWhere}
         maxLength={RECORD_LIMITS.detailMax}
       />
       <TextField
-        label="Notes (optional)"
+        label={w.notes}
         value={input.notes}
         onChangeText={(v) => set({ notes: v })}
-        placeholder="e.g. Batch number"
+        placeholder={w.egBatch}
         multiline
         maxLength={RECORD_LIMITS.notesMax}
       />
@@ -900,6 +903,7 @@ function VaccinationForm({ item, onCancel, onSaved }: FormProps<Vaccination>) {
 }
 
 function PrescriptionForm({ item, onCancel, onSaved }: FormProps<Prescription>) {
+  const w = useT().records;
   const f = useRecordForm<PrescriptionInput>(
     item ?? { date: todayIso(), doctor: '', reason: '', medicines: '', notes: '' },
   );
@@ -907,7 +911,7 @@ function PrescriptionForm({ item, onCancel, onSaved }: FormProps<Prescription>) 
   const [dateText, setDateText] = useState(toDmy(item?.date ?? todayIso()));
 
   const save = () => {
-    const d = dateField(dateText, true, 'the prescription date');
+    const d = dateField(dateText, true, w.errRxFormat);
     const next = { ...input, date: d.value ?? '' };
     return f.run(d.problem ?? validatePrescription(next), () => savePrescription(next, item?.id), onSaved);
   };
@@ -915,10 +919,10 @@ function PrescriptionForm({ item, onCancel, onSaved }: FormProps<Prescription>) 
   return (
     <Card style={styles.mt12}>
       <AppText variant="bodyStrong" style={styles.mb12}>
-        {item ? 'Change prescription' : 'Add a prescription'}
+        {item ? w.changeRx : w.addPrescription}
       </AppText>
       <TextField
-        label="Date on the prescription"
+        label={w.rxDate}
         value={dateText}
         onChangeText={(v) => {
           setDateText(v);
@@ -929,34 +933,34 @@ function PrescriptionForm({ item, onCancel, onSaved }: FormProps<Prescription>) 
         maxLength={10}
       />
       <TextField
-        label="Doctor (optional)"
+        label={w.doctor}
         value={input.doctor}
         onChangeText={(v) => set({ doctor: v })}
-        placeholder="e.g. Dr A. Sen, City Clinic"
+        placeholder={w.egDoctor}
         maxLength={RECORD_LIMITS.detailMax}
       />
       <TextField
-        label="For (optional)"
+        label={w.forWhat}
         value={input.reason}
         onChangeText={(v) => set({ reason: v })}
-        placeholder="e.g. Chest infection"
+        placeholder={w.egFor}
         maxLength={RECORD_LIMITS.detailMax}
       />
       <TextField
-        label="Medicines"
+        label={w.medicines}
         value={input.medicines}
         onChangeText={(v) => set({ medicines: v })}
-        placeholder={'One per line, as written, e.g.\nAmoxicillin 500 mg, 1 tablet 3 times a day for 5 days'}
+        placeholder={w.egMedicines}
         multiline
         maxLength={RECORD_LIMITS.medicinesMax}
         style={styles.textArea}
         textAlignVertical="top"
       />
       <TextField
-        label="Notes (optional)"
+        label={w.notes}
         value={input.notes}
         onChangeText={(v) => set({ notes: v })}
-        placeholder="e.g. Follow-up in 2 weeks"
+        placeholder={w.egRxNotes}
         multiline
         maxLength={RECORD_LIMITS.notesMax}
       />

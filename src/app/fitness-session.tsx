@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -10,11 +10,14 @@ import {
   programmeByKey,
   sessionById,
   stepsSeconds,
+  type MoveKey,
   type Programme,
   type Session,
   type Step,
 } from '@/lib/fitness/programmes';
-import { doneToday, nextSession, sessionLabel } from '@/lib/fitness/progress';
+import { doneToday, nextSession } from '@/lib/fitness/progress';
+import { moveText, programmeText, sessionLabelText, sessionTitle } from '@/lib/fitness/text';
+import { Strings, useT } from '@/lib/i18n';
 import { completeFitnessSession, loadFitness, todayKolkata } from '@/services/fitnessProgressService';
 import {
   AppText,
@@ -40,7 +43,8 @@ import type { IconName } from '@/ui';
  */
 export default function FitnessSessionScreen() {
   const params = useLocalSearchParams();
-  if (!FEATURES.fitnessProgrammes) return <FeatureUnavailable title="Fitness programmes" fallbackHref="/explore" />;
+  const title = useT().fitness.title;
+  if (!FEATURES.fitnessProgrammes) return <FeatureUnavailable title={title} fallbackHref="/explore" />;
   // A new session (new params on the same screen) starts with fresh state.
   return <FitnessSession key={`${String(params.programme)}/${String(params.session)}`} />;
 }
@@ -48,6 +52,7 @@ export default function FitnessSessionScreen() {
 type Check = { kind: 'loading' } | { kind: 'ready' } | { kind: 'blocked'; title: string; message: string };
 
 function FitnessSession() {
+  const w = useT().fitness;
   const router = useRouter();
   const params = useLocalSearchParams();
   const key = typeof params.programme === 'string' ? params.programme : '';
@@ -70,20 +75,20 @@ function FitnessSession() {
           if (!live) return;
           const a = state.active;
           if (!a || a.key !== programme.key) {
-            setCheck({ kind: 'blocked', title: 'Programme not started', message: 'Start this programme first.' });
+            setCheck({ kind: 'blocked', title: w.notStartedTitle, message: w.notStartedBody });
           } else if (nextSession(programme, a)?.id !== session.id) {
-            setCheck({ kind: 'blocked', title: 'Not this session', message: 'Do the sessions in order, one a day.' });
+            setCheck({ kind: 'blocked', title: w.notThisTitle, message: w.notThisBody });
           } else if (doneToday(a, todayKolkata())) {
-            setCheck({ kind: 'blocked', title: 'Done for today', message: 'Rest well. The next session is ready tomorrow.' });
+            setCheck({ kind: 'blocked', title: w.doneTodayTitle, message: w.doneTodayBody });
           } else {
             setCheck({ kind: 'ready' });
           }
         })
-        .catch(() => live && setCheck({ kind: 'blocked', title: 'Please sign in', message: 'Sign in to follow a programme.' }));
+        .catch(() => live && setCheck({ kind: 'blocked', title: w.pleaseSignIn, message: w.signInFollow }));
       return () => {
         live = false;
       };
-    }, [programme, session]),
+    }, [programme, session, w]),
   );
 
   const finish = async () => {
@@ -94,7 +99,7 @@ function FitnessSession() {
       const r = await completeFitnessSession(programme, session.id);
       setSaved({ finishedProgramme: r.finishedProgramme });
     } catch (e) {
-      setSaveError(e instanceof Error ? e.message : 'Couldn’t save. Please try again.');
+      setSaveError(e instanceof Error ? e.message : w.couldntSave);
     } finally {
       setSaving(false);
     }
@@ -102,8 +107,8 @@ function FitnessSession() {
 
   const header = (
     <ScreenHeader
-      title={session?.title ?? 'Session'}
-      subtitle={programme && session ? sessionLabel(programme, session) : undefined}
+      title={session ? sessionTitle(session, w) : w.session}
+      subtitle={programme && session ? sessionLabelText(programme, session, w) : undefined}
       fallbackHref="/fitness-programmes"
     />
   );
@@ -113,7 +118,7 @@ function FitnessSession() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <EmptyState icon="barbell-outline" title="Session not found" message="Open it from your programme." actionLabel="Fitness programmes" onAction={back} />
+          <EmptyState icon="barbell-outline" title={w.notFoundTitle} message={w.notFoundBody} actionLabel={w.title} onAction={back} />
         </Card>
       </Screen>
     );
@@ -121,7 +126,7 @@ function FitnessSession() {
   if (check.kind === 'loading') {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -132,14 +137,14 @@ function FitnessSession() {
           <View style={styles.center}>
             <Ionicons name={saved.finishedProgramme ? 'trophy' : 'checkmark-circle'} size={52} color={palette.limeBright} />
             <AppText variant="title" tone="onDark" align="center" style={styles.mt8}>
-              {saved.finishedProgramme ? 'Programme complete!' : 'Session done'}
+              {saved.finishedProgramme ? w.completeTitle : w.sessionDone}
             </AppText>
             <AppText tone="onDarkMuted" align="center" style={styles.mt4}>
               {saved.finishedProgramme
-                ? `You finished “${programme.title}”. That’s a real habit now.`
-                : 'Great work. Your next session is ready tomorrow.'}
+                ? w.completeBody(programmeText(programme, w).title)
+                : w.sessionDoneBody}
             </AppText>
-            <Button label="Back to programme" variant="onDark" icon="arrow-back" fullWidth onPress={back} style={styles.mt16} />
+            <Button label={w.backToProgramme} variant="onDark" icon="arrow-back" fullWidth onPress={back} style={styles.mt16} />
           </View>
         </Card>
       </Screen>
@@ -149,7 +154,7 @@ function FitnessSession() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <EmptyState icon="calendar-outline" title={check.title} message={check.message} actionLabel="Back to programme" onAction={back} />
+          <EmptyState icon="calendar-outline" title={check.title} message={check.message} actionLabel={w.backToProgramme} onAction={back} />
         </Card>
       </Screen>
     );
@@ -171,8 +176,7 @@ function FitnessSession() {
         <View style={styles.rowTop}>
           <Ionicons name="warning-outline" size={20} color={colors.danger} />
           <AppText variant="caption" tone="muted" style={styles.flex}>
-            Stop at once if you feel chest pain, faintness, a racing heartbeat or sharp pain. Chest pain that doesn’t
-            go away with rest: call 112.
+            {w.stopWarning}
           </AppText>
         </View>
       </Card>
@@ -193,6 +197,7 @@ function WalkSession({
   saving: boolean;
   onTracker: () => void;
 }) {
+  const w = useT().fitness;
   return (
     <>
       <Card variant="hero" style={styles.stage}>
@@ -201,17 +206,17 @@ function WalkSession({
             <Ionicons name="walk" size={40} color={palette.midnight} />
           </View>
           <AppText variant="title" tone="onDark" align="center">
-            Walk briskly for {session.minutes} minutes
+            {w.walkBriskly(session.minutes)}
           </AppText>
           <AppText tone="onDarkMuted" align="center" style={styles.mt4}>
-            Start slowly for a couple of minutes, then pick up the pace. Slow down again at the end.
+            {w.walkHow}
           </AppText>
-          <Button label="Open walk tracker" variant="onDark" icon="footsteps" fullWidth onPress={onTracker} style={styles.mt16} />
+          <Button label={w.openTracker} variant="onDark" icon="footsteps" fullWidth onPress={onTracker} style={styles.mt16} />
         </View>
       </Card>
-      <SectionHeader title="Tips" />
+      <SectionHeader title={w.tips} />
       <Card>
-        {programme.tips.map((tip, i) => (
+        {programmeText(programme, w).tips.map((tip, i) => (
           <View key={i} style={[styles.rowTop, i > 0 && styles.mt8]}>
             <Ionicons name="checkmark" size={18} color={colors.primary} />
             <AppText style={styles.flex}>{tip}</AppText>
@@ -219,7 +224,7 @@ function WalkSession({
         ))}
       </Card>
       <Button
-        label={`I walked ${session.minutes} minutes`}
+        label={w.walked(session.minutes)}
         icon="checkmark"
         fullWidth
         loading={saving}
@@ -230,9 +235,10 @@ function WalkSession({
   );
 }
 
-const stepTitle = (s: Step) => (s.move === 'rest' ? 'Rest' : MOVES[s.move].title);
+const stepTitle = (s: Step, w: Strings['fitness']) => (s.move === 'rest' ? w.rest : moveText(s.move, w).title);
 
 function Routine({ session, onDone, saving }: { session: Session; onDone: () => void; saving: boolean }) {
+  const w = useT().fitness;
   const steps = session.steps;
   const total = stepsSeconds(steps);
   const [running, setRunning] = useState(false);
@@ -264,13 +270,17 @@ function Routine({ session, onDone, saving }: { session: Session; onDone: () => 
   }
   const step = steps[index];
   const left = step.seconds - pos;
-  const move = step.move === 'rest' ? null : MOVES[step.move];
+  const stepMove = step.move;
+  const move = useMemo(
+    () => (stepMove === 'rest' ? null : { ...moveText(stepMove, w), icon: MOVES[stepMove].icon }),
+    [stepMove, w],
+  );
   const upNext = steps[index + 1];
 
   useEffect(() => {
     if (!running) return;
-    AccessibilityInfo.announceForAccessibility?.(move ? `${move.title}. ${move.how}` : `Rest. Next: ${upNext ? stepTitle(upNext) : ''}`);
-  }, [running, index, move, upNext]);
+    AccessibilityInfo.announceForAccessibility?.(move ? `${move.title}. ${move.how}` : w.restNext(upNext ? stepTitle(upNext, w) : ''));
+  }, [running, index, move, upNext, w]);
 
   const skip = () => {
     const nextStart = steps.slice(0, index + 1).reduce((s, x) => s + x.seconds, 0);
@@ -290,18 +300,18 @@ function Routine({ session, onDone, saving }: { session: Session; onDone: () => 
           <View style={styles.center}>
             <Ionicons name="checkmark-circle" size={48} color={palette.limeBright} />
             <AppText variant="title" tone="onDark" align="center" style={styles.mt8}>
-              Routine complete
+              {w.routineComplete}
             </AppText>
-            <Button label="Save session" variant="onDark" icon="checkmark" fullWidth loading={saving} onPress={onDone} style={styles.mt16} />
+            <Button label={w.saveSession} variant="onDark" icon="checkmark" fullWidth loading={saving} onPress={onDone} style={styles.mt16} />
           </View>
         ) : started ? (
           <>
             <View style={styles.rowBetween}>
               <AppText variant="overline" tone="onDarkMuted">
-                {move ? `Step ${index + 1} of ${steps.length}` : 'Rest'}
+                {move ? w.stepOf(index + 1, steps.length) : w.rest}
               </AppText>
               <AppText variant="caption" tone="onDarkMuted" style={styles.tabular}>
-                {Math.floor(totalLeft / 60)}:{String(totalLeft % 60).padStart(2, '0')} left
+                {w.left(`${Math.floor(totalLeft / 60)}:${String(totalLeft % 60).padStart(2, '0')}`)}
               </AppText>
             </View>
             <View style={styles.moveIcon}>
@@ -310,14 +320,14 @@ function Routine({ session, onDone, saving }: { session: Session; onDone: () => 
             {/* Fixed height so the buttons below don't jump between steps. */}
             <View style={styles.words}>
               <AppText variant="title" tone="onDark" align="center" accessibilityLiveRegion="polite">
-                {move ? move.title : 'Rest'}
+                {move ? move.title : w.rest}
               </AppText>
               <AppText tone="onDarkMuted" align="center" style={styles.mt8}>
-                {move ? move.how : upNext ? `Next: ${stepTitle(upNext)}` : 'Breathe easy.'}
+                {move ? move.how : upNext ? w.next(stepTitle(upNext, w)) : w.breatheEasy}
               </AppText>
               {move?.easier ? (
                 <AppText variant="caption" tone="onDarkMuted" align="center" style={styles.mt4}>
-                  Easier: {move.easier}
+                  {w.easier(move.easier)}
                 </AppText>
               ) : null}
             </View>
@@ -325,37 +335,38 @@ function Routine({ session, onDone, saving }: { session: Session; onDone: () => 
               {left}
             </AppText>
             <View style={styles.mt12}>
-              <ProgressBar value={elapsed / total} color={palette.tealBright} track={palette.midnight3} accessibilityLabel="Routine progress" />
+              <ProgressBar value={elapsed / total} color={palette.tealBright} track={palette.midnight3} accessibilityLabel={w.routineProgress} />
             </View>
             <View style={styles.controls}>
               <Button
-                label={running ? 'Pause' : 'Resume'}
+                label={running ? w.pause : w.resume}
                 variant="secondary"
                 icon={running ? 'pause' : 'play'}
                 onPress={() => setRunning((r) => !r)}
                 style={styles.flex}
                 fullWidth
               />
-              <Button label="Next" variant="onDark" icon="play-skip-forward" onPress={skip} style={styles.flex} fullWidth />
+              <Button label={w.nextBtn} variant="onDark" icon="play-skip-forward" onPress={skip} style={styles.flex} fullWidth />
             </View>
           </>
         ) : (
           <View style={styles.center}>
             <AppText variant="title" tone="onDark" align="center">
-              About {session.minutes} minutes
+              {w.aboutMinutes(session.minutes)}
             </AppText>
             <AppText tone="onDarkMuted" align="center" style={styles.mt4}>
-              Have a sturdy chair and a wall or counter nearby. The timer guides you through each move.
+              {w.haveChair}
             </AppText>
-            <Button label="Start routine" variant="onDark" icon="play" fullWidth onPress={() => setRunning(true)} style={styles.mt16} />
+            <Button label={w.startRoutine} variant="onDark" icon="play" fullWidth onPress={() => setRunning(true)} style={styles.mt16} />
           </View>
         )}
       </Card>
 
-      <SectionHeader title="The moves" />
+      <SectionHeader title={w.theMoves} />
       <Card padded={false}>
         {moveList.map((s, i) => {
-          const m = MOVES[s.move as keyof typeof MOVES];
+          const key = s.move as MoveKey;
+          const m = { ...moveText(key, w), icon: MOVES[key].icon };
           return (
             <View key={s.move} style={[styles.moveRow, i > 0 && styles.divider]}>
               <IconBadge name={m.icon as IconName} tone="primary" size="sm" />
@@ -366,7 +377,7 @@ function Routine({ session, onDone, saving }: { session: Session; onDone: () => 
                 </AppText>
               </View>
               <AppText variant="caption" tone="muted" style={styles.tabular}>
-                {s.seconds}s
+                {w.seconds(s.seconds)}
               </AppText>
             </View>
           );

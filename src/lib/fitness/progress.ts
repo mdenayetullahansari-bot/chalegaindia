@@ -83,7 +83,7 @@ export const doneToday = (active: ActiveProgramme, today: string) =>
 
 export type CompleteResult =
   | { ok: true; state: FitnessState; finishedProgramme: boolean }
-  | { ok: false; reason: string };
+  | { ok: false; reason: string; code: 'notStarted' | 'finished' | 'order' | 'today' };
 
 /** Marks the next session done today. */
 export function completeSession(
@@ -93,11 +93,11 @@ export function completeSession(
   today: string,
 ): CompleteResult {
   const active = state.active;
-  if (!active || active.key !== programme.key) return { ok: false, reason: 'Start this programme first.' };
+  if (!active || active.key !== programme.key) return { ok: false, code: 'notStarted', reason: 'Start this programme first.' };
   const next = nextSession(programme, active);
-  if (!next) return { ok: false, reason: 'You’ve already finished this programme.' };
-  if (next.id !== sessionId) return { ok: false, reason: 'Do the sessions in order.' };
-  if (doneToday(active, today)) return { ok: false, reason: 'You’ve done today’s session. The next one is ready tomorrow.' };
+  if (!next) return { ok: false, code: 'finished', reason: 'You’ve already finished this programme.' };
+  if (next.id !== sessionId) return { ok: false, code: 'order', reason: 'Do the sessions in order.' };
+  if (doneToday(active, today)) return { ok: false, code: 'today', reason: 'You’ve done today’s session. The next one is ready tomorrow.' };
 
   const done = { ...active.done, [sessionId]: today };
   const updated: ActiveProgramme = { ...active, done };

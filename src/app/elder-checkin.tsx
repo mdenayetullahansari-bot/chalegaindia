@@ -6,6 +6,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { confirmAction } from '@/components/admin/adminDialogs';
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { FEATURES } from '@/lib/features';
+import { Strings, useT } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import {
   ElderStatus,
@@ -40,26 +41,30 @@ import {
   space,
 } from '@/ui';
 
-const HOURS = [
-  { hour: 9, label: 'By 9 am' },
-  { hour: 11, label: 'By 11 am' },
-  { hour: 13, label: 'By 1 pm' },
-];
+const HOURS = [9, 11, 13];
 
-const timeOf = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '';
+const timeOf = (iso: string | null, t: Strings) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return t.dates.time(d.getHours(), d.getMinutes());
+};
 
-const dayOf = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'never';
-
-const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? 'am' : 'pm'}`;
+const dayOf = (iso: string | null, t: Strings) => {
+  if (!iso) return t.elder.never;
+  const d = new Date(iso);
+  return `${d.getDate()} ${t.dates.monthsShort[d.getMonth()]}`;
+};
 
 export default function ElderCheckInScreen() {
-  if (!FEATURES.elderCheckIn) return <FeatureUnavailable title="Bhalo Achhen?" fallbackHref="/explore" />;
+  const title = useT().elder.title;
+  if (!FEATURES.elderCheckIn) return <FeatureUnavailable title={title} fallbackHref="/explore" />;
   return <ElderCheckIn />;
 }
 
 function ElderCheckIn() {
+  const t = useT();
+  const w = t.elder;
+  const hourLabel = (h: number) => t.dates.hour(h);
   const router = useRouter();
   const [status, setStatus] = useState<ElderStatus | null>(null);
   const [followed, setFollowed] = useState<FollowedElder[]>([]);
@@ -99,7 +104,7 @@ function ElderCheckIn() {
   );
 
   const run = async (key: string, action: () => Promise<string | void>, confirm?: string) => {
-    if (confirm && !(await confirmAction(confirm, 'Yes'))) return;
+    if (confirm && !(await confirmAction(confirm, w.yes))) return;
     setBusy(key);
     setMessage(null);
     try {
@@ -107,13 +112,13 @@ function ElderCheckIn() {
       if (typeof result === 'string' && result) setMessage({ text: result, tone: 'success' });
       await load();
     } catch (e) {
-      setMessage({ text: errorMessage(e, 'That didn’t work. Please try again.'), tone: 'danger' });
+      setMessage({ text: errorMessage(e, w.tryAgain), tone: 'danger' });
     } finally {
       setBusy(null);
     }
   };
 
-  const header = <ScreenHeader title="Bhalo Achhen?" subtitle="Daily check-in for family" fallbackHref="/explore" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/explore" />;
 
   if (state === 'loading') {
     return (
@@ -127,7 +132,7 @@ function ElderCheckIn() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <ErrorState title="We couldn’t load check-ins" onRetry={() => { setState('loading'); load(); }} />
+          <ErrorState title={w.loadError} onRetry={() => { setState('loading'); load(); }} />
         </Card>
       </Screen>
     );
@@ -139,9 +144,9 @@ function ElderCheckIn() {
         <Card>
           <EmptyState
             icon="person-add"
-            title="Create an account first"
-            message="Family check-ins need a real account, so the right people can see your status."
-            actionLabel="Create account"
+            title={w.accountTitle}
+            message={w.accountBody}
+            actionLabel={w.createAccount}
             onAction={() => router.push('/auth')}
           />
         </Card>
@@ -157,30 +162,30 @@ function ElderCheckIn() {
       {enabled && status ? (
         <Card variant="hero">
           <AppText variant="overline" tone="onDarkMuted">
-            Today
+            {w.today}
           </AppText>
           {status.checked_in_today ? (
             <>
               <View style={[styles.row, styles.mt8]}>
                 <Ionicons name="checkmark-circle" size={32} color={palette.limeBright} />
                 <AppText variant="title" tone="onDark">
-                  You’ve checked in
+                  {w.checkedIn}
                 </AppText>
               </View>
               <AppText tone="onDarkMuted" style={styles.mt8}>
-                Your family can see you’re fine (at {timeOf(status.last_checkin_at)}).
+                {w.familySees(timeOf(status.last_checkin_at, t))}
               </AppText>
             </>
           ) : (
             <>
               <AppText variant="title" tone="onDark" style={styles.mt8}>
-                Are you well today?
+                {w.areYouWell}
               </AppText>
               <AppText tone="onDarkMuted" style={styles.mt8}>
-                Tap once before {hourLabel(status.check_by_hour)} so your family knows you’re fine.
+                {w.tapBefore(hourLabel(status.check_by_hour))}
               </AppText>
               <Button
-                label="I’m fine today"
+                label={w.imFine}
                 icon="happy"
                 variant="onDark"
                 loading={busy === 'checkin'}
@@ -194,11 +199,10 @@ function ElderCheckIn() {
       ) : (
         <Card variant="hero">
           <AppText variant="title" tone="onDark">
-            One tap a day, peace of mind for family
+            {w.introTitle}
           </AppText>
           <AppText tone="onDarkMuted" style={styles.mt8}>
-            Turn this on, then tap “I’m fine today” each morning. Family members you share your code
-            with can see if you’ve checked in.
+            {w.introBody}
           </AppText>
         </Card>
       )}
@@ -209,20 +213,20 @@ function ElderCheckIn() {
         </AppText>
       ) : null}
 
-      <SectionHeader title={enabled ? 'My settings' : 'Turn on daily check-in'} />
+      <SectionHeader title={enabled ? w.mySettings : w.turnOnSection} />
       <View style={styles.options}>
         {HOURS.map((h) => (
           <RadioOption
-            key={h.hour}
-            title={h.label}
-            description="Family see “not yet” after this time"
-            selected={hour === h.hour}
-            onPress={() => setHour(h.hour)}
+            key={h}
+            title={w.byHour(hourLabel(h))}
+            description={w.hourHint}
+            selected={hour === h}
+            onPress={() => setHour(h)}
           />
         ))}
       </View>
       <Button
-        label={enabled ? 'Save time' : 'Turn on'}
+        label={enabled ? w.saveTime : w.turnOn}
         variant={enabled ? 'secondary' : 'primary'}
         loading={busy === 'enable'}
         fullWidth
@@ -234,17 +238,16 @@ function ElderCheckIn() {
       {enabled && status ? (
         <Card style={styles.mt12}>
           <AppText variant="overline" tone="muted">
-            Your family code
+            {w.yourCode}
           </AppText>
           <AppText variant="display" selectable style={styles.code}>
             {status.invite_code}
           </AppText>
           <AppText variant="caption" tone="muted">
-            Share this code only with family or trusted neighbours. They enter it in their own Chalega
-            app under “Family I look after”.
+            {w.codeNote}
           </AppText>
           <AppText variant="bodyStrong" style={styles.mt12}>
-            {status.contacts.length ? 'Who can see your check-ins' : 'No one follows your check-ins yet.'}
+            {status.contacts.length ? w.whoCanSee : w.noOne}
           </AppText>
           {status.contacts.map((c) => (
             <View key={c.id} style={[styles.rowBetween, styles.mt8]}>
@@ -252,44 +255,44 @@ function ElderCheckIn() {
                 {c.name}
               </AppText>
               <Button
-                label="Remove"
+                label={w.remove}
                 size="sm"
                 variant="ghost"
                 loading={busy === `remove-${c.id}`}
                 onPress={() =>
-                  run(`remove-${c.id}`, () => removeElderContact(c.id), `Stop ${c.name} seeing your check-ins?`)
+                  run(`remove-${c.id}`, () => removeElderContact(c.id), w.removeConfirm(c.name))
                 }
               />
             </View>
           ))}
           {status.contacts.length ? (
             <AppText variant="caption" tone="muted" style={styles.mt8}>
-              Don’t recognise someone? Remove them. “Remove everyone” also gives you a new code.
+              {w.dontRecognise}
             </AppText>
           ) : null}
           <View style={[styles.buttonRow, styles.mt12]}>
             {status.contacts.length ? (
               <Button
-                label="Remove everyone"
+                label={w.removeEveryone}
                 size="sm"
                 variant="secondary"
                 loading={busy === 'remove'}
-                onPress={() => run('remove', removeAllElderContacts, 'Remove all family members and get a new code?')}
+                onPress={() => run('remove', removeAllElderContacts, w.removeEveryoneConfirm)}
               />
             ) : null}
             <Button
-              label="Turn off"
+              label={w.turnOff}
               size="sm"
               variant="ghost"
               loading={busy === 'disable'}
-              onPress={() => run('disable', disableElderCheckIn, 'Turn off daily check-ins?')}
+              onPress={() => run('disable', disableElderCheckIn, w.turnOffConfirm)}
             />
           </View>
         </Card>
       ) : null}
 
       {/* Family I look after */}
-      <SectionHeader title="Family I look after" />
+      <SectionHeader title={w.lookAfter} />
       {followed.length > 0 ? (
         <Card padded={false}>
           {followed.map((f, index) => (
@@ -299,13 +302,13 @@ function ElderCheckIn() {
                   <AppText variant="subheading">{f.name}</AppText>
                   <AppText variant="caption" tone="muted">
                     {f.checked_in_today
-                      ? `Checked in today at ${timeOf(f.last_checkin_at)}`
-                      : `Last check-in: ${dayOf(f.last_checkin_at)}`}
+                      ? w.checkedInAt(timeOf(f.last_checkin_at, t))
+                      : w.lastCheckIn(dayOf(f.last_checkin_at, t))}
                   </AppText>
                 </View>
                 <StatusPill
                   label={
-                    !f.enabled ? 'Paused' : f.checked_in_today ? 'Fine today' : f.overdue ? 'Not yet' : 'Waiting'
+                    !f.enabled ? w.paused : f.checked_in_today ? w.fineToday : f.overdue ? w.notYet : w.waiting
                   }
                   tone={!f.enabled ? 'neutral' : f.checked_in_today ? 'success' : f.overdue ? 'danger' : 'warning'}
                   icon={f.checked_in_today ? 'checkmark' : f.overdue ? 'alert' : undefined}
@@ -313,15 +316,15 @@ function ElderCheckIn() {
               </View>
               {f.overdue && f.enabled ? (
                 <AppText variant="caption" tone="danger" style={styles.mt8}>
-                  No check-in since {hourLabel(f.check_by_hour)}. Consider giving them a call.
+                  {w.noCheckIn(hourLabel(f.check_by_hour))}
                 </AppText>
               ) : null}
               <Button
-                label="Stop following"
+                label={w.stopFollowing}
                 size="sm"
                 variant="ghost"
                 loading={busy === `unfollow-${f.elder_id}`}
-                onPress={() => run(`unfollow-${f.elder_id}`, () => unfollowElder(f.elder_id), `Stop following ${f.name}?`)}
+                onPress={() => run(`unfollow-${f.elder_id}`, () => unfollowElder(f.elder_id), w.stopFollowingConfirm(f.name))}
               />
             </View>
           ))}
@@ -330,15 +333,15 @@ function ElderCheckIn() {
 
       <Card style={followed.length ? styles.mt12 : undefined}>
         <TextField
-          label="Enter a family member’s code"
+          label={w.enterCode}
           value={code}
           onChangeText={(t) => setCode(t.toUpperCase())}
           autoCapitalize="characters"
           maxLength={8}
-          placeholder="e.g. K7M2QX9P"
+          placeholder={w.egCode}
         />
         <Button
-          label="Follow"
+          label={w.follow}
           size="sm"
           disabled={code.trim().length !== 8}
           loading={busy === 'follow'}
@@ -346,7 +349,7 @@ function ElderCheckIn() {
             run('follow', async () => {
               const name = await followElderWithCode(code.trim());
               setCode('');
-              return `You now follow ${name}.`;
+              return w.nowFollow(name);
             })
           }
         />
@@ -354,11 +357,10 @@ function ElderCheckIn() {
 
       <Card variant="muted" style={styles.mt24}>
         <AppText variant="caption" tone="muted">
-          Chalega doesn’t send alerts yet: open this screen to see today’s status. This is a
-          reassurance tool, not an emergency service. In an emergency call 112.
+          {w.noAlerts}
         </AppText>
         <Button
-          label="Call 112"
+          label={w.call112}
           size="sm"
           variant="ghost"
           icon="call"

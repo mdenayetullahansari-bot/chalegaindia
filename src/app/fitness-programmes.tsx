@@ -6,8 +6,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { confirmDestructive } from '@/lib/confirm';
 import { FEATURES } from '@/lib/features';
-import { BEFORE_YOU_START, PROGRAMMES, STOP_SIGNS, programmeByKey, type Programme } from '@/lib/fitness/programmes';
-import { doneCount, doneToday, nextSession, sessionLabel, type FitnessState } from '@/lib/fitness/progress';
+import { PROGRAMMES, programmeByKey, type Programme } from '@/lib/fitness/programmes';
+import { doneCount, doneToday, nextSession, type FitnessState } from '@/lib/fitness/progress';
+import { beforeYouStart, programmeText, sessionLabelText, sessionTitle, stopSigns } from '@/lib/fitness/text';
+import { useT } from '@/lib/i18n';
 import {
   loadFitness,
   startFitnessProgramme,
@@ -39,13 +41,15 @@ import type { IconName } from '@/ui';
  * kept on this phone (src/services/fitnessProgressService.ts).
  */
 export default function FitnessProgrammesScreen() {
-  if (!FEATURES.fitnessProgrammes) return <FeatureUnavailable title="Fitness programmes" fallbackHref="/explore" />;
+  const title = useT().fitness.title;
+  if (!FEATURES.fitnessProgrammes) return <FeatureUnavailable title={title} fallbackHref="/explore" />;
   return <FitnessProgrammes />;
 }
 
 type Status = 'loading' | 'ready' | 'error' | 'signedOut';
 
 function FitnessProgrammes() {
+  const w = useT().fitness;
   const router = useRouter();
   const [status, setStatus] = useState<Status>('loading');
   const [state, setState] = useState<FitnessState | null>(null);
@@ -74,13 +78,13 @@ function FitnessProgrammes() {
   );
 
   const header = (
-    <ScreenHeader title="Fitness programmes" subtitle="Plans that build up week by week" fallbackHref="/explore" />
+    <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/explore" />
   );
 
   if (status === 'loading') {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -90,9 +94,9 @@ function FitnessProgrammes() {
         <Card>
           <EmptyState
             icon="barbell-outline"
-            title="Sign in to follow a programme"
-            message="Your progress is saved on this phone under your account."
-            actionLabel="Sign in"
+            title={w.signInTitle}
+            message={w.signInBody}
+            actionLabel={w.signIn}
             onAction={() => router.replace('/auth')}
           />
         </Card>
@@ -103,7 +107,7 @@ function FitnessProgrammes() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <ErrorState title="We couldn’t load your programme" message="Please try again." onRetry={load} />
+          <ErrorState title={w.loadError} message={w.pleaseTryAgain} onRetry={load} />
         </Card>
       </Screen>
     );
@@ -122,18 +126,18 @@ function FitnessProgrammes() {
       setMessage(null);
       try {
         setState(await startFitnessProgramme(p.key));
-        setMessage(`You started “${p.title}”. Your first session is ready.`);
+        setMessage(w.started(programmeText(p, w).title));
       } catch (e) {
-        setMessage(e instanceof Error ? e.message : 'That didn’t work. Please try again.');
+        setMessage(e instanceof SignedOutError ? w.signInFollow : w.tryAgain);
       } finally {
         setBusy(false);
       }
     };
     if (activeProgramme) {
       confirmDestructive({
-        title: 'Switch programme?',
-        message: `You’ll stop “${activeProgramme.title}” and lose its progress.`,
-        confirmLabel: 'Switch',
+        title: w.switchTitle,
+        message: w.switchBody(programmeText(activeProgramme, w).title),
+        confirmLabel: w.switchLabel,
         onConfirm: () => void go(),
       });
     } else {
@@ -144,14 +148,14 @@ function FitnessProgrammes() {
   const stop = () => {
     if (!activeProgramme) return;
     confirmDestructive({
-      title: 'Stop this programme?',
-      message: `Your progress in “${activeProgramme.title}” will be cleared. You can start again any time.`,
-      confirmLabel: 'Stop',
+      title: w.stopTitle,
+      message: w.stopBody(programmeText(activeProgramme, w).title),
+      confirmLabel: w.stopLabel,
       onConfirm: () =>
         void (async () => {
           setState(await stopFitnessProgramme());
-          setMessage('Programme stopped.');
-        })().catch(() => setMessage('That didn’t work. Please try again.')),
+          setMessage(w.stopped);
+        })().catch(() => setMessage(w.tryAgain)),
     });
   };
 
@@ -166,9 +170,9 @@ function FitnessProgrammes() {
           <View style={styles.row}>
             <IconBadge name="trophy" tone="warning" />
             <View style={styles.flex}>
-              <AppText variant="subheading">You finished “{finishedToday.title}”!</AppText>
+              <AppText variant="subheading">{w.finishedTitle(programmeText(finishedToday, w).title)}</AppText>
               <AppText variant="caption" tone="muted">
-                Well done. Keep the habit going, or pick your next programme below.
+                {w.finishedBody}
               </AppText>
             </View>
           </View>
@@ -198,13 +202,13 @@ function FitnessProgrammes() {
           <View style={styles.row}>
             <Ionicons name="medkit-outline" size={22} color={colors.warning} />
             <AppText variant="subheading" style={styles.flex}>
-              Before you start
+              {w.beforeTitle}
             </AppText>
           </View>
           <AppText variant="caption" tone="muted" style={styles.mt8}>
-            Talk to a doctor first if any of these is true:
+            {w.beforeIntro}
           </AppText>
-          {BEFORE_YOU_START.map((line, i) => (
+          {beforeYouStart(w).map((line, i) => (
             <View key={i} style={[styles.bullet, styles.mt8]}>
               <AppText>•</AppText>
               <AppText style={styles.flex}>{line}</AppText>
@@ -222,13 +226,13 @@ function FitnessProgrammes() {
               color={checked ? colors.primary : colors.textMuted}
             />
             <AppText variant="bodyStrong" style={styles.flex}>
-              None of these apply to me, or my doctor says it’s fine
+              {w.checkLabel}
             </AppText>
           </Pressable>
         </Card>
       ) : null}
 
-      <SectionHeader title={activeProgramme ? 'Other programmes' : 'Choose a programme'} />
+      <SectionHeader title={activeProgramme ? w.otherProgrammes : w.choose} />
       {others.map((p) => (
         <ProgrammeCard key={p.key} programme={p} disabled={!canStart || busy} onStart={() => start(p)} />
       ))}
@@ -237,10 +241,10 @@ function FitnessProgrammes() {
         <View style={styles.row}>
           <Ionicons name="warning-outline" size={20} color={colors.danger} />
           <AppText variant="bodyStrong" style={styles.flex}>
-            Stop at once and rest if you get:
+            {w.stopIf}
           </AppText>
         </View>
-        {STOP_SIGNS.map((line, i) => (
+        {stopSigns(w).map((line, i) => (
           <View key={i} style={[styles.bullet, styles.mt8]}>
             <AppText variant="caption">•</AppText>
             <AppText variant="caption" style={styles.flex}>
@@ -249,11 +253,11 @@ function FitnessProgrammes() {
           </View>
         ))}
         <AppText variant="caption" tone="muted" style={styles.mt8}>
-          Chest pain that doesn’t go away with rest can be a heart attack: call 112.
+          {w.chestPain}
         </AppText>
       </Card>
 
-      <SectionHeader title="Based on" />
+      <SectionHeader title={w.basedOn} />
       <Card padded={false}>
         {uniqueSources().map((s, i) => {
           const [publisher, ...page] = s.name.split(' – ');
@@ -271,7 +275,7 @@ function FitnessProgrammes() {
         })}
       </Card>
       <AppText variant="caption" tone="subtle" style={styles.mt12}>
-        General guidance for adults, not medical advice. Your progress is saved on this phone only.
+        {w.footer}
       </AppText>
     </Screen>
   );
@@ -300,6 +304,7 @@ function ActiveCard({
   const total = p.sessions.length;
   const next = nextSession(p, active);
   const restToday = doneToday(active, today);
+  const w = useT().fitness;
 
   return (
     <Card>
@@ -307,43 +312,43 @@ function ActiveCard({
         <IconBadge name={p.icon as IconName} tone={p.tone} />
         <View style={styles.flex}>
           <AppText variant="overline" tone="muted">
-            Your programme
+            {w.yourProgramme}
           </AppText>
-          <AppText variant="subheading">{p.title}</AppText>
+          <AppText variant="subheading">{programmeText(p, w).title}</AppText>
         </View>
       </View>
       <View style={styles.mt12}>
-        <ProgressBar value={done / total} accessibilityLabel={`${done} of ${total} sessions done`} />
+        <ProgressBar value={done / total} accessibilityLabel={w.doneOf(done, total)} />
         <AppText variant="caption" tone="muted" style={styles.mt4}>
-          {done} of {total} sessions done
+          {w.doneOf(done, total)}
         </AppText>
       </View>
 
       {next ? (
         <Card variant="muted" style={styles.mt12}>
           <AppText variant="caption" tone="muted">
-            {restToday ? 'Next, from tomorrow' : 'Today'} · {sessionLabel(p, next)}
+            {restToday ? w.nextTomorrow : w.today} · {sessionLabelText(p, next, w)}
           </AppText>
           <AppText variant="bodyStrong" style={styles.mt4}>
-            {next.title}
+            {sessionTitle(next, w)}
           </AppText>
           <AppText variant="caption" tone="muted">
-            About {next.minutes} minutes
+            {w.aboutMinutes(next.minutes)}
           </AppText>
         </Card>
       ) : null}
 
       {next && !restToday ? (
-        <Button label="Start today’s session" icon="play" fullWidth onPress={() => onOpen(next.id)} style={styles.mt12} />
+        <Button label={w.startToday} icon="play" fullWidth onPress={() => onOpen(next.id)} style={styles.mt12} />
       ) : (
         <View style={[styles.row, styles.mt12]}>
           <Ionicons name="checkmark-circle" size={22} color={colors.success} />
           <AppText variant="bodyStrong" style={styles.flex}>
-            Today’s session is done. Rest well!
+            {w.todayDone}
           </AppText>
         </View>
       )}
-      <Button label="Stop programme" icon="close" variant="ghost" size="sm" onPress={onStop} style={styles.mt8} />
+      <Button label={w.stopProgramme} icon="close" variant="ghost" size="sm" onPress={onStop} style={styles.mt8} />
     </Card>
   );
 }
@@ -357,23 +362,25 @@ function ProgrammeCard({
   disabled: boolean;
   onStart: () => void;
 }) {
+  const w = useT().fitness;
+  const text = programmeText(p, w);
   return (
     <Card style={styles.mb12}>
       <View style={styles.row}>
         <IconBadge name={p.icon as IconName} tone={p.tone} />
         <View style={styles.flex}>
-          <AppText variant="bodyStrong">{p.title}</AppText>
+          <AppText variant="bodyStrong">{text.title}</AppText>
           <AppText variant="caption" tone="muted">
-            {p.subtitle}
+            {text.subtitle}
           </AppText>
         </View>
-        <StatusPill label={p.level} tone="neutral" />
+        <StatusPill label={text.level} tone="neutral" />
       </View>
-      <AppText style={styles.mt8}>{p.about}</AppText>
+      <AppText style={styles.mt8}>{text.about}</AppText>
       <AppText variant="caption" tone="muted" style={styles.mt8}>
-        For: {p.forWho}
+        {w.forWho(text.forWho)}
       </AppText>
-      {p.tips.map((tip, i) => (
+      {text.tips.map((tip, i) => (
         <View key={i} style={[styles.bullet, styles.mt4]}>
           <Ionicons name="checkmark" size={16} color={colors.primary} />
           <AppText variant="caption" style={styles.flex}>
@@ -382,7 +389,7 @@ function ProgrammeCard({
         </View>
       ))}
       <Button
-        label="Start this programme"
+        label={w.startThis}
         icon="play"
         variant="secondary"
         fullWidth

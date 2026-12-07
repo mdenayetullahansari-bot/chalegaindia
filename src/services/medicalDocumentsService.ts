@@ -20,6 +20,7 @@ import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 
 import { awayFor } from '@/lib/appLock';
+import { getStrings } from '@/lib/i18n';
 import { localUserId } from '@/lib/localUser';
 import { supabase } from '@/lib/supabase';
 import { SignedOutError } from '@/services/healthProfileService';
@@ -97,7 +98,7 @@ async function requireUserId(): Promise<string> {
 
 function userFolder(userId: string) {
   load();
-  if (!fs) throw new RecordInputError('Please update the app to add documents.');
+  if (!fs) throw new RecordInputError(getStrings().docs.errUpdate);
   return new fs.Directory(fs.Paths.document, 'medical-docs', userId);
 }
 
@@ -163,7 +164,7 @@ const PICK_OPTIONS = { mediaTypes: ['images'] as ('images')[], quality: 0.7, all
 /** Opens the camera. Asks for camera permission the first time. */
 export async function takePhoto(): Promise<PickResult> {
   load();
-  if (!picker) throw new RecordInputError('Please update the app to add documents.');
+  if (!picker) throw new RecordInputError(getStrings().docs.errUpdate);
   const pk = picker;
   // The permission dialog can also send the app to the background briefly.
   const p = await awayFor(() => pk.requestCameraPermissionsAsync());
@@ -178,7 +179,7 @@ export async function takePhoto(): Promise<PickResult> {
 /** Opens the system photo picker (no storage permission needed on Android 13+). */
 export async function chooseFromGallery(): Promise<PickResult> {
   load();
-  if (!picker) throw new RecordInputError('Please update the app to add documents.');
+  if (!picker) throw new RecordInputError(getStrings().docs.errUpdate);
   const p2 = picker;
   const r = await awayFor(() => p2.launchImageLibraryAsync({ ...PICK_OPTIONS, allowsMultipleSelection: false }));
   if (r.canceled || !r.assets?.[0]) return { cancelled: true };
@@ -204,12 +205,12 @@ export function discardPicked(image: PickedImage) {
 /* Changes ---------------------------------------------------------------- */
 
 export function validateDocument(input: DocumentInput, today: string = todayIso()): string | null {
-  if (!input.title.trim()) return 'Give the document a name.';
-  if (input.title.trim().length > DOCUMENT_LIMITS.titleMax) return `Keep the name under ${DOCUMENT_LIMITS.titleMax} characters.`;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return 'Enter the date as DD/MM/YYYY.';
-  if (input.date > today) return 'The date can’t be in the future.';
-  if (input.date < '1900-01-01') return 'Check the date.';
-  if (input.notes.trim().length > DOCUMENT_LIMITS.notesMax) return `Keep notes under ${DOCUMENT_LIMITS.notesMax} characters.`;
+  if (!input.title.trim()) return getStrings().docs.errNoName;
+  if (input.title.trim().length > DOCUMENT_LIMITS.titleMax) return getStrings().docs.errNameLong(DOCUMENT_LIMITS.titleMax);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return getStrings().docs.errDate;
+  if (input.date > today) return getStrings().docs.errFuture;
+  if (input.date < '1900-01-01') return getStrings().docs.errCheck;
+  if (input.notes.trim().length > DOCUMENT_LIMITS.notesMax) return getStrings().docs.errNotesLong(DOCUMENT_LIMITS.notesMax);
   return null;
 }
 
@@ -220,10 +221,10 @@ export async function addDocument(input: DocumentInput, image: PickedImage): Pro
   const userId = await requireUserId();
   const docs = await readAll(userId);
   if (docs.length >= DOCUMENT_LIMITS.documentsMax) {
-    throw new RecordInputError(`You can keep up to ${DOCUMENT_LIMITS.documentsMax} documents on this phone.`);
+    throw new RecordInputError(getStrings().docs.errLimit(DOCUMENT_LIMITS.documentsMax));
   }
   load();
-  if (!fs) throw new RecordInputError('Please update the app to add documents.');
+  if (!fs) throw new RecordInputError(getStrings().docs.errUpdate);
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const fileName = `${id}.jpg`;
   const folder = userFolder(userId);
@@ -254,7 +255,7 @@ export async function updateDocument(id: string, input: DocumentInput): Promise<
   if (problem) throw new RecordInputError(problem);
   const userId = await requireUserId();
   const docs = await readAll(userId);
-  if (!docs.some((d) => d.id === id)) throw new RecordInputError('That document was deleted.');
+  if (!docs.some((d) => d.id === id)) throw new RecordInputError(getStrings().docs.errDeleted);
   const next = docs.map((d) =>
     d.id === id ? { ...d, kind: input.kind, title: input.title.trim(), date: input.date, notes: input.notes.trim() } : d,
   );
