@@ -3,6 +3,8 @@ import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from
 import { useFocusEffect } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { useT, type Strings } from '@/lib/i18n';
+
 import {
   AppText,
   Button,
@@ -21,34 +23,34 @@ import {
  * Two widely used paced-breathing patterns; no health claims are made.
  */
 
-type Phase = { key: 'in' | 'hold' | 'out' | 'rest'; label: string; seconds: number };
+type Phase = { key: 'in' | 'hold' | 'out' | 'rest'; seconds: number };
 
-const PATTERNS: { id: string; name: string; description: string; phases: Phase[] }[] = [
+/** Names and phase labels come from t.breathe. */
+const PATTERNS: { id: 'calm' | 'box'; phases: Phase[] }[] = [
   {
     id: 'calm',
-    name: 'Calm breathing',
-    description: 'Breathe in for 4, out for 6. A slower out-breath feels settling for many people.',
     phases: [
-      { key: 'in', label: 'Breathe in', seconds: 4 },
-      { key: 'out', label: 'Breathe out', seconds: 6 },
+      { key: 'in', seconds: 4 },
+      { key: 'out', seconds: 6 },
     ],
   },
   {
     id: 'box',
-    name: 'Box breathing',
-    description: 'In 4, hold 4, out 4, hold 4. Even and steady, easy to remember.',
     phases: [
-      { key: 'in', label: 'Breathe in', seconds: 4 },
-      { key: 'hold', label: 'Hold', seconds: 4 },
-      { key: 'out', label: 'Breathe out', seconds: 4 },
-      { key: 'rest', label: 'Hold', seconds: 4 },
+      { key: 'in', seconds: 4 },
+      { key: 'hold', seconds: 4 },
+      { key: 'out', seconds: 4 },
+      { key: 'rest', seconds: 4 },
     ],
   },
 ];
 
+const phaseLabel = (w: Strings['breathe'], key: Phase['key']) => (key === 'rest' ? w.phase.hold : w.phase[key]);
+
 const DURATIONS = [1, 3, 5];
 
 export default function BreathingScreen() {
+  const w = useT().breathe;
   const [patternId, setPatternId] = useState('calm');
   const [minutes, setMinutes] = useState(3);
   const [running, setRunning] = useState(false);
@@ -90,8 +92,8 @@ export default function BreathingScreen() {
         useNativeDriver: true,
       }).start();
     }
-    AccessibilityInfo.announceForAccessibility?.(phase.label);
-  }, [running, phaseIndex, pattern, scale]);
+    AccessibilityInfo.announceForAccessibility?.(phaseLabel(w, phase.key));
+  }, [running, phaseIndex, pattern, scale, w]);
 
   // One-second ticker.
   useEffect(() => {
@@ -126,7 +128,7 @@ export default function BreathingScreen() {
   const ss = String(totalLeft % 60).padStart(2, '0');
 
   return (
-    <Screen edges={['top', 'bottom']} header={<ScreenHeader title="Breathe" subtitle="Guided breathing" fallbackHref="/explore" />}>
+    <Screen edges={['top', 'bottom']} header={<ScreenHeader title={w.header} subtitle={w.headerSub} fallbackHref="/explore" />}>
       {/* Circle */}
       <Card variant="hero" style={styles.stage}>
         <View style={styles.circleWrap}>
@@ -136,7 +138,7 @@ export default function BreathingScreen() {
             {running ? (
               <>
                 <AppText variant="title" tone="onDark" align="center">
-                  {phase.label}
+                  {phaseLabel(w, phase.key)}
                 </AppText>
                 <AppText variant="metric" tone="onDarkAccent" align="center" style={styles.tabular}>
                   {phaseLeft}
@@ -146,23 +148,23 @@ export default function BreathingScreen() {
               <>
                 <Ionicons name="checkmark-circle" size={40} color={palette.limeBright} />
                 <AppText variant="heading" tone="onDark" align="center" style={styles.mt8}>
-                  Well done
+                  {w.wellDone}
                 </AppText>
               </>
             ) : (
               <AppText variant="heading" tone="onDark" align="center">
-                Ready when you are
+                {w.ready}
               </AppText>
             )}
           </View>
         </View>
 
         <AppText tone="onDarkMuted" align="center" style={styles.tabular}>
-          {running ? `${mm}:${ss} left` : finished ? `${minutes} minute${minutes === 1 ? '' : 's'} complete` : `${minutes} minute session`}
+          {running ? w.left(`${mm}:${ss}`) : finished ? w.complete(minutes) : w.session(minutes)}
         </AppText>
 
         <Button
-          label={running ? 'Stop' : finished ? 'Go again' : 'Start'}
+          label={running ? w.stop : finished ? w.again : w.start}
           icon={running ? 'stop' : 'play'}
           variant="onDark"
           fullWidth
@@ -172,7 +174,7 @@ export default function BreathingScreen() {
       </Card>
 
       {/* Settings */}
-      <SectionHeader title="Pattern" />
+      <SectionHeader title={w.pattern} />
       <View style={styles.options}>
         {PATTERNS.map((p) => {
           const selected = p.id === patternId;
@@ -187,9 +189,9 @@ export default function BreathingScreen() {
               style={[styles.option, selected && styles.optionOn, running && styles.disabled]}
             >
               <View style={styles.flex}>
-                <AppText variant="bodyStrong">{p.name}</AppText>
+                <AppText variant="bodyStrong">{p.id === 'calm' ? w.calmName : w.boxName}</AppText>
                 <AppText variant="caption" tone="muted">
-                  {p.description}
+                  {p.id === 'calm' ? w.calmBody : w.boxBody}
                 </AppText>
               </View>
               <Ionicons
@@ -202,7 +204,7 @@ export default function BreathingScreen() {
         })}
       </View>
 
-      <SectionHeader title="Length" />
+      <SectionHeader title={w.length} />
       <View style={styles.durations} accessibilityRole="radiogroup">
         {DURATIONS.map((m) => {
           const selected = m === minutes;
@@ -217,7 +219,7 @@ export default function BreathingScreen() {
               style={[styles.duration, selected && styles.optionOn, running && styles.disabled]}
             >
               <AppText variant="bodyStrong" tone={selected ? 'primary' : 'default'}>
-                {m} min
+                {w.minutes(m)}
               </AppText>
             </Pressable>
           );
@@ -228,9 +230,7 @@ export default function BreathingScreen() {
         <View style={styles.row}>
           <Ionicons name="information-circle-outline" size={20} color={colors.textMuted} />
           <AppText variant="caption" tone="muted" style={styles.flex}>
-            Sit comfortably and breathe gently through your nose if you can. If you feel dizzy or
-            uncomfortable, stop and breathe normally. This is a relaxation exercise, not a
-            treatment.
+            {w.note}
           </AppText>
         </View>
       </Card>

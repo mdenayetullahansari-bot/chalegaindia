@@ -3,6 +3,8 @@ import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { useT } from '@/lib/i18n';
+
 import {
   AppText,
   Button,
@@ -24,50 +26,23 @@ import type { IconName } from '@/ui';
  * Runs on-device; nothing is saved. General movement guidance only.
  */
 
-type Move = { title: string; how: string; seconds: number; icon: IconName };
+type MoveId = 'neck' | 'shoulders' | 'reach' | 'twist' | 'ankles' | 'march';
+/** Title and how-to come from t.stretch.moves[id]. */
+type Move = { id: MoveId; seconds: number; icon: IconName };
 
 const MOVES: Move[] = [
-  {
-    title: 'Neck tilt',
-    how: 'Slowly tilt your head towards one shoulder, pause, then the other side. Keep your shoulders relaxed.',
-    seconds: 30,
-    icon: 'happy-outline',
-  },
-  {
-    title: 'Shoulder rolls',
-    how: 'Roll your shoulders up, back and down in slow circles. Switch direction halfway.',
-    seconds: 30,
-    icon: 'sync-outline',
-  },
-  {
-    title: 'Overhead reach',
-    how: 'Interlace your fingers and reach your arms up overhead. Breathe slowly and lengthen through your sides.',
-    seconds: 30,
-    icon: 'arrow-up-outline',
-  },
-  {
-    title: 'Seated twist',
-    how: 'Sit tall, place one hand on the opposite knee and gently turn your upper body. Switch sides halfway.',
-    seconds: 30,
-    icon: 'refresh-outline',
-  },
-  {
-    title: 'Ankle circles',
-    how: 'Lift one foot slightly and draw slow circles with your ankle. Switch feet halfway.',
-    seconds: 30,
-    icon: 'footsteps-outline',
-  },
-  {
-    title: 'Stand and march',
-    how: 'Stand up and march gently on the spot, swinging your arms. Hold a chair or wall for balance if needed.',
-    seconds: 45,
-    icon: 'walk-outline',
-  },
+  { id: 'neck', seconds: 30, icon: 'happy-outline' },
+  { id: 'shoulders', seconds: 30, icon: 'sync-outline' },
+  { id: 'reach', seconds: 30, icon: 'arrow-up-outline' },
+  { id: 'twist', seconds: 30, icon: 'refresh-outline' },
+  { id: 'ankles', seconds: 30, icon: 'footsteps-outline' },
+  { id: 'march', seconds: 45, icon: 'walk-outline' },
 ];
 
 const TOTAL = MOVES.reduce((s, m) => s + m.seconds, 0);
 
 export default function StretchBreakScreen() {
+  const w = useT().stretch;
   const [running, setRunning] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [finished, setFinished] = useState(false);
@@ -99,11 +74,12 @@ export default function StretchBreakScreen() {
     index += 1;
   }
   const move = MOVES[index];
+  const moveText = w.moves[move.id];
   const moveLeft = move.seconds - pos;
 
   useEffect(() => {
-    if (running) AccessibilityInfo.announceForAccessibility?.(`${move.title}. ${move.how}`);
-  }, [running, index, move]);
+    if (running) AccessibilityInfo.announceForAccessibility?.(`${moveText.title}. ${moveText.how}`);
+  }, [running, index, moveText]);
 
   const start = () => {
     setFinished(false);
@@ -121,27 +97,27 @@ export default function StretchBreakScreen() {
   return (
     <Screen
       edges={['top', 'bottom']}
-      header={<ScreenHeader title="Stretch break" subtitle="About 3 minutes · no equipment" fallbackHref="/explore" />}
+      header={<ScreenHeader title={w.header} subtitle={w.headerSub} fallbackHref="/explore" />}
     >
       <Card variant="hero" style={styles.stage}>
         {running ? (
           <>
             <View style={styles.rowBetween}>
               <AppText variant="overline" tone="onDarkMuted">
-                Move {index + 1} of {MOVES.length}
+                {w.moveOf(index + 1, MOVES.length)}
               </AppText>
               <AppText variant="caption" tone="onDarkMuted" style={styles.tabular}>
-                {Math.floor(totalLeft / 60)}:{String(totalLeft % 60).padStart(2, '0')} left
+                {w.left(`${Math.floor(totalLeft / 60)}:${String(totalLeft % 60).padStart(2, '0')}`)}
               </AppText>
             </View>
             <View style={styles.moveIcon}>
               <Ionicons name={move.icon} size={40} color={palette.midnight} />
             </View>
             <AppText variant="title" tone="onDark" align="center" accessibilityLiveRegion="polite">
-              {move.title}
+              {moveText.title}
             </AppText>
             <AppText tone="onDarkMuted" align="center" style={styles.mt8}>
-              {move.how}
+              {moveText.how}
             </AppText>
             <AppText variant="metric" tone="onDarkAccent" align="center" style={[styles.mt12, styles.tabular]}>
               {moveLeft}
@@ -151,13 +127,13 @@ export default function StretchBreakScreen() {
                 value={elapsed / TOTAL}
                 color={palette.tealBright}
                 track={palette.midnight3}
-                accessibilityLabel="Stretch break progress"
+                accessibilityLabel={w.progress}
               />
             </View>
             <View style={styles.controls}>
-              <Button label="Stop" variant="secondary" icon="stop" onPress={() => setRunning(false)} style={styles.flex} fullWidth />
+              <Button label={w.stop} variant="secondary" icon="stop" onPress={() => setRunning(false)} style={styles.flex} fullWidth />
               {index < MOVES.length - 1 ? (
-                <Button label="Next move" variant="onDark" icon="play-skip-forward" onPress={skip} style={styles.flex} fullWidth />
+                <Button label={w.next} variant="onDark" icon="play-skip-forward" onPress={skip} style={styles.flex} fullWidth />
               ) : null}
             </View>
           </>
@@ -165,40 +141,39 @@ export default function StretchBreakScreen() {
           <View style={styles.center}>
             <Ionicons name="checkmark-circle" size={48} color={palette.limeBright} />
             <AppText variant="title" tone="onDark" align="center" style={styles.mt8}>
-              Break complete
+              {w.doneTitle}
             </AppText>
             <AppText tone="onDarkMuted" align="center" style={styles.mt4}>
-              A few minutes of movement every hour or so helps break up long periods of sitting.
+              {w.doneBody}
             </AppText>
-            <Button label="Do it again" variant="onDark" icon="refresh" fullWidth onPress={start} style={styles.mt16} />
+            <Button label={w.again} variant="onDark" icon="refresh" fullWidth onPress={start} style={styles.mt16} />
           </View>
         ) : (
           <View style={styles.center}>
             <AppText variant="title" tone="onDark" align="center">
-              Sitting for a while?
+              {w.introTitle}
             </AppText>
             <AppText tone="onDarkMuted" align="center" style={styles.mt4}>
-              Six gentle moves you can do at your desk or at home. The timer guides you through each
-              one.
+              {w.introBody}
             </AppText>
-            <Button label="Start break" variant="onDark" icon="play" fullWidth onPress={start} style={styles.mt16} />
+            <Button label={w.start} variant="onDark" icon="play" fullWidth onPress={start} style={styles.mt16} />
           </View>
         )}
       </Card>
 
-      <SectionHeader title="The moves" />
+      <SectionHeader title={w.theMoves} />
       <Card padded={false}>
         {MOVES.map((m, i) => (
-          <View key={m.title} style={[styles.moveRow, i > 0 && styles.divider, running && i === index && styles.current]}>
+          <View key={m.id} style={[styles.moveRow, i > 0 && styles.divider, running && i === index && styles.current]}>
             <IconBadge name={m.icon} tone={running && i < index ? 'success' : 'primary'} size="sm" />
             <View style={styles.flex}>
-              <AppText variant="bodyStrong">{m.title}</AppText>
+              <AppText variant="bodyStrong">{w.moves[m.id].title}</AppText>
               <AppText variant="caption" tone="muted">
-                {m.how}
+                {w.moves[m.id].how}
               </AppText>
             </View>
             <AppText variant="caption" tone="muted" style={styles.tabular}>
-              {m.seconds}s
+              {w.seconds(m.seconds)}
             </AppText>
           </View>
         ))}
@@ -208,8 +183,7 @@ export default function StretchBreakScreen() {
         <View style={styles.row}>
           <Ionicons name="information-circle-outline" size={20} color={colors.textMuted} />
           <AppText variant="caption" tone="muted" style={styles.flex}>
-            Move slowly and only as far as feels comfortable. Stop any movement that causes pain. If
-            you have an injury or a health condition, check with a healthcare professional first.
+            {w.note}
           </AppText>
         </View>
       </Card>
