@@ -2,8 +2,15 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { setLanguage, useLanguage, useT } from '@/lib/i18n';
+import { Language, setLanguage, useLanguage, useT } from '@/lib/i18n';
+import { restoreAllReminders } from '@/lib/reminders';
 import { AppText, Card, RadioOption, Screen, ScreenHeader, space } from '@/ui';
+
+/** Scheduled reminders keep the text they were made with, so make them again. */
+const choose = async (next: Language) => {
+  await setLanguage(next);
+  void restoreAllReminders();
+};
 
 export default function LanguageScreen() {
   const t = useT();
@@ -14,9 +21,9 @@ export default function LanguageScreen() {
       <Card>
         <AppText tone="muted">{t.language.intro}</AppText>
         <View style={styles.options}>
-          <RadioOption title={t.language.bengali} selected={language === 'bn'} onPress={() => setLanguage('bn')} />
-          <RadioOption title={t.language.hindi} selected={language === 'hi'} onPress={() => setLanguage('hi')} />
-          <RadioOption title={t.language.english} selected={language === 'en'} onPress={() => setLanguage('en')} />
+          <RadioOption title={t.language.bengali} selected={language === 'bn'} onPress={() => choose('bn')} />
+          <RadioOption title={t.language.hindi} selected={language === 'hi'} onPress={() => choose('hi')} />
+          <RadioOption title={t.language.english} selected={language === 'en'} onPress={() => choose('en')} />
         </View>
       </Card>
     </Screen>
