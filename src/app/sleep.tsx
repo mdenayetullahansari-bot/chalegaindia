@@ -6,6 +6,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { confirmDestructive, showNotice } from '@/lib/confirm';
 import { FEATURES } from '@/lib/features';
+import { useT } from '@/lib/i18n';
+import type { Strings } from '@/lib/i18n/en';
 import { SignedOutError } from '@/services/healthProfileService';
 import {
   SLEEP_GUIDELINE,
@@ -13,7 +15,6 @@ import {
   SleepNight,
   deleteAllMySleep,
   deleteNight,
-  formatDuration,
   kolkataClock,
   kolkataDate,
   listMySleep,
@@ -55,36 +56,44 @@ const CHART_HEIGHT = 120;
 const CHART_MAX_HOURS = 12;
 const DAYS_BACK = 7;
 
-const QUALITY: Record<string, { label: string; tone: 'success' | 'muted' | 'warning' }> = {
-  good: { label: 'Slept well', tone: 'success' },
-  okay: { label: 'Slept okay', tone: 'muted' },
-  'not-enough': { label: 'Not enough sleep', tone: 'warning' },
-};
+type T = Strings;
 
-const dayLabel = (iso: string, today: string) => {
-  if (iso === today) return 'Last night';
-  if (iso === shiftDate(today, -1)) return 'Night before';
+/** The check-in's stored sleep answer (English key) in the app language, or null. */
+const qualityLabel = (q: string | null, t: T) => (q ? (t.sleep.quality[q] ?? null) : null);
+
+/** "Mon, 7 Dec", or "Last night" / "Night before". */
+const dayLabel = (iso: string, today: string, t: T) => {
+  if (iso === today) return t.sleep.lastNight;
+  if (iso === shiftDate(today, -1)) return t.sleep.nightBefore;
   const [y, m, d] = iso.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return `${t.dates.weekdaysShort[dow]}, ${d} ${t.dates.monthsShort[m - 1]}`;
 };
 
-const shortDate = (iso: string) => {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** "7 Dec". */
+const shortDate = (iso: string, t: T) => {
+  const [, m, d] = iso.split('-').map(Number);
+  return `${d} ${t.dates.monthsShort[m - 1]}`;
 };
 
-const clock12 = (hhmm: string) => {
+/** "23:05" -> "11:05 pm". */
+const clock12 = (hhmm: string, t: T) => {
   const [h, m] = hhmm.split(':').map(Number);
-  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+  return t.dates.time(h, m);
 };
+
+/** 452 -> "7 h 32 min". */
+const duration = (minutes: number, t: T) => t.planAdvice.duration(Math.floor(minutes / 60), minutes % 60);
 
 export default function SleepScreen() {
-  if (!FEATURES.sleepLog) return <FeatureUnavailable title="Sleep" fallbackHref="/explore" />;
+  const t = useT();
+  if (!FEATURES.sleepLog) return <FeatureUnavailable title={t.sleep.title} fallbackHref="/explore" />;
   return <Sleep />;
 }
 
 function Sleep() {
   const router = useRouter();
+  const t = useT();
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'signedOut'>('loading');
   const [nights, setNights] = useState<SleepNight[]>([]);
   const [today, setToday] = useState(kolkataDate());
@@ -127,8 +136,8 @@ function Sleep() {
   const remove = (n: SleepNight) => {
     if (deletingId !== null) return;
     confirmDestructive({
-      title: 'Delete this night?',
-      message: `${dayLabel(n.woke_on, today)}: ${formatDuration(n.minutes)}. This can’t be undone.`,
+      title: t.sleep.deleteNightTitle,
+      message: t.sleep.deleteNightBody(dayLabel(n.woke_on, today, t), duration(n.minutes, t)),
       onConfirm: async () => {
         setDeletingId(n.id);
         try {
@@ -136,7 +145,7 @@ function Sleep() {
           setNights((prev) => prev.filter((x) => x.id !== n.id));
           if (editing?.id === n.id) setEditing(null);
         } catch (error) {
-          showNotice('Not deleted', sleepErrorMessage(error));
+          showNotice(t.sleep.notDeleted, sleepErrorMessage(error, t.sleep));
         } finally {
           setDeletingId(null);
         }
@@ -146,9 +155,9 @@ function Sleep() {
 
   const removeAll = () =>
     confirmDestructive({
-      title: 'Delete your whole sleep log?',
-      message: 'Every night you logged on this phone will be removed. This can’t be undone.',
-      confirmLabel: 'Delete all',
+      title: t.sleep.deleteAllTitle,
+      message: t.sleep.deleteAllBody,
+      confirmLabel: t.sleep.deleteAll,
       onConfirm: async () => {
         try {
           await deleteAllMySleep();
@@ -156,17 +165,17 @@ function Sleep() {
           setEditing(null);
           setFormVersion((v) => v + 1);
         } catch (error) {
-          showNotice('Not deleted', sleepErrorMessage(error));
+          showNotice(t.sleep.notDeleted, sleepErrorMessage(error, t.sleep));
         }
       },
     });
 
-  const header = <ScreenHeader title="Sleep" subtitle="Log and history" fallbackHref="/explore" />;
+  const header = <ScreenHeader title={t.sleep.title} subtitle={t.sleep.subtitle} fallbackHref="/explore" />;
 
   if (status === 'loading') {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading your sleep log…" />
+        <LoadingState label={t.sleep.loading} />
       </Screen>
     );
   }
@@ -177,9 +186,9 @@ function Sleep() {
         <Card>
           <EmptyState
             icon="person-outline"
-            title="Sign in to use the sleep log"
-            message="Your sleep log is kept on this phone for your account only."
-            actionLabel="Go to Health"
+            title={t.sleep.signInTitle}
+            message={t.sleep.signInBody}
+            actionLabel={t.sleep.goHealth}
             onAction={() => router.replace('/explore')}
           />
         </Card>
@@ -191,7 +200,7 @@ function Sleep() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <ErrorState title="We couldn’t load your sleep log" onRetry={() => { setStatus('loading'); load(); }} />
+          <ErrorState title={t.sleep.loadError} onRetry={() => { setStatus('loading'); load(); }} />
         </Card>
       </Screen>
     );
@@ -205,28 +214,28 @@ function Sleep() {
         {/* Last night */}
         <Card variant="hero">
           <AppText variant="overline" tone="onDarkMuted">
-            Last night
+            {t.sleep.lastNight}
           </AppText>
           {lastNight ? (
             <>
               <AppText variant="metric" tone="onDark" style={[styles.tabular, styles.mt8]}>
-                {formatDuration(lastNight.minutes)}
+                {duration(lastNight.minutes, t)}
               </AppText>
               <AppText variant="caption" tone="onDarkMuted" style={styles.mt8}>
-                {clock12(kolkataClock(lastNight.bedtime))} to {clock12(kolkataClock(lastNight.wake_time))}
-                {lastNight.quality && QUALITY[lastNight.quality] ? ` · ${QUALITY[lastNight.quality].label} (check-in)` : ''}
+                {t.sleep.bedToWake(clock12(kolkataClock(lastNight.bedtime), t), clock12(kolkataClock(lastNight.wake_time), t))}
+                {qualityLabel(lastNight.quality, t) ? ` · ${t.sleep.checkinTag(qualityLabel(lastNight.quality, t)!)}` : ''}
               </AppText>
             </>
           ) : (
             <AppText variant="bodyStrong" tone="onDark" style={styles.mt8}>
-              Not logged yet
+              {t.sleep.notLogged}
             </AppText>
           )}
         </Card>
 
         {/* Log a night */}
         <View onLayout={(ev) => (formY.current = ev.nativeEvent.layout.y)} />
-        <SectionHeader title={editing ? 'Change a night' : 'Log a night'} />
+        <SectionHeader title={editing ? t.sleep.changeNight : t.sleep.logNight} />
         <NightForm
           key={editing ? `edit-${editing.id}` : `new-${formVersion}`}
           today={today}
@@ -250,24 +259,24 @@ function Sleep() {
         />
 
         {/* History */}
-        <SectionHeader title="Last 14 nights" />
+        <SectionHeader title={t.sleep.last14} />
         {nights.length === 0 ? (
           <Card>
-            <EmptyState icon="moon-outline" title="No nights logged yet" message="Log when you went to bed and woke up." />
+            <EmptyState icon="moon-outline" title={t.sleep.emptyTitle} message={t.sleep.emptyBody} />
           </Card>
         ) : (
           <>
             <SleepChart nights={nights} today={today} />
             <View style={[styles.statRow, styles.mt12]}>
               <Stat
-                label="7-night average"
-                value={week.averageMinutes === null ? '–' : formatDuration(week.averageMinutes)}
+                label={t.sleep.average7}
+                value={week.averageMinutes === null ? '–' : duration(week.averageMinutes, t)}
                 icon="moon"
                 tone="info"
               />
               <Stat
-                label="7 h or more"
-                value={week.nights ? `${week.sevenPlus} of ${week.nights}` : '–'}
+                label={t.sleep.sevenPlus}
+                value={week.nights ? t.sleep.countOf(week.sevenPlus, week.nights) : '–'}
                 icon="checkmark-circle"
                 tone="success"
               />
@@ -275,38 +284,41 @@ function Sleep() {
             {month.nights >= 3 ? (
               <Card variant="muted" style={styles.mt12}>
                 <AppText variant="caption" tone="muted">
-                  Last 30 days: {month.nights} nights logged, average {formatDuration(month.averageMinutes ?? 0)}. Usual
-                  bedtime about {clock12(month.typicalBedtime ?? '00:00')}, usual wake-up about{' '}
-                  {clock12(month.typicalWake ?? '00:00')}.
+                  {t.sleep.monthSummary(
+                    month.nights,
+                    duration(month.averageMinutes ?? 0, t),
+                    clock12(month.typicalBedtime ?? '00:00', t),
+                    clock12(month.typicalWake ?? '00:00', t),
+                  )}
                 </AppText>
               </Card>
             ) : null}
 
-            <SectionHeader title="Nights" />
+            <SectionHeader title={t.sleep.nights} />
             <Card padded={false}>
               {nights.map((n, i) => (
                 <Pressable
                   key={n.id}
                   onPress={() => startEdit(n)}
                   accessibilityRole="button"
-                  accessibilityHint="Change this night"
+                  accessibilityHint={t.sleep.changeHint}
                   style={({ pressed }) => [styles.nightRow, i > 0 && styles.divider, pressed && styles.pressed]}
                 >
                   <View style={styles.flex}>
-                    <AppText variant="bodyStrong">{dayLabel(n.woke_on, today)}</AppText>
+                    <AppText variant="bodyStrong">{dayLabel(n.woke_on, today, t)}</AppText>
                     <AppText variant="caption" tone="muted">
-                      {clock12(kolkataClock(n.bedtime))} to {clock12(kolkataClock(n.wake_time))}
-                      {n.quality && QUALITY[n.quality] ? ` · ${QUALITY[n.quality].label}` : ''}
+                      {t.sleep.bedToWake(clock12(kolkataClock(n.bedtime), t), clock12(kolkataClock(n.wake_time), t))}
+                      {qualityLabel(n.quality, t) ? ` · ${qualityLabel(n.quality, t)}` : ''}
                     </AppText>
                   </View>
                   <AppText variant="bodyStrong" style={styles.tabular}>
-                    {formatDuration(n.minutes)}
+                    {duration(n.minutes, t)}
                   </AppText>
                   <Pressable
                     onPress={() => remove(n)}
                     disabled={deletingId !== null}
                     accessibilityRole="button"
-                    accessibilityLabel={`Delete ${dayLabel(n.woke_on, today)}`}
+                    accessibilityLabel={t.sleep.deleteA11y(dayLabel(n.woke_on, today, t))}
                     hitSlop={4}
                     style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
                   >
@@ -316,7 +328,7 @@ function Sleep() {
               ))}
             </Card>
             <AppText variant="caption" tone="subtle" style={styles.mt8}>
-              Tap a night to change it.
+              {t.sleep.tapHint}
             </AppText>
           </>
         )}
@@ -324,22 +336,20 @@ function Sleep() {
         {/* Guideline */}
         <Card variant="outline" style={styles.mt16}>
           <AppText variant="caption" tone="muted">
-            {SLEEP_GUIDELINE.text} Needs vary from person to person; talk to a doctor if you often sleep badly or feel
-            very tired in the day.
+            {t.sleep.guideline} {t.sleep.guidelineNote}
           </AppText>
           <Pressable onPress={() => Linking.openURL(SLEEP_GUIDELINE.url)} accessibilityRole="link" style={styles.mt8}>
             <AppText variant="caption" tone="primary">
-              Source: AASM and Sleep Research Society, 2015
+              {t.sleep.source}
             </AppText>
           </Pressable>
         </Card>
 
         <AppText variant="caption" tone="subtle" style={styles.mt16}>
-          Your sleep log is kept on this phone for your account. It is not uploaded or backed up, and it won’t move to
-          a new phone.
+          {t.sleep.privacy}
         </AppText>
         {nights.length > 0 ? (
-          <Button label="Delete my sleep log" variant="ghost" size="sm" icon="trash-outline" onPress={removeAll} style={styles.mt8} />
+          <Button label={t.sleep.deleteLog} variant="ghost" size="sm" icon="trash-outline" onPress={removeAll} style={styles.mt8} />
         ) : null}
       </Screen>
     </KeyboardAvoidingView>
@@ -349,16 +359,17 @@ function Sleep() {
 /* Chart ---------------------------------------------------------------- */
 
 function SleepChart({ nights, today }: { nights: SleepNight[]; today: string }) {
+  const t = useT();
   const byDay = new Map(nights.map((n) => [n.woke_on, n]));
   const days = Array.from({ length: CHART_NIGHTS }, (_, i) => shiftDate(today, i - (CHART_NIGHTS - 1)));
   const maxHours = Math.max(CHART_MAX_HOURS, ...nights.map((n) => Math.ceil(n.minutes / 60)));
   const guide = (7 / maxHours) * CHART_HEIGHT;
   return (
     <Card>
-      <View style={styles.chartArea} accessible accessibilityLabel={chartDescription(days, byDay)}>
+      <View style={styles.chartArea} accessible accessibilityLabel={chartDescription(days, byDay, t)}>
         <View style={[styles.guide, { bottom: guide }]} pointerEvents="none">
           <AppText variant="caption" tone="subtle" style={styles.guideLabel}>
-            7 h
+            {t.sleep.chartGuide}
           </AppText>
         </View>
         {days.map((d) => {
@@ -377,23 +388,23 @@ function SleepChart({ nights, today }: { nights: SleepNight[]; today: string }) 
       </View>
       <View style={styles.chartDates}>
         <AppText variant="caption" tone="subtle">
-          {shortDate(days[0])}
+          {shortDate(days[0], t)}
         </AppText>
         <AppText variant="caption" tone="subtle">
-          Today
+          {t.sleep.today}
         </AppText>
       </View>
       <AppText variant="caption" tone="subtle" style={styles.mt8}>
-        Hours slept each night. A dot means no entry.
+        {t.sleep.chartCaption}
       </AppText>
     </Card>
   );
 }
 
-function chartDescription(days: string[], byDay: Map<string, SleepNight>): string {
+function chartDescription(days: string[], byDay: Map<string, SleepNight>, t: T): string {
   const logged = days.filter((d) => byDay.has(d));
-  if (logged.length === 0) return 'No nights logged in the last 14 days.';
-  return `Hours slept, last 14 days: ${logged.map((d) => `${shortDate(d)} ${formatDuration(byDay.get(d)!.minutes)}`).join(', ')}.`;
+  if (logged.length === 0) return t.sleep.chartEmpty;
+  return t.sleep.chartA11y(logged.map((d) => `${shortDate(d, t)} ${duration(byDay.get(d)!.minutes, t)}`).join(', '));
 }
 
 /* Form ----------------------------------------------------------------- */
@@ -411,6 +422,7 @@ function NightForm({
   onCancelEdit: () => void;
   onSaved: (entry: SleepEntry) => void;
 }) {
+  const t = useT();
   const logged = new Set(nights.map((n) => n.woke_on));
   const firstFree = Array.from({ length: DAYS_BACK }, (_, i) => shiftDate(today, -i)).find((d) => !logged.has(d)) ?? today;
   // Start from the most recent night's times: most people keep similar hours.
@@ -418,28 +430,34 @@ function NightForm({
   const [wokeOn, setWokeOn] = useState(editing?.woke_on ?? firstFree);
   const [bed, setBed] = useState(template ? kolkataClock(template.bedtime) : '23:00');
   const [wake, setWake] = useState(template ? kolkataClock(template.wake_time) : '07:00');
-  const [error, setError] = useState<string | null>(null);
+  // What went wrong, not its text, so the message follows the app language.
+  const [failure, setFailure] = useState<{ error?: unknown } | null>(null);
   const [saving, setSaving] = useState(false);
+  const error = failure
+    ? failure.error === undefined
+      ? validateNight(wokeOn, bed, wake, t.sleep)
+      : sleepErrorMessage(failure.error, t.sleep)
+    : null;
 
   const replacing = !editing && logged.has(wokeOn);
   const preview = (() => {
-    if (validateNight(wokeOn, bed, wake)) return null;
-    const t = nightInstants(wokeOn, bed, wake)!;
-    return minutesBetween(t.bedtime, t.wake_time);
+    if (validateNight(wokeOn, bed, wake, t.sleep)) return null;
+    const times = nightInstants(wokeOn, bed, wake)!;
+    return minutesBetween(times.bedtime, times.wake_time);
   })();
 
   const save = async () => {
-    const problem = validateNight(wokeOn, bed, wake);
+    const problem = validateNight(wokeOn, bed, wake, t.sleep);
     if (problem) {
-      setError(problem);
+      setFailure({});
       return;
     }
-    setError(null);
+    setFailure(null);
     setSaving(true);
     try {
       onSaved(await saveNight(wokeOn, bed, wake));
     } catch (e) {
-      setError(sleepErrorMessage(e));
+      setFailure({ error: e });
     } finally {
       setSaving(false);
     }
@@ -449,16 +467,16 @@ function NightForm({
     <Card>
       {editing ? (
         <AppText variant="bodyStrong" style={styles.mb12}>
-          {dayLabel(editing.woke_on, today)}
+          {dayLabel(editing.woke_on, today, t)}
         </AppText>
       ) : (
         <>
           <AppText variant="caption" style={styles.label}>
-            Which night
+            {t.sleep.whichNight}
           </AppText>
           <View style={[styles.chips, styles.mb12]}>
             {Array.from({ length: DAYS_BACK }, (_, i) => shiftDate(today, -i)).map((d) => (
-              <Chip key={d} label={dayLabel(d, today)} selected={wokeOn === d} done={logged.has(d)} onPress={() => setWokeOn(d)} />
+              <Chip key={d} label={dayLabel(d, today, t)} selected={wokeOn === d} done={logged.has(d)} onPress={() => setWokeOn(d)} />
             ))}
           </View>
         </>
@@ -466,11 +484,11 @@ function NightForm({
       <View style={styles.timeRow}>
         <View style={styles.flex}>
           <TextField
-            label="Went to bed"
+            label={t.sleep.wentToBed}
             value={bed}
             onChangeText={(v) => {
               setBed(v);
-              setError(null);
+              setFailure(null);
             }}
             placeholder="HH:MM"
             keyboardType="numbers-and-punctuation"
@@ -479,11 +497,11 @@ function NightForm({
         </View>
         <View style={styles.flex}>
           <TextField
-            label="Woke up"
+            label={t.sleep.wokeUp}
             value={wake}
             onChangeText={(v) => {
               setWake(v);
-              setError(null);
+              setFailure(null);
             }}
             placeholder="HH:MM"
             keyboardType="numbers-and-punctuation"
@@ -492,8 +510,9 @@ function NightForm({
         </View>
       </View>
       <AppText variant="caption" tone="muted">
-        24-hour times.{preview !== null ? ` That’s ${formatDuration(preview)}.` : ''}
-        {replacing ? ' This replaces the entry you already have for that night.' : ''}
+        {t.sleep.hint24}
+        {preview !== null ? t.sleep.thatIs(duration(preview, t)) : ''}
+        {replacing ? t.sleep.replaces : ''}
       </AppText>
       {error ? (
         <AppText variant="caption" tone="danger" style={styles.mt8}>
@@ -501,20 +520,21 @@ function NightForm({
         </AppText>
       ) : null}
       <View style={[styles.formButtons, styles.mt16]}>
-        {editing ? <Button label="Cancel" variant="ghost" onPress={onCancelEdit} /> : null}
-        <Button label={editing || replacing ? 'Save changes' : 'Save night'} icon="checkmark" loading={saving} onPress={save} />
+        {editing ? <Button label={t.sleep.cancel} variant="ghost" onPress={onCancelEdit} /> : null}
+        <Button label={editing || replacing ? t.sleep.saveChanges : t.sleep.saveNight} icon="checkmark" loading={saving} onPress={save} />
       </View>
     </Card>
   );
 }
 
 function Chip({ label, selected, done, onPress }: { label: string; selected: boolean; done: boolean; onPress: () => void }) {
+  const t = useT();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityHint={done ? 'Already logged' : undefined}
+      accessibilityHint={done ? t.sleep.alreadyLogged : undefined}
       style={[styles.chip, selected && styles.chipSelected]}
     >
       {done ? <Ionicons name="checkmark-circle" size={16} color={selected ? colors.primary : colors.textMuted} /> : null}

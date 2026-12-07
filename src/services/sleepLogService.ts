@@ -18,6 +18,8 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { getStrings } from '@/lib/i18n';
+import type { Strings } from '@/lib/i18n/en';
 import { localUserId } from '@/lib/localUser';
 import { supabase } from '@/lib/supabase';
 import { SignedOutError } from '@/services/healthProfileService';
@@ -88,16 +90,24 @@ export function formatDuration(minutes: number): string {
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
 
+/** Words for messages; pass the screen's own so they follow the app language. */
+type SleepWords = Strings['sleep'];
+
 /** Problem with a night before saving, or null. */
-export function validateNight(wokeOn: string, bed: string, wake: string): string | null {
-  if (!TIME.test(bed)) return 'Enter the bedtime as HH:MM, 24-hour.';
-  if (!TIME.test(wake)) return 'Enter the wake-up time as HH:MM, 24-hour.';
+export function validateNight(
+  wokeOn: string,
+  bed: string,
+  wake: string,
+  w: SleepWords = getStrings().sleep,
+): string | null {
+  if (!TIME.test(bed)) return w.errBedFormat;
+  if (!TIME.test(wake)) return w.errWakeFormat;
   const t = nightInstants(wokeOn, bed, wake);
-  if (!t) return 'Check the times.';
+  if (!t) return w.errCheck;
   const minutes = minutesBetween(t.bedtime, t.wake_time);
-  if (minutes < SLEEP_LIMITS.minMinutes) return 'That is less than an hour. Check the times.';
-  if (minutes > SLEEP_LIMITS.maxMinutes) return 'That is more than 16 hours. Check the times.';
-  if (new Date(t.wake_time).getTime() > Date.now() + 10 * 60000) return 'The wake-up time can’t be in the future.';
+  if (minutes < SLEEP_LIMITS.minMinutes) return w.errShort;
+  if (minutes > SLEEP_LIMITS.maxMinutes) return w.errLong;
+  if (new Date(t.wake_time).getTime() > Date.now() + 10 * 60000) return w.errFuture;
   return null;
 }
 
@@ -203,10 +213,10 @@ export class SleepInputError extends Error {
 }
 
 /** Short message for the user. */
-export function sleepErrorMessage(error: unknown): string {
-  if (error instanceof SignedOutError) return 'Please sign in to use the sleep log.';
+export function sleepErrorMessage(error: unknown, w: SleepWords = getStrings().sleep): string {
+  if (error instanceof SignedOutError) return w.errSignedOut;
   if (error instanceof SleepInputError) return error.message;
-  return 'Something went wrong saving on this phone. Please try again.';
+  return w.errGeneric;
 }
 
 /* Summary -------------------------------------------------------------- */
