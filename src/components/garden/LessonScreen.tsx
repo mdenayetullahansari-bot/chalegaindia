@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 
 import { supabase } from '@/lib/supabase';
+import { useT } from '@/lib/i18n';
 import {
   AppText,
   Button,
@@ -46,8 +47,14 @@ export type LessonContent = {
  * completion route. The only difference is that a failure is now shown
  * to the learner instead of only being logged.
  */
-export function LessonScreen({ lesson }: { lesson: LessonContent }) {
+export function LessonScreen({ lesson: english }: { lesson: LessonContent }) {
   const router = useRouter();
+  const w = useT().garden;
+  // Bengali and Hindi text replaces the English; emoji and routes stay. Points match by position.
+  const tr = w.lessonText[english.slug];
+  const lesson: LessonContent = tr
+    ? { ...english, ...tr, points: english.points.map((p, i) => ({ ...p, ...tr.points[i] })) }
+    : english;
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const info = lessonBySlug(lesson.slug);
@@ -77,6 +84,10 @@ export function LessonScreen({ lesson }: { lesson: LessonContent }) {
   };
 
   const level = lesson.eyebrow.split('•')[1]?.trim() ?? '';
+  const levelLabel =
+    level.toUpperCase() === 'BEGINNER' ? w.beginner : level.charAt(0) + level.slice(1).toLowerCase();
+  const minutes = info ? parseInt(info.time, 10) : NaN;
+  const timeLabel = info?.time ? (Number.isNaN(minutes) ? info.time : w.minutes(minutes)) : '';
 
   return (
     <Screen
@@ -84,7 +95,7 @@ export function LessonScreen({ lesson }: { lesson: LessonContent }) {
       header={
         <ScreenHeader
           title={lesson.title}
-          subtitle="GardenVerse · Learn & Grow"
+          subtitle={w.lessonSubtitle}
           onBack={() => router.replace('/garden-learn')}
         />
       }
@@ -93,8 +104,8 @@ export function LessonScreen({ lesson }: { lesson: LessonContent }) {
       <View style={styles.hero}>
         <IconBadge name={info?.icon ?? 'leaf'} tone="success" size="lg" />
         <View style={styles.pills}>
-          {level ? <StatusPill label={level.charAt(0) + level.slice(1).toLowerCase()} tone="success" /> : null}
-          {info?.time ? <StatusPill label={info.time} icon="time-outline" /> : null}
+          {level ? <StatusPill label={levelLabel} tone="success" /> : null}
+          {timeLabel ? <StatusPill label={timeLabel} icon="time-outline" /> : null}
         </View>
         <AppText variant="title" accessibilityRole="header" style={styles.mt12}>
           {lesson.title}
@@ -152,14 +163,14 @@ export function LessonScreen({ lesson }: { lesson: LessonContent }) {
           <View style={styles.mt12}>
             <ErrorState
               compact
-              title="Couldn’t save your progress"
-              message="Check your connection and try again."
+              title={w.saveError}
+              message={w.saveErrorBody}
             />
           </View>
         ) : null}
 
         <Button
-          label={saving ? 'Saving…' : failed ? 'Try again' : 'Mark lesson complete'}
+          label={saving ? w.saving : failed ? w.tryAgain : w.markComplete}
           icon={failed ? 'refresh' : 'checkmark'}
           loading={saving}
           fullWidth
