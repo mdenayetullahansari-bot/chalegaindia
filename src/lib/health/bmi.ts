@@ -6,13 +6,14 @@ import type { Tone } from '@/ui';
  * device only. A screening number, not a diagnosis.
  */
 
-export type BmiBand = { label: string; tone: Tone; min: number; max: number; note: string };
+/** Label and note for each band are in t.bmi.bands[id]. */
+export type BmiBand = { id: 'under' | 'healthy' | 'over' | 'obese'; tone: Tone; min: number; max: number };
 
 export const BMI_BANDS: BmiBand[] = [
-  { label: 'Underweight', tone: 'info', min: 0, max: 18.5, note: 'Below the healthy range for your height.' },
-  { label: 'Healthy range', tone: 'success', min: 18.5, max: 23, note: 'Within the healthy range for Asian adults.' },
-  { label: 'Overweight', tone: 'warning', min: 23, max: 25, note: 'Above the healthy range for Asian adults.' },
-  { label: 'Obesity range', tone: 'danger', min: 25, max: 100, note: 'Well above the healthy range for Asian adults.' },
+  { id: 'under', tone: 'info', min: 0, max: 18.5 },
+  { id: 'healthy', tone: 'success', min: 18.5, max: 23 },
+  { id: 'over', tone: 'warning', min: 23, max: 25 },
+  { id: 'obese', tone: 'danger', min: 25, max: 100 },
 ];
 
 export type BmiResult = {
