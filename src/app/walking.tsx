@@ -20,6 +20,9 @@ import {
 import { keepWalkNudgesFresh } from '@/lib/walkNudges';
 import { stepStreak } from '@/lib/stepStreak';
 import { myInviteLink, weekBars } from '@/lib/weekShare';
+import { StoryShareBar } from '@/components/share/StoryShareBar';
+import type { StoryCardProps } from '@/components/share/StoryCard';
+import { BIG_DAY_STEPS, markMilestoneSeen, nextMilestone, walkMilestones, type Milestone } from '@/lib/milestones';
 import { useT } from '@/lib/i18n';
 import {
   AppText,
@@ -194,8 +197,9 @@ export default function WalkingScreen() {
       if (userError && userError.name !== 'AuthSessionMissingError') throw userError;
 
       if (user) {
+        // 120 days so the streak (and the 100-day milestone) isn't cut off at 30.
         const start = new Date();
-        start.setDate(start.getDate() - 30);
+        start.setDate(start.getDate() - 120);
 
         const [stepsResult, profileResult] = await Promise.all([
           supabase
@@ -324,19 +328,72 @@ export default function WalkingScreen() {
   /* Share my week: text with a small bar chart and the person's invite link. */
   const shareWeek = async () => {
     try {
-      await Share.share({
-        message: t.share.week({
-          bars: weekBars(week.map((d) => d.steps)),
-          total: fmt(weekTotal),
-          goalDays: daysOnGoal,
-          streak: displayStreak,
-          link: await myInviteLink(),
-        }),
-      });
+      await Share.share({ message: weekText(await myInviteLink()) });
     } catch (e) {
       console.log('Week sharing failed:', e);
     }
   };
+
+  /* Story card for the week: step counts and streak only. */
+  const weekCard: StoryCardProps = {
+    kicker: t.storyShare.weekKicker,
+    big: fmt(weekTotal),
+    label: t.storyShare.steps,
+    bars: week.map((d) => d.steps),
+    lines: [t.storyShare.goalDays(daysOnGoal), t.storyShare.streak(displayStreak)],
+    footer: t.storyShare.footer,
+  };
+  const weekText = (link: string) =>
+    t.share.week({
+      bars: weekBars(week.map((d) => d.steps)),
+      total: fmt(weekTotal),
+      goalDays: daysOnGoal,
+      streak: displayStreak,
+      link,
+    });
+
+  /* A new milestone (7/30/100-day streak, first 10,000-step day), offered once. */
+  const [milestone, setMilestone] = useState<Milestone | null>(null);
+  const bestDay = useMemo(() => Math.max(0, steps, ...(history?.values() ?? [])), [history, steps]);
+  useEffect(() => {
+    if (history === null) return;
+    let alive = true;
+    const map = new Map(history);
+    map.set(getTodayKey(), Math.max(map.get(getTodayKey()) ?? 0, steps));
+    void nextMilestone(walkMilestones(displayStreak, map)).then((m) => {
+      if (alive) setMilestone(m);
+    });
+    return () => {
+      alive = false;
+    };
+    // Re-check when the streak or the best day crosses a line, not on every step.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history === null, displayStreak, bestDay >= BIG_DAY_STEPS]);
+
+  const closeMilestone = () => {
+    if (milestone) void markMilestoneSeen(milestone);
+    setMilestone(null);
+  };
+
+  const milestoneWhat = (m: Milestone) =>
+    m.kind === 'streak' ? t.storyShare.milestoneStreak(m.days) : t.storyShare.milestoneBigDay;
+
+  const milestoneCard = (m: Milestone): StoryCardProps =>
+    m.kind === 'streak'
+      ? {
+          kicker: t.storyShare.milestoneKicker,
+          icon: 'flame',
+          big: String(m.days),
+          label: t.storyShare.streakLabel,
+          footer: t.storyShare.footer,
+        }
+      : {
+          kicker: t.storyShare.milestoneKicker,
+          icon: 'trophy',
+          big: fmt(m.steps),
+          label: t.storyShare.bigDayLabel,
+          footer: t.storyShare.footer,
+        };
 
   /* Walk nudges: moved forward once a day, quiet for the rest of today once the
      goal is reached, and today's evening summary kept up to date (every 200 steps). */
@@ -877,6 +934,36 @@ export default function WalkingScreen() {
         ) : null}
       </Card>
 
+      {/* New milestone: offered once, shared only when the person taps. */}
+      {milestone ? (
+        <Card style={styles.mt12}>
+          <View style={styles.rowBetween}>
+            <AppText variant="heading" style={styles.flex1}>
+              {t.storyShare.milestoneTitle}
+            </AppText>
+            <Ionicons name={milestone.kind === 'streak' ? 'flame' : 'trophy'} size={24} color={colors.streak} />
+          </View>
+          <AppText variant="body" style={styles.mt4}>
+            {milestoneWhat(milestone)}
+          </AppText>
+          <AppText variant="caption" tone="muted" style={styles.mt4}>
+            {t.storyShare.milestoneBody}
+          </AppText>
+          <StoryShareBar
+            card={milestoneCard(milestone)}
+            fallbackText={(link) => t.storyShare.milestoneText(milestoneWhat(milestone), link)}
+            onShared={() => void markMilestoneSeen(milestone)}
+          />
+          <Button
+            label={t.storyShare.notNow}
+            variant="ghost"
+            size="sm"
+            onPress={closeMilestone}
+            style={styles.mt8}
+          />
+        </Card>
+      ) : null}
+
       {/* Week */}
       <SectionHeader title={t.walk.last7} />
       <Card>
@@ -924,6 +1011,7 @@ export default function WalkingScreen() {
                 style={styles.mt12}
               />
             ) : null}
+            {history !== null ? <StoryShareBar card={weekCard} fallbackText={weekText} /> : null}
 
             <View
               style={styles.chart}
@@ -1074,6 +1162,7 @@ const styles = StyleSheet.create({
   semibold: { fontWeight: '600' },
   tabular: { fontVariant: ['tabular-nums'] },
   alignEnd: { alignItems: 'flex-end' },
+  flex1: { flex: 1 },
   mt4: { marginTop: space.xs },
   mt8: { marginTop: space.sm },
   mt12: { marginTop: space.md },

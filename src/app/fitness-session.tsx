@@ -18,6 +18,7 @@ import {
 import { doneToday, nextSession } from '@/lib/fitness/progress';
 import { moveText, programmeText, sessionLabelText, sessionTitle } from '@/lib/fitness/text';
 import { Strings, useT } from '@/lib/i18n';
+import { StoryShareBar } from '@/components/share/StoryShareBar';
 import { completeFitnessSession, loadFitness, todayKolkata } from '@/services/fitnessProgressService';
 import {
   AppText,
@@ -147,6 +148,9 @@ function FitnessSession() {
             <Button label={w.backToProgramme} variant="onDark" icon="arrow-back" fullWidth onPress={back} style={styles.mt16} />
           </View>
         </Card>
+        {saved.finishedProgramme ? (
+          <ProgrammeShare title={programmeText(programme, w).title} />
+        ) : null}
       </Screen>
     );
   }
@@ -413,3 +417,26 @@ const styles = StyleSheet.create({
   moveRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, padding: space.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
 });
+
+/** Share card for a finished programme: its name only, shared when the person taps. */
+function ProgrammeShare({ title }: { title: string }) {
+  const s = useT().storyShare;
+  return (
+    <Card style={styles.mt16}>
+      <AppText variant="subheading">{s.programmeLabel(title)}</AppText>
+      <AppText variant="caption" tone="muted" style={styles.mt4}>
+        {s.milestoneBody}
+      </AppText>
+      <StoryShareBar
+        card={{
+          kicker: s.milestoneKicker,
+          icon: 'trophy',
+          big: s.programmeBig,
+          label: s.programmeLabel(title),
+          footer: s.footer,
+        }}
+        fallbackText={(link) => s.milestoneText(s.programmeLabel(title), link)}
+      />
+    </Card>
+  );
+}

@@ -90,7 +90,14 @@
         "expo-build-properties",
         {
           "android": {
-            "minSdkVersion": 26
+            "minSdkVersion": 26,
+            "manifestQueries": {
+              "package": [
+                "com.instagram.android",
+                "com.facebook.katana",
+                "com.snapchat.android"
+              ]
+            }
           }
         }
       ]
@@ -101,6 +108,9 @@
     },
     "extra": {
       "router": {},
+      "share": {
+        "metaAppId": ""
+      },
       "eas": {
         "projectId": "cbcaca54-bcb7-4918-a36d-e5bb1d86af0d"
       }
