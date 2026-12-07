@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { Product } from '@/data/products';
+import { useT } from '@/lib/i18n';
 import { AppText, Button, QuantityStepper, colors, elevation, palette, radius, space, tones } from '@/ui';
 
 import {
@@ -37,12 +38,13 @@ export function ProductCard({
   onToggleFavourite,
 }: CardActions & { product: Product; width?: number }) {
   const t = tones[toneFor(product)];
+  const tr = useT();
   return (
     <View style={[styles.card, width ? { width } : styles.cardFlex]}>
       <Pressable
         onPress={onOpen}
         accessibilityRole="button"
-        accessibilityLabel={`${product.name}, ${rupees(product.price)} per ${product.unit}. View details`}
+        accessibilityLabel={tr.shop.productLabel(product.name, rupees(product.price), product.unit)}
         style={({ pressed }) => pressed && styles.pressed}
       >
         <View style={[styles.cardArt, { backgroundColor: t.bg }]}>
@@ -50,9 +52,9 @@ export function ProductCard({
             {product.emoji}
           </AppText>
           {product.featuredToday ? (
-            <Tag label="Today" bg={palette.midnight} fg={palette.white} />
+            <Tag label={tr.shop.tagToday} bg={palette.midnight} fg={palette.white} />
           ) : product.seasonal ? (
-            <Tag label="Seasonal" bg={palette.white} fg={colors.success} />
+            <Tag label={tr.shop.tagSeasonal} bg={palette.white} fg={colors.success} />
           ) : null}
         </View>
         <View style={styles.cardBody}>
@@ -60,7 +62,7 @@ export function ProductCard({
             {product.name}
           </AppText>
           <AppText variant="caption" tone="muted" numberOfLines={1}>
-            per {product.unit}
+            {tr.shop.perUnit(product.unit)}
           </AppText>
         </View>
       </Pressable>
@@ -73,7 +75,7 @@ export function ProductCard({
           <Pressable
             onPress={onAdd}
             accessibilityRole="button"
-            accessibilityLabel={`Add ${product.name} to cart`}
+            accessibilityLabel={tr.shop.addToCart(product.name)}
             hitSlop={6}
             style={({ pressed }) => [styles.addBtn, pressed && styles.pressed]}
           >
@@ -110,12 +112,13 @@ export function HeartButton({
   style?: object;
   size?: number;
 }) {
+  const tr = useT();
   return (
     <Pressable
       onPress={onPress}
       hitSlop={8}
       accessibilityRole="button"
-      accessibilityLabel={active ? `Remove ${name} from favourites` : `Save ${name} to favourites`}
+      accessibilityLabel={active ? tr.shop.unsave(name) : tr.shop.save(name)}
       accessibilityState={{ selected: active }}
       aria-pressed={active}
       style={({ pressed }) => [styles.heartBtn, style, pressed && styles.pressed]}
@@ -179,6 +182,7 @@ export function BasketCard({
   onGarden?: () => void;
 }) {
   const t = tones[basket.tone];
+  const tr = useT();
   const free = basket.total >= FREE_DELIVERY_THRESHOLD;
   return (
     <View style={styles.basket}>
@@ -212,13 +216,13 @@ export function BasketCard({
             <View style={[styles.miniPill, { backgroundColor: tones.success.bg }]}>
               <Ionicons name="bicycle" size={12} color={tones.success.fg} />
               <AppText variant="caption" style={[styles.bold, { color: tones.success.fg }]}>
-                Ships free
+                {tr.shop.shipsFree}
               </AppText>
             </View>
           ) : null}
         </View>
         <Button
-          label={inCart ? 'Add again' : 'Add basket'}
+          label={inCart ? tr.shop.addAgain : tr.shop.addBasket}
           icon={inCart ? 'checkmark' : 'basket'}
           size="sm"
           variant={inCart ? 'secondary' : 'primary'}
@@ -230,7 +234,7 @@ export function BasketCard({
           <Pressable onPress={onGarden} hitSlop={6} accessibilityRole="button" style={styles.gardenLink}>
             <Ionicons name="leaf-outline" size={13} color={colors.success} />
             <AppText variant="caption" tone="success" style={styles.bold}>
-              Start in My Garden
+              {tr.shop.startInGarden}
             </AppText>
           </Pressable>
         ) : null}
@@ -246,21 +250,23 @@ export function BasketCard({
 export function AisleTile({ aisle, count, onPress }: { aisle: keyof typeof AISLE_META; count: number; onPress: () => void }) {
   const meta = AISLE_META[aisle];
   const t = tones[meta.tone];
+  const tr = useT();
+  const label = tr.shop.aisles[aisle];
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${meta.label}, ${count} items`}
+      accessibilityLabel={`${label}, ${tr.shop.itemsCount(count)}`}
       style={({ pressed }) => [styles.aisle, { backgroundColor: t.bg }, pressed && styles.pressed]}
     >
       <AppText style={styles.aisleEmoji} accessibilityElementsHidden importantForAccessibility="no">
         {meta.emoji}
       </AppText>
       <AppText variant="bodyStrong" numberOfLines={2}>
-        {meta.label}
+        {label}
       </AppText>
       <AppText variant="caption" style={{ color: t.fg }}>
-        {count} items
+        {tr.shop.itemsCount(count)}
       </AppText>
     </Pressable>
   );
@@ -285,11 +291,12 @@ export function CartBar({
 }) {
   const left = Math.max(FREE_DELIVERY_THRESHOLD - subtotal, 0);
   const pct = Math.min(subtotal / FREE_DELIVERY_THRESHOLD, 1);
+  const tr = useT();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`View cart: ${count} items, ${rupees(total)}. ${left === 0 ? 'Free delivery unlocked' : `${rupees(left)} more for free delivery`}`}
+      accessibilityLabel={tr.shop.viewCartLabel(count, rupees(total), left === 0 ? tr.shop.freeUnlocked : tr.shop.moreForFree(rupees(left)))}
       style={({ pressed }) => [styles.cartBar, pressed && styles.pressed]}
     >
       <View style={styles.cartBarRow}>
@@ -305,12 +312,12 @@ export function CartBar({
           </AppText>
           <AppText variant="caption" tone="onDarkMuted" numberOfLines={1}>
             {left === 0
-              ? 'Free delivery unlocked'
-              : `${rupees(left)} more for free delivery · now ${rupees(deliveryFee)}`}
+              ? tr.shop.freeUnlocked
+              : tr.shop.moreForFreeNow(rupees(left), rupees(deliveryFee))}
           </AppText>
         </View>
         <AppText variant="bodyStrong" tone="onDarkAccent">
-          View cart
+          {tr.shop.viewCart}
         </AppText>
         <Ionicons name="chevron-forward" size={18} color={palette.tealBright} />
       </View>

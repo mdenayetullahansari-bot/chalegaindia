@@ -6,6 +6,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Product } from '@/data/products';
 import { refreshCatalog, useCatalog } from '@/lib/catalog';
 import { FEATURES } from '@/lib/features';
+import { useT } from '@/lib/i18n';
 import {
   addToCart as addCartItem,
   getCart,
@@ -67,6 +68,7 @@ const RAIL_CARD = 156;
 
 export default function ShopScreen() {
   const router = useRouter();
+  const t = useT();
   // Current catalogue (built-in list, or live prices when FEATURES.remoteCatalog is on).
   const products = useCatalog();
 
@@ -172,7 +174,7 @@ export default function ShopScreen() {
       setCart(nextCart);
     } catch (error) {
       console.log('Failed to add product to cart:', error);
-      Alert.alert('Could not add to cart', 'Please try again.');
+      Alert.alert(t.shop.addFailed, t.shop.tryAgain);
     }
   };
 
@@ -182,7 +184,7 @@ export default function ShopScreen() {
       setCart(nextCart);
     } catch (error) {
       console.log('Failed to remove item from cart:', error);
-      Alert.alert('Could not update cart', 'Please try again.');
+      Alert.alert(t.shop.updateFailed, t.shop.tryAgain);
     }
   };
 
@@ -192,13 +194,13 @@ export default function ShopScreen() {
       setCart(nextCart);
     } catch (error) {
       console.log('Failed to remove product from cart:', error);
-      Alert.alert('Could not update cart', 'Please try again.');
+      Alert.alert(t.shop.updateFailed, t.shop.tryAgain);
     }
   };
 
   const goToCheckout = () => {
     if (cartItemCount === 0) {
-      Alert.alert('Your cart is empty', 'Add something fresh before checkout.');
+      Alert.alert(t.shop.emptyCartTitle, t.shop.emptyCartAlert);
       return;
     }
 
@@ -232,12 +234,12 @@ export default function ShopScreen() {
         nextCart = await addCartItem(line.product.id, line.qty);
       }
       setCart(nextCart);
-      showFlash(`${basket.title} added · ${rupees(basket.total)}`);
+      showFlash(t.shop.basketAdded(basket.title, rupees(basket.total)));
     } catch (error) {
       console.log('Failed to add basket:', error);
       // Some lines may already be saved; reload so the cart is accurate.
       await loadCart();
-      showFlash('Could not add the whole basket. Please check your cart.');
+      showFlash(t.shop.basketFailed);
     } finally {
       setAddingBasket('');
     }
@@ -246,7 +248,7 @@ export default function ShopScreen() {
   const onToggleFavourite = async (product: Product) => {
     const next = await toggleFavourite(product.id);
     setFavourites(next);
-    showFlash(next.includes(product.id) ? `Saved ${product.name}` : `Removed ${product.name}`);
+    showFlash(next.includes(product.id) ? t.shop.saved(product.name) : t.shop.removed(product.name));
   };
 
   const cardProps = (product: Product) => ({
@@ -286,10 +288,10 @@ export default function ShopScreen() {
         edges={['top', 'bottom']}
         header={
           <ScreenHeader
-            title="Your cart"
+            title={t.shop.cartTitle}
             subtitle={
               cartItemCount > 0
-                ? `${cartItemCount} item${cartItemCount === 1 ? '' : 's'}`
+                ? t.shop.itemCount(cartItemCount)
                 : undefined
             }
             onBack={() => setShowCart(false)}
@@ -302,27 +304,27 @@ export default function ShopScreen() {
               <View style={styles.footerBar}>
                 <View style={styles.flex}>
                   <AppText variant="caption" tone="muted">
-                    Total
+                    {t.shop.total}
                   </AppText>
                   <AppText variant="heading" style={styles.tabular}>
                     {rupees(cartTotal)}
                   </AppText>
                 </View>
-                <Button label="Checkout" icon="arrow-forward" iconPosition="right" onPress={goToCheckout} />
+                <Button label={t.shop.checkout} icon="arrow-forward" iconPosition="right" onPress={goToCheckout} />
               </View>
             </View>
           ) : null
         }
       >
         {cartLoading ? (
-          <LoadingState label="Loading your cart…" />
+          <LoadingState label={t.shop.loadingCart} />
         ) : cartProducts.length === 0 ? (
           <Card>
             <EmptyState
               icon="cart-outline"
-              title="Your cart is empty"
-              message="Add fresh fruit, vegetables or a ready basket to get started."
-              actionLabel="Start shopping"
+              title={t.shop.emptyCartTitle}
+              message={t.shop.emptyCartBody}
+              actionLabel={t.shop.startShopping}
               onAction={() => setShowCart(false)}
             />
           </Card>
@@ -339,13 +341,13 @@ export default function ShopScreen() {
                 <View style={styles.flex}>
                   <AppText variant="bodyStrong" tone={freeDeliveryLeft === 0 ? 'default' : 'onDark'}>
                     {freeDeliveryLeft === 0
-                      ? 'Free delivery unlocked'
-                      : `Add ${rupees(freeDeliveryLeft)} more for free delivery`}
+                      ? t.shop.freeUnlocked
+                      : t.shop.addMoreForFree(rupees(freeDeliveryLeft))}
                   </AppText>
                   <AppText variant="caption" tone={freeDeliveryLeft === 0 ? 'muted' : 'onDarkMuted'}>
                     {freeDeliveryLeft === 0
-                      ? 'You’re saving the delivery fee on this order.'
-                      : `Delivery is ${rupees(deliveryFee)} right now.`}
+                      ? t.shop.savingFee
+                      : t.shop.deliveryIs(rupees(deliveryFee))}
                   </AppText>
                 </View>
               </View>
@@ -354,7 +356,7 @@ export default function ShopScreen() {
                   value={cartSubtotal / FREE_DELIVERY_THRESHOLD}
                   color={freeDeliveryLeft === 0 ? colors.success : palette.tealBright}
                   track={freeDeliveryLeft === 0 ? undefined : palette.midnight3}
-                  accessibilityLabel="Progress to free delivery"
+                  accessibilityLabel={t.shop.freeProgress}
                 />
               </View>
             </Card>
@@ -372,7 +374,7 @@ export default function ShopScreen() {
                     <Pressable
                       onPress={() => openProduct(product.id)}
                       accessibilityRole="button"
-                      accessibilityLabel={`View ${product.name}`}
+                      accessibilityLabel={t.shop.viewProduct(product.name)}
                       style={[styles.thumbSm, { backgroundColor: colors.successSoft }]}
                     >
                       <AppText style={styles.emojiSm}>{product.emoji}</AppText>
@@ -390,12 +392,12 @@ export default function ShopScreen() {
                         <Pressable
                           onPress={() => removeProduct(product.id)}
                           accessibilityRole="button"
-                          accessibilityLabel={`Remove all ${product.name}`}
+                          accessibilityLabel={t.shop.removeAllOf(product.name)}
                           hitSlop={8}
                           style={styles.removeLink}
                         >
                           <AppText variant="caption" tone="danger" style={styles.bold}>
-                            Remove all
+                            {t.shop.removeAll}
                           </AppText>
                         </Pressable>
                       ) : null}
@@ -421,8 +423,8 @@ export default function ShopScreen() {
             {freeDeliveryLeft > 0 && fillers.length > 0 ? (
               <>
                 <RailHeader
-                  title="Unlock free delivery"
-                  caption={`Each of these covers the ${rupees(freeDeliveryLeft)} gap on its own`}
+                  title={t.shop.unlockFree}
+                  caption={t.shop.unlockFreeCaption(rupees(freeDeliveryLeft))}
                 />
                 <Rail>
                   {fillers.map((p) => (
@@ -435,7 +437,7 @@ export default function ShopScreen() {
             {/* Goes well with */}
             {related.length > 0 ? (
               <>
-                <RailHeader title="Goes well with your cart" caption="More from the same aisles" />
+                <RailHeader title={t.shop.goesWell} caption={t.shop.sameAisles} />
                 <Rail>
                   {related.map((p) => (
                     <ProductCard key={p.id} width={RAIL_CARD} {...cardProps(p)} />
@@ -446,28 +448,32 @@ export default function ShopScreen() {
 
             {/* Summary */}
             <Card style={styles.mt24}>
-              <SummaryRow label="Items" value={rupees(cartSubtotal)} />
+              <SummaryRow label={t.shop.items} value={rupees(cartSubtotal)} />
               <SummaryRow
-                label="Delivery"
-                value={deliveryFee === 0 ? 'Free' : rupees(deliveryFee)}
+                label={t.shop.delivery}
+                value={deliveryFee === 0 ? t.shop.free : rupees(deliveryFee)}
                 highlight={deliveryFee === 0}
               />
               <View style={styles.summaryDivider} />
-              <SummaryRow label="Total" value={rupees(cartTotal)} strong />
+              <SummaryRow label={t.shop.total} value={rupees(cartTotal)} strong />
               <View style={styles.tiers}>
                 {DELIVERY_TIERS.map((tier) => (
                   <View key={tier.label} style={styles.tierRow}>
                     <AppText variant="caption" tone="subtle" style={styles.flex}>
-                      {tier.label}
+                      {tier.kind === 'under'
+                        ? t.shop.tierUnder(tier.amount)
+                        : tier.kind === 'above'
+                          ? t.shop.tierAbove(tier.amount)
+                          : tier.label}
                     </AppText>
                     <AppText variant="caption" tone="subtle" style={styles.bold}>
-                      {tier.fee}
+                      {tier.fee === 'Free' ? t.shop.free : tier.fee}
                     </AppText>
                   </View>
                 ))}
               </View>
               <AppText variant="caption" tone="subtle" style={styles.mt8}>
-                Chalega 24-hour delivery.
+                {t.shop.deliveryNote}
               </AppText>
             </Card>
           </>
@@ -501,13 +507,13 @@ export default function ShopScreen() {
     >
       <PageTitle
         eyebrow="Chalega Kolkata"
-        title="Bazaar"
-        subtitle="Fresh for your family, grown and delivered in Kolkata."
+        title={t.shop.title}
+        subtitle={t.shop.subtitle}
         right={
           <Pressable
             onPress={() => setShowCart(true)}
             accessibilityRole="button"
-            accessibilityLabel={`Cart, ${cartItemCount} items`}
+            accessibilityLabel={t.shop.cartLabel(cartItemCount)}
             style={({ pressed }) => [styles.cartButton, pressed && styles.pressed]}
           >
             <Ionicons name="bag-handle-outline" size={22} color={colors.text} />
@@ -523,11 +529,11 @@ export default function ShopScreen() {
       />
 
       <TextField
-        label="Search"
+        label={t.shop.search}
         icon="search"
         value={search}
         onChangeText={setSearch}
-        placeholder="Mango, paneer, tulsi plant…"
+        placeholder={t.shop.searchPlaceholder}
         returnKeyType="search"
         autoCorrect={false}
         clearButtonMode="while-editing"
@@ -560,7 +566,7 @@ export default function ShopScreen() {
                 variant="caption"
                 style={[styles.bold, { color: selected ? palette.white : colors.text }]}
               >
-                {AISLE_META[category].label}
+                {t.shop.aisles[category]}
               </AppText>
             </Pressable>
           );
@@ -575,13 +581,13 @@ export default function ShopScreen() {
               <View style={styles.heroHead}>
                 <View style={styles.flex}>
                   <AppText variant="overline" tone="onDarkAccent">
-                    Fresh today
+                    {t.shop.freshToday}
                   </AppText>
                   <AppText variant="title" tone="onDark">
-                    Today at the bazaar
+                    {t.shop.todayAtBazaar}
                   </AppText>
                   <AppText variant="caption" tone="onDarkMuted">
-                    {freshToday.length} picks chosen from today’s market
+                    {t.shop.picksToday(freshToday.length)}
                   </AppText>
                 </View>
                 <Pressable
@@ -591,7 +597,7 @@ export default function ShopScreen() {
                   style={styles.heroLink}
                 >
                   <AppText variant="caption" tone="onDarkAccent" style={styles.bold}>
-                    See all
+                    {t.shop.seeAll}
                   </AppText>
                   <Ionicons name="chevron-forward" size={14} color={palette.tealBright} />
                 </Pressable>
@@ -608,7 +614,7 @@ export default function ShopScreen() {
                       key={p.id}
                       onPress={() => openProduct(p.id)}
                       accessibilityRole="button"
-                      accessibilityLabel={`${p.name}, ${rupees(p.price)} per ${p.unit}`}
+                      accessibilityLabel={t.shop.pricePer(p.name, rupees(p.price), p.unit)}
                       style={({ pressed }) => [styles.heroItem, pressed && styles.pressed]}
                     >
                       <View style={styles.heroEmojiWrap}>
@@ -638,15 +644,15 @@ export default function ShopScreen() {
           {FEATURES.payItForward ? (
             <Card
               onPress={() => router.push('/pay-it-forward')}
-              accessibilityLabel="Pay It Forward. Gift a basket to a neighbour in need"
+              accessibilityLabel={t.shop.pifLabel}
               style={styles.pifCard}
             >
               <View style={styles.pifRow}>
                 <AppText style={styles.pifEmoji}>🤝</AppText>
                 <View style={styles.flex}>
-                  <AppText variant="subheading">Pay It Forward</AppText>
+                  <AppText variant="subheading">{t.shop.pifTitle}</AppText>
                   <AppText variant="caption" tone="muted">
-                    Gift a basket to a verified neighbour in need, and see where every rupee goes.
+                    {t.shop.pifBody}
                   </AppText>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
@@ -658,8 +664,8 @@ export default function ShopScreen() {
           {readyBaskets.length > 0 ? (
             <>
               <RailHeader
-                title="Ready baskets"
-                caption="One tap fills your cart. Change quantities any time."
+                title={t.shop.readyBaskets}
+                caption={t.shop.readyBasketsCaption}
               />
               <Rail>
                 {readyBaskets.map((b) => (
@@ -681,7 +687,7 @@ export default function ShopScreen() {
           ) : null}
 
           {/* Aisles */}
-          <RailHeader title="Shop by aisle" />
+          <RailHeader title={t.shop.shopByAisle} />
           <View style={styles.aisleGrid}>
             {BROWSE_AISLES.map((a) => (
               <AisleTile key={a} aisle={a} count={inAisle(a).length} onPress={() => setSelectedCategory(a)} />
@@ -691,7 +697,7 @@ export default function ShopScreen() {
           {/* Personal rails */}
           {favouriteProducts.length > 0 ? (
             <>
-              <RailHeader title="Your favourites" caption="Saved on this device" />
+              <RailHeader title={t.shop.favourites} caption={t.shop.favouritesCaption} />
               <Rail>
                 {favouriteProducts.map((p) => (
                   <ProductCard key={p.id} width={RAIL_CARD} {...cardProps(p)} />
@@ -702,7 +708,7 @@ export default function ShopScreen() {
 
           {recentProducts.length > 0 ? (
             <>
-              <RailHeader title="Recently viewed" />
+              <RailHeader title={t.shop.recentlyViewed} />
               <Rail>
                 {recentProducts.map((p) => (
                   <ProductCard key={p.id} width={RAIL_CARD} {...cardProps(p)} />
@@ -712,29 +718,29 @@ export default function ShopScreen() {
           ) : null}
 
           {/* Neighbourhood */}
-          <RailHeader title="From your neighbourhood" caption="Made and grown by Kolkata residents" />
+          <RailHeader title={t.shop.neighbourhood} caption={t.shop.neighbourhoodCaption} />
           <Card padded={false}>
             <ListRow
               icon="basket"
               tone="success"
-              title="Community Market"
-              subtitle="Produce grown by Kolkata residents"
+              title={t.shop.communityMarket}
+              subtitle={t.shop.communityMarketSub}
               onPress={() => router.push('/community-market')}
             />
             <ListRow
               divider
               icon="restaurant"
               tone="points"
-              title="Home Kitchens"
-              subtitle="Home-cooked food from local kitchens"
+              title={t.shop.homeKitchens}
+              subtitle={t.shop.homeKitchensSub}
               onPress={() => router.push('/home-kitchens')}
             />
             <ListRow
               divider
               icon="leaf"
               tone="primary"
-              title="My Garden"
-              subtitle="Grow your own with GardenVerse"
+              title={t.shop.myGarden}
+              subtitle={t.shop.myGardenSub}
               onPress={() => router.push('/garden')}
             />
           </Card>
@@ -742,11 +748,11 @@ export default function ShopScreen() {
       ) : null}
 
       {selectedCategory === "Today's Fresh Market" && !search ? (
-        <Note icon="star" text="A changing selection based on what is fresh and available today." />
+        <Note icon="star" text={t.shop.freshNote} />
       ) : null}
 
       {selectedCategory === 'Seasonal' && !search ? (
-        <Note icon="leaf" text="Seasonal availability changes with local market supply." />
+        <Note icon="leaf" text={t.shop.seasonalNote} />
       ) : null}
 
       {(selectedCategory === 'Nursery & Plants' || selectedCategory === 'Gardening') && !search
@@ -758,15 +764,15 @@ export default function ShopScreen() {
                   <AppText style={styles.kitEmoji}>{b.emoji}</AppText>
                   <View style={styles.flex}>
                     <AppText variant="overline" tone="success">
-                      Ready basket
+                      {t.shop.readyBasket}
                     </AppText>
                     <AppText variant="subheading">{b.title}</AppText>
                     <AppText variant="caption" tone="muted">
-                      {b.lines.length} items · {rupees(b.total)}
+                      {t.shop.basketLine(b.lines.length, rupees(b.total))}
                     </AppText>
                   </View>
                   <Button
-                    label={basketInCart(b) ? 'Again' : 'Add'}
+                    label={basketInCart(b) ? t.shop.again : t.shop.add}
                     icon="basket"
                     size="sm"
                     loading={addingBasket === b.id}
@@ -782,13 +788,13 @@ export default function ShopScreen() {
         <View style={styles.flex}>
           <AppText variant="heading" accessibilityRole="header">
             {search
-              ? 'Results'
+              ? t.shop.results
               : selectedCategory === 'All'
-                ? 'Everything in the bazaar'
-                : AISLE_META[selectedCategory].label}
+                ? t.shop.everything
+                : t.shop.aisles[selectedCategory]}
           </AppText>
           <AppText variant="caption" tone="muted">
-            {sortedProducts.length} available
+            {t.shop.available(sortedProducts.length)}
           </AppText>
         </View>
       </View>
@@ -812,7 +818,7 @@ export default function ShopScreen() {
             >
               {selected ? <Ionicons name="checkmark" size={14} color={colors.primary} /> : null}
               <AppText variant="caption" tone={selected ? 'primary' : 'muted'} style={styles.bold}>
-                {SORT_LABEL[key]}
+                {t.shop.sort[key]}
               </AppText>
             </Pressable>
           );
@@ -823,13 +829,13 @@ export default function ShopScreen() {
         <Card>
           <EmptyState
             icon="search"
-            title="Nothing matches"
+            title={t.shop.nothingMatches}
             message={
               search
-                ? `We couldn’t find “${search.trim()}”. Try another word or aisle.`
-                : 'Nothing is available in this aisle right now.'
+                ? t.shop.notFound(search.trim())
+                : t.shop.emptyAisle
             }
-            actionLabel="Show everything"
+            actionLabel={t.shop.showEverything}
             onAction={() => {
               setSearch('');
               setSelectedCategory('All');

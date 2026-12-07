@@ -12,10 +12,16 @@ export const REDUCED_DELIVERY_THRESHOLD = 299;
 
 export const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
-export const DELIVERY_TIERS = [
-  { label: `Under ${rupees(REDUCED_DELIVERY_THRESHOLD)}`, fee: '₹49' },
-  { label: `${rupees(REDUCED_DELIVERY_THRESHOLD)}–${rupees(FREE_DELIVERY_THRESHOLD - 1)}`, fee: '₹29' },
-  { label: `${rupees(FREE_DELIVERY_THRESHOLD)} and above`, fee: 'Free' },
+/** `kind` and `amount` let the screen word the label in the chosen language. */
+export const DELIVERY_TIERS: { kind: 'under' | 'range' | 'above'; amount: string; label: string; fee: string }[] = [
+  { kind: 'under', amount: rupees(REDUCED_DELIVERY_THRESHOLD), label: `Under ${rupees(REDUCED_DELIVERY_THRESHOLD)}`, fee: '₹49' },
+  {
+    kind: 'range',
+    amount: rupees(REDUCED_DELIVERY_THRESHOLD),
+    label: `${rupees(REDUCED_DELIVERY_THRESHOLD)}–${rupees(FREE_DELIVERY_THRESHOLD - 1)}`,
+    fee: '₹29',
+  },
+  { kind: 'above', amount: rupees(FREE_DELIVERY_THRESHOLD), label: `${rupees(FREE_DELIVERY_THRESHOLD)} and above`, fee: 'Free' },
 ];
 
 /* ------------------------------------------------------------------ */
