@@ -1,5 +1,6 @@
 import { getApprovedKitchens, getMyHomeKitchen, HomeKitchen } from '@/services/homeKitchenService';
 import { useRouter } from 'expo-router';
+import { useT } from '@/lib/i18n';
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -22,6 +23,8 @@ import {
 
 export default function HomeKitchens() {
   const router = useRouter();
+  const w = useT().kitchens;
+  const word = (map: Record<string, string>, value: string) => map[value] ?? value.replace(/_/g, ' ');
   const [kitchens, setKitchens] = useState<HomeKitchen[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -49,7 +52,7 @@ export default function HomeKitchens() {
   return (
     <Screen
       edges={['top', 'bottom']}
-      header={<ScreenHeader title="Home Kitchens" subtitle="Real food from your neighbourhood" fallbackHref="/" />}
+      header={<ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/" />}
       refreshing={false}
       onRefresh={load}
     >
@@ -60,11 +63,10 @@ export default function HomeKitchens() {
           </View>
           <View style={styles.flex}>
             <AppText variant="subheading" tone="onDark">
-              Verified community food
+              {w.heroTitle}
             </AppText>
             <AppText variant="caption" tone="onDarkMuted" style={styles.mt4}>
-              Kitchens are reviewed before they can accept orders. FSSAI status is part of seller
-              verification.
+              {w.heroBody}
             </AppText>
           </View>
         </View>
@@ -74,34 +76,34 @@ export default function HomeKitchens() {
         <ListRow
           icon="receipt"
           tone="neutral"
-          title="My food orders"
-          subtitle="Track your Home Kitchen orders"
+          title={w.myOrders}
+          subtitle={w.myOrdersSub}
           onPress={() => router.push('/home-kitchen-orders')}
         />
         <ListRow
           divider
           icon="restaurant"
           tone="points"
-          title={my ? my.kitchen_name : 'Start a Home Kitchen'}
+          title={my ? my.kitchen_name : w.start}
           subtitle={
             my
-              ? `${my.status.replace(/_/g, ' ')} · FSSAI ${my.fssai_status.replace(/_/g, ' ')}`
-              : 'Cook from home and let your community be your first customers'
+              ? w.myStatus(word(w.kitchenStatus, my.status), word(w.fssaiStatus, my.fssai_status))
+              : w.startSub
           }
           onPress={() => router.push('/home-kitchen-sell')}
         />
       </Card>
 
-      <SectionHeader title="Kitchens near you" />
+      <SectionHeader title={w.near} />
       {loading ? (
         <Card>
-          <LoadingState label="Finding local kitchens…" />
+          <LoadingState label={w.loading} />
         </Card>
       ) : loadError ? (
         <Card>
           <ErrorState
-            title="We couldn’t load kitchens"
-            message="Check your connection and try again."
+            title={w.loadError}
+            message={w.loadErrorBody}
             onRetry={load}
           />
         </Card>
@@ -109,9 +111,9 @@ export default function HomeKitchens() {
         <Card>
           <EmptyState
             icon="restaurant-outline"
-            title="The neighbourhood table is waiting"
-            message="Verified home kitchens will appear here as residents join."
-            actionLabel="Become a Home Kitchen"
+            title={w.emptyTitle}
+            message={w.emptyBody}
+            actionLabel={w.become}
             onAction={() => router.push('/home-kitchen-sell')}
           />
         </Card>
@@ -121,7 +123,7 @@ export default function HomeKitchens() {
             <Card
               key={k.id}
               onPress={() => router.push({ pathname: '/home-kitchen', params: { kitchenId: k.id } })}
-              accessibilityLabel={`${k.kitchen_name}, ${k.locality || 'Kolkata'}. View menu`}
+              accessibilityLabel={w.cardLabel(k.kitchen_name, k.locality || w.kolkata)}
             >
               <View style={styles.row}>
                 <View style={styles.art}>
@@ -129,14 +131,14 @@ export default function HomeKitchens() {
                 </View>
                 <View style={styles.flex}>
                   <View style={styles.pills}>
-                    <StatusPill label="Verified" tone="success" icon="checkmark" />
-                    {k.women_led ? <StatusPill label="Women-led" tone="points" /> : null}
+                    <StatusPill label={w.verified} tone="success" icon="checkmark" />
+                    {k.women_led ? <StatusPill label={w.womenLed} tone="points" /> : null}
                   </View>
                   <AppText variant="subheading" style={styles.mt4}>
                     {k.kitchen_name}
                   </AppText>
                   <AppText variant="caption" tone="muted" numberOfLines={1}>
-                    {k.locality || 'Kolkata'} · {k.cuisine_types?.slice(0, 3).join(' · ') || 'Home food'}
+                    {k.locality || w.kolkata} · {k.cuisine_types?.slice(0, 3).join(' · ') || w.homeFood}
                   </AppText>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />

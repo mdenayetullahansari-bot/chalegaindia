@@ -1,5 +1,7 @@
 import { getMyCustomerHomeKitchenOrders } from '@/services/homeKitchenService';
 import { useRouter } from 'expo-router';
+import { useT } from '@/lib/i18n';
+import { orderStatusWord } from '@/lib/i18n/orderWords';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
@@ -27,6 +29,8 @@ const statusTone = (s: string): Tone =>
 
 export default function HomeKitchenOrders() {
   const router = useRouter();
+  const t = useT();
+  const w = t.kitchens;
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -48,13 +52,13 @@ export default function HomeKitchenOrders() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const header = <ScreenHeader title="My food orders" subtitle="Home Kitchens" fallbackHref="/home-kitchens" />;
+  const header = <ScreenHeader title={w.ordersTitle} subtitle={w.title} fallbackHref="/home-kitchens" />;
   const rupees = (n: unknown) => `₹${Number(n ?? 0).toLocaleString('en-IN')}`;
 
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading your food orders…" />
+        <LoadingState label={w.ordersLoading} />
       </Screen>
     );
   }
@@ -64,8 +68,8 @@ export default function HomeKitchenOrders() {
       {loadError ? (
         <Card>
           <ErrorState
-            title="We couldn’t load your food orders"
-            message="Your orders are safe. Check your connection and try again."
+            title={w.ordersError}
+            message={w.ordersErrorBody}
             onRetry={load}
           />
         </Card>
@@ -73,9 +77,9 @@ export default function HomeKitchenOrders() {
         <Card>
           <EmptyState
             icon="restaurant-outline"
-            title="No Home Kitchen orders yet"
-            message="Order home-cooked food from verified kitchens in your neighbourhood."
-            actionLabel="Discover Home Kitchens"
+            title={w.ordersEmptyTitle}
+            message={w.ordersEmptyBody}
+            actionLabel={w.discover}
             onAction={() => router.push('/home-kitchens')}
           />
         </Card>
@@ -89,22 +93,22 @@ export default function HomeKitchenOrders() {
                     {o.order_id}
                   </AppText>
                   <AppText variant="caption" tone="muted">
-                    {o.quantity} item{o.quantity === 1 ? '' : 's'} · {o.delivery_area || 'Kolkata'} · Cash on delivery
+                    {w.items(Number(o.quantity))} · {o.delivery_area || w.kolkata} · {w.cod}
                   </AppText>
                 </View>
-                <StatusPill label={String(o.status).replaceAll('_', ' ')} tone={statusTone(String(o.status))} />
+                <StatusPill label={orderStatusWord(t, String(o.status))} tone={statusTone(String(o.status))} />
               </View>
 
               <View style={styles.breakdown}>
-                <Row label="Food" value={rupees(o.food_total)} />
-                <Row label="Chalega fee" value={rupees(o.platform_fee)} />
-                <Row label="Delivery" value={rupees(o.delivery_fee)} />
+                <Row label={w.food} value={rupees(o.food_total)} />
+                <Row label={w.fee} value={rupees(o.platform_fee)} />
+                <Row label={w.delivery} value={rupees(o.delivery_fee)} />
                 <View style={styles.divider} />
-                <Row label="Total" value={rupees(o.total)} strong />
+                <Row label={w.total} value={rupees(o.total)} strong />
               </View>
 
               <Button
-                label="Track order"
+                label={w.track}
                 variant="secondary"
                 size="sm"
                 icon="navigate"
