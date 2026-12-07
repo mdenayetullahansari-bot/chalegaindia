@@ -52,6 +52,41 @@ export type HealthTopic = {
   sources: { name: string; url: string }[];
 };
 
+/**
+ * A topic's text in another language (education.bn.ts, education.hi.ts).
+ * Keys, icons, tool routes, call numbers and sources stay in HEALTH_TOPICS.
+ */
+export type TopicText = Pick<HealthTopic, 'title' | 'short' | 'subtitle' | 'facts' | 'tips' | 'seeDoctor'> & {
+  emergency?: { title: string; signs: string[]; action: string; callLabel?: string };
+  toolLabel?: string;
+};
+
+/** The topic with its text replaced by `text` (when given). */
+export function withTopicText(topic: HealthTopic, text: TopicText | undefined): HealthTopic {
+  if (!text) return topic;
+  const e = topic.emergency;
+  return {
+    ...topic,
+    title: text.title,
+    short: text.short,
+    subtitle: text.subtitle,
+    facts: text.facts,
+    tips: text.tips,
+    seeDoctor: text.seeDoctor,
+    emergency:
+      e && text.emergency
+        ? {
+            ...e,
+            title: text.emergency.title,
+            signs: text.emergency.signs,
+            action: text.emergency.action,
+            call: e.call ? { ...e.call, label: text.emergency.callLabel ?? e.call.label } : undefined,
+          }
+        : e,
+    tool: topic.tool ? { ...topic.tool, label: text.toolLabel ?? topic.tool.label } : undefined,
+  };
+}
+
 const EMERGENCY_ACTION = 'Call 112 or 108 for an ambulance now. Don’t drive yourself.';
 
 const WHO = (page: string, name: string) => ({

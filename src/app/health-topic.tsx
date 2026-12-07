@@ -3,7 +3,8 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { supabase } from '@/lib/supabase';
-import { topicByKey } from '@/lib/health/education';
+import { useLanguage, useT } from '@/lib/i18n';
+import { localTopicByKey } from '@/lib/health/topicText';
 import {
   AppText,
   Button,
@@ -31,6 +32,8 @@ const getTodayKey = () => {
 
 export default function HealthTopicScreen() {
   const router = useRouter();
+  const t = useT();
+  const language = useLanguage();
   const params = useLocalSearchParams();
 
   const topicParam = Array.isArray(params.topic) ? params.topic[0] : params.topic;
@@ -38,7 +41,7 @@ export default function HealthTopicScreen() {
 
   // Health education content: src/lib/health/education.ts.
   const topic = topicParam || 'Heart';
-  const data = topicByKey(topic);
+  const data = localTopicByKey(topic, language);
 
   const isHealthMission = missionParam === 'health' || topic === 'Heart';
 
@@ -86,7 +89,7 @@ export default function HealthTopicScreen() {
   return (
     <Screen
       edges={['top', 'bottom']}
-      header={<ScreenHeader title={data.title} subtitle="Health topic" fallbackHref="/explore" />}
+      header={<ScreenHeader title={data.title} subtitle={t.topic.header} fallbackHref="/explore" />}
     >
       {/* Hero */}
       <View style={styles.hero}>
@@ -118,7 +121,7 @@ export default function HealthTopicScreen() {
             {data.emergency.action}
           </AppText>
           <Button
-            label={data.emergency.call?.label ?? 'Call 112'}
+            label={data.emergency.call?.label ?? t.topic.call112}
             icon="call"
             variant="danger"
             fullWidth
@@ -130,7 +133,7 @@ export default function HealthTopicScreen() {
 
       {/* Key facts */}
       <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-        Key facts
+        {t.topic.keyFacts}
       </AppText>
       <Card padded={false}>
         {data.facts.map((fact, index) => (
@@ -143,7 +146,7 @@ export default function HealthTopicScreen() {
 
       {/* Tips */}
       <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-        Simple tips
+        {t.topic.tips}
       </AppText>
       <Card padded={false}>
         {data.tips.map((tip, index) => (
@@ -160,7 +163,7 @@ export default function HealthTopicScreen() {
 
       {/* When to see a doctor */}
       <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-        See a doctor if
+        {t.topic.seeDoctor}
       </AppText>
       <Card padded={false}>
         {data.seeDoctor.map((item, index) => (
@@ -186,7 +189,7 @@ export default function HealthTopicScreen() {
 
       {/* Sources */}
       <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-        Sources
+        {t.topic.sources}
       </AppText>
       <Card padded={false}>
         {data.sources.map((source, index) => {
@@ -206,8 +209,7 @@ export default function HealthTopicScreen() {
       </Card>
 
       <AppText variant="caption" tone="subtle" style={styles.mt12}>
-        General health information for adults, not medical advice. It doesn’t replace a doctor who knows you. In
-        an emergency, call 112.
+        {t.topic.disclaimer}
       </AppText>
 
       {/* Check-in prompt */}
@@ -220,18 +222,16 @@ export default function HealthTopicScreen() {
             />
             <View style={styles.flex}>
               <AppText variant="subheading">
-                {checkedInToday ? 'Today’s check-in is done' : 'Complete your health check-in'}
+                {checkedInToday ? t.topic.checkInDone : t.topic.checkInTodo}
               </AppText>
               <AppText variant="caption" tone="muted">
-                {checkedInToday
-                  ? 'Your answers for today are saved.'
-                  : 'Take 30 seconds to check in and earn 10 Chalega Points.'}
+                {checkedInToday ? t.topic.checkInSaved : t.topic.checkInPrompt}
               </AppText>
             </View>
-            {checkedInToday ? <StatusPill label="Done" tone="success" /> : null}
+            {checkedInToday ? <StatusPill label={t.topic.done} tone="success" /> : null}
           </View>
           <Button
-            label={checkedInToday ? 'View check-in' : 'Start check-in'}
+            label={checkedInToday ? t.topic.viewCheckIn : t.topic.startCheckIn}
             variant={checkedInToday ? 'secondary' : 'primary'}
             icon={checkedInToday ? 'eye-outline' : 'arrow-forward'}
             iconPosition={checkedInToday ? 'left' : 'right'}
@@ -244,22 +244,22 @@ export default function HealthTopicScreen() {
 
       {/* Next steps */}
       <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-        Keep going
+        {t.topic.keepGoing}
       </AppText>
       <Card padded={false}>
         <ListRow
           icon="walk"
           tone="primary"
-          title="Start walking"
-          subtitle="Every step counts towards your goal"
+          title={t.topic.startWalking}
+          subtitle={t.topic.startWalkingSub}
           onPress={() => router.push('/walking')}
         />
         <ListRow
           divider
           icon="bag-handle"
           tone="success"
-          title="Visit the Health Shop"
-          subtitle="Fresh food and everyday essentials"
+          title={t.topic.visitShop}
+          subtitle={t.topic.visitShopSub}
           onPress={() => router.push('/shop')}
         />
       </Card>
