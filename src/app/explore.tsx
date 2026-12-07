@@ -3,11 +3,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { FEATURES } from '@/lib/features';
-import { useT, type Strings } from '@/lib/i18n';
+import { useLanguage, useT, type Strings } from '@/lib/i18n';
 import { notificationsAvailable } from '@/lib/medicineReminders';
 import { supabase } from '@/lib/supabase';
 import { getHealthScoreBreakdown } from '@/lib/health/score';
-import { HEALTH_TOPICS as EDUCATION_TOPICS } from '@/lib/health/education';
+import { localTopics } from '@/lib/health/topicText';
 import { buildDailyPlan, type PlanContext } from '@/lib/health/rules';
 import { DailyPlanCard } from '@/components/health/DailyPlanCard';
 import { loadPlanContext, PlanBase } from '@/services/dailyPlanService';
@@ -72,15 +72,12 @@ const getStreakFromSteps = (
 };
 
 
-// Health education topics (src/lib/health/education.ts). `topic` values are
-// the keys health-topic.tsx expects; keep them unchanged.
-const HEALTH_TOPICS: {
-  icon: IconName;
-  tone: Tone;
-  title: string;
-  description: string;
-  topic: string;
-}[] = EDUCATION_TOPICS.map((t) => ({ icon: t.icon, tone: t.tone, title: t.title, description: t.short, topic: t.key }));
+// Health education topics (src/lib/health/education*.ts), in the app language.
+// `topic` values are the keys health-topic.tsx expects; keep them unchanged.
+const healthTopicCards = (
+  language: ReturnType<typeof useLanguage>,
+): { icon: IconName; tone: Tone; title: string; description: string; topic: string }[] =>
+  localTopics(language).map((t) => ({ icon: t.icon, tone: t.tone, title: t.title, description: t.short, topic: t.key }));
 
 type ToolKey = keyof Strings['health']['tools'];
 
@@ -226,6 +223,7 @@ const HEALTHY_HABITS: { icon: IconName; tone: Tone; key: keyof Strings['health']
 export default function ExploreScreen() {
   const router = useRouter();
   const t = useT();
+  const language = useLanguage();
 
   const [water, setWater] = useState(0);
   const [mood, setMood] = useState('');
@@ -698,7 +696,7 @@ export default function ExploreScreen() {
           {/* Topics */}
           <SectionHeader title={t.health.topicsSection} />
           <View style={styles.grid}>
-            {HEALTH_TOPICS.map((topic) => (
+            {healthTopicCards(language).map((topic) => (
               <Pressable
                 key={topic.topic}
                 onPress={() => openHealthTopic(topic.topic)}

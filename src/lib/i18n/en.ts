@@ -829,6 +829,29 @@ export const en = {
     breatheTitle: 'Try a short breathing exercise',
     breatheReason: 'Slow breathing for a minute or two can help you feel calmer.',
   },
+  /** Health topic screen (src/app/health-topic.tsx). Article text: src/lib/health/education*.ts. */
+  topic: {
+    header: 'Health topic',
+    call112: 'Call 112',
+    keyFacts: 'Key facts',
+    tips: 'Simple tips',
+    seeDoctor: 'See a doctor if',
+    sources: 'Sources',
+    disclaimer:
+      'General health information for adults, not medical advice. It doesn’t replace a doctor who knows you. In an emergency, call 112.',
+    checkInDone: 'Today’s check-in is done',
+    checkInTodo: 'Complete your health check-in',
+    checkInSaved: 'Your answers for today are saved.',
+    checkInPrompt: 'Take 30 seconds to check in and earn 10 Chalega Points.',
+    done: 'Done',
+    viewCheckIn: 'View check-in',
+    startCheckIn: 'Start check-in',
+    keepGoing: 'Keep going',
+    startWalking: 'Start walking',
+    startWalkingSub: 'Every step counts towards your goal',
+    visitShop: 'Visit the Health Shop',
+    visitShopSub: 'Fresh food and everyday essentials',
+  },
 };
 
 export type Strings = typeof en;
