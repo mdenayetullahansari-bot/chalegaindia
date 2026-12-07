@@ -18,6 +18,7 @@ import {
   type HealthConnectStatus,
 } from '@/lib/healthConnect';
 import { keepWalkNudgesFresh } from '@/lib/walkNudges';
+import { stepStreak } from '@/lib/stepStreak';
 import { useT } from '@/lib/i18n';
 import {
   AppText,
@@ -85,18 +86,6 @@ const buildWeek = (stepsByDate: Map<string, number>, labels: string[]): DayData[
   return days;
 };
 
-/** Consecutive days with steps, ending today — same rule as Home. */
-const streakFromSteps = (stepsByDate: Map<string, number>) => {
-  let streak = 0;
-  const cursor = new Date();
-
-  while ((stepsByDate.get(toDateKey(cursor)) ?? 0) > 0) {
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-
-  return streak;
-};
 
 /* ------------------------------------------------------------------ */
 /* Screen                                                             */
@@ -150,11 +139,13 @@ export default function WalkingScreen() {
     return buildWeek(map, t.dates.weekdayInitials);
   }, [history, steps, t]);
 
-  const displayStreak = useMemo(() => {
+  /* Days in a row with steps, with one rest day a week — same rule as Home (lib/stepStreak). */
+  const streakInfo = useMemo(() => {
     const map = new Map(history ?? []);
     map.set(getTodayKey(), Math.max(map.get(getTodayKey()) ?? 0, steps));
-    return streakFromSteps(map);
+    return stepStreak(map, getTodayKey());
   }, [history, steps]);
+  const displayStreak = streakInfo.days;
 
   const weekTotal = week.reduce((sum, d) => sum + d.steps, 0);
   const daysOnGoal = week.filter((d) => d.steps >= goal).length;
@@ -897,6 +888,11 @@ export default function WalkingScreen() {
                 </AppText>
               </View>
             </View>
+            {history !== null && displayStreak > 0 ? (
+              <AppText variant="caption" tone="muted" style={styles.mt8}>
+                {streakInfo.restUsedRecently ? t.streak.restUsed : t.streak.restFree}
+              </AppText>
+            ) : null}
 
             <View
               style={styles.chart}

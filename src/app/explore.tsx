@@ -11,6 +11,7 @@ import { localTopics } from '@/lib/health/topicText';
 import { buildDailyPlan, type PlanContext } from '@/lib/health/rules';
 import { DailyPlanCard } from '@/components/health/DailyPlanCard';
 import { loadPlanContext, PlanBase } from '@/services/dailyPlanService';
+import { stepStreakFromRows } from '@/lib/stepStreak';
 import {
   AppText,
   Button,
@@ -41,35 +42,11 @@ const getLocalDateKey = () => {
   return `${year}-${month}-${day}`;
 };
 
+/** Days in a row with steps, with one rest day a week (src/lib/stepStreak.ts). */
 const getStreakFromSteps = (
-  rows: Array<{ step_date: string; steps: number | null }>,
+  rows: { step_date: string; steps: number | null }[],
   today: string,
-) => {
-  const stepsByDate = new Map<string, number>();
-
-  for (const row of rows) {
-    stepsByDate.set(row.step_date, Math.max(0, Number(row.steps) || 0));
-  }
-
-  let streak = 0;
-  const cursor = new Date(`${today}T00:00:00`);
-
-  while (true) {
-    const year = cursor.getFullYear();
-    const month = String(cursor.getMonth() + 1).padStart(2, '0');
-    const day = String(cursor.getDate()).padStart(2, '0');
-    const dateKey = `${year}-${month}-${day}`;
-
-    if ((stepsByDate.get(dateKey) ?? 0) <= 0) {
-      break;
-    }
-
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-
-  return streak;
-};
+) => stepStreakFromRows(rows, today).days;
 
 
 // Health education topics (src/lib/health/education*.ts), in the app language.
