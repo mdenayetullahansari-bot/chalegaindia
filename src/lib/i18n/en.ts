@@ -1474,6 +1474,54 @@ export const en = {
     areaPlaceholder: 'e.g. Entally / Park Street',
     note: 'Chalega reviews every application before you can accept jobs. You choose when to go online, and you can stay offline whenever you’re not delivering.',
   },
+  garden: {
+    learnTitle: 'Learn & Grow',
+    learnIntro: 'Short, practical lessons to help you grow plants, reduce waste and build a greener home.',
+    progress: 'Your progress',
+    ofLessons: (n: number): string => `/ ${n} lessons`,
+    completedLabel: 'Lessons completed',
+    checking: 'Checking your lessons…',
+    unavailable: 'Progress unavailable right now.',
+    allDone: 'All lessons complete. Your certificate is ready!',
+    moreToGo: (n: number): string => `${n} more ${n === 1 ? 'lesson' : 'lessons'} to unlock your certificate.`,
+    claim: 'Claim your certificate',
+    startFirst: 'Start first lesson',
+    continueTo: (title: string): string => `Continue: ${title}`,
+    loadError: 'Couldn’t load your progress',
+    loadErrorBody: 'Lessons still work. Ticks will appear once we reconnect.',
+    lessons: 'Lessons',
+    lessonLabel: (n: number, title: string, time: string, done: boolean): string =>
+      `Lesson ${n}: ${title}, ${time}${done ? ', completed' : ''}`,
+    lessonMeta: (n: number, time: string): string => `Lesson ${n} · ${time}`,
+    done: 'Done',
+    certificateNote: (n: number): string => `Complete all ${n} lessons to earn your GardenVerse Home Gardener certificate.`,
+    minutes: (n: number): string => `${n} min`,
+    lessonSubtitle: 'GardenVerse · Learn & Grow',
+    beginner: 'Beginner',
+    saveError: 'Couldn’t save your progress',
+    saveErrorBody: 'Check your connection and try again.',
+    saving: 'Saving…',
+    tryAgain: 'Try again',
+    markComplete: 'Mark lesson complete',
+    /** Bengali and Hindi only; English comes from src/components/garden/lessonCatalog.ts. */
+    catalog: {} as Record<string, { title: string; description: string }>,
+    /** Bengali and Hindi only; English stays in each lesson screen. Points match by position. */
+    lessonText: {} as Record<
+      string,
+      {
+        title: string;
+        intro: string;
+        infoTitle: string;
+        infoText: string;
+        sectionTitle: string;
+        points: { title: string; text: string }[];
+        actionEyebrow: string;
+        actionTitle: string;
+        actionText: string;
+        footer: string;
+      }
+    >,
+  },
   more: {
     title: 'More',
     guestTitle: 'You’re exploring as a guest',

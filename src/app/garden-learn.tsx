@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { supabase } from '@/lib/supabase';
 import { LESSONS } from '@/components/garden/lessonCatalog';
+import { useT } from '@/lib/i18n';
 import {
   AppText,
   Button,
@@ -23,6 +24,14 @@ import {
 
 export default function GardenLearnScreen() {
   const router = useRouter();
+  const w = useT().garden;
+  type Lesson = (typeof LESSONS)[number];
+  const titleOf = (l: Lesson) => w.catalog[l.slug]?.title ?? l.title;
+  const descriptionOf = (l: Lesson) => w.catalog[l.slug]?.description ?? l.description;
+  const timeOf = (l: Lesson) => {
+    const n = parseInt(l.time, 10);
+    return Number.isNaN(n) ? l.time : w.minutes(n);
+  };
   const [completedSlugs, setCompletedSlugs] = React.useState<string[]>([]);
   const [progressLoading, setProgressLoading] = React.useState(true);
   const [progressError, setProgressError] = React.useState(false);
@@ -82,27 +91,27 @@ export default function GardenLearnScreen() {
       edges={['top', 'bottom']}
       header={
         <ScreenHeader
-          title="Learn & Grow"
+          title={w.learnTitle}
           subtitle="GardenVerse"
           onBack={() => router.replace('/garden')}
         />
       }
     >
       <AppText tone="muted" style={styles.intro}>
-        Short, practical lessons to help you grow plants, reduce waste and build a greener home.
+        {w.learnIntro}
       </AppText>
 
       {/* Progress */}
       <Card variant="hero" style={styles.hero}>
         <AppText variant="overline" tone="onDarkMuted">
-          Your progress
+          {w.progress}
         </AppText>
         <View style={styles.countRow}>
           <AppText variant="metric" tone="onDark" style={styles.tabular}>
             {progressLoading || progressError ? '—' : completedCount}
           </AppText>
           <AppText tone="onDarkMuted" style={styles.semibold}>
-            / {LESSONS.length} lessons
+            {w.ofLessons(LESSONS.length)}
           </AppText>
         </View>
         <ProgressBar
@@ -110,21 +119,21 @@ export default function GardenLearnScreen() {
           color={allComplete ? palette.limeBright : palette.tealBright}
           track={palette.midnight3}
           height={10}
-          accessibilityLabel="Lessons completed"
+          accessibilityLabel={w.completedLabel}
         />
         <AppText tone="onDarkMuted" style={styles.mt12}>
           {progressLoading
-            ? 'Checking your lessons…'
+            ? w.checking
             : progressError
-              ? 'Progress unavailable right now.'
+              ? w.unavailable
               : allComplete
-                ? 'All lessons complete. Your certificate is ready!'
-                : `${remainingCount} more ${remainingCount === 1 ? 'lesson' : 'lessons'} to unlock your certificate.`}
+                ? w.allDone
+                : w.moreToGo(remainingCount)}
         </AppText>
 
         {allComplete ? (
           <Button
-            label="Claim your certificate"
+            label={w.claim}
             icon="ribbon"
             variant="onDark"
             fullWidth
@@ -133,7 +142,7 @@ export default function GardenLearnScreen() {
           />
         ) : !progressLoading && !progressError ? (
           <Button
-            label={completedCount === 0 ? 'Start first lesson' : `Continue: ${nextLesson.title}`}
+            label={completedCount === 0 ? w.startFirst : w.continueTo(titleOf(nextLesson))}
             icon="arrow-forward"
             iconPosition="right"
             variant="onDark"
@@ -148,8 +157,8 @@ export default function GardenLearnScreen() {
         <View style={styles.mt12}>
           <ErrorState
             compact
-            title="Couldn’t load your progress"
-            message="Lessons still work. Ticks will appear once we reconnect."
+            title={w.loadError}
+            message={w.loadErrorBody}
             onRetry={loadProgress}
           />
         </View>
@@ -157,7 +166,7 @@ export default function GardenLearnScreen() {
 
       {/* Lessons */}
       <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-        Lessons
+        {w.lessons}
       </AppText>
       <Card padded={false}>
         {LESSONS.map((lesson, index) => {
@@ -167,7 +176,7 @@ export default function GardenLearnScreen() {
               key={lesson.slug}
               onPress={() => router.push(lesson.route)}
               accessibilityRole="button"
-              accessibilityLabel={`Lesson ${index + 1}: ${lesson.title}, ${lesson.time}${completed ? ', completed' : ''}`}
+              accessibilityLabel={w.lessonLabel(index + 1, titleOf(lesson), timeOf(lesson), completed)}
               style={({ pressed }) => [
                 styles.lessonRow,
                 index > 0 && styles.divider,
@@ -181,13 +190,13 @@ export default function GardenLearnScreen() {
               <View style={styles.flex}>
                 <View style={styles.metaRow}>
                   <AppText variant="caption" tone="muted">
-                    Lesson {index + 1} · {lesson.time}
+                    {w.lessonMeta(index + 1, timeOf(lesson))}
                   </AppText>
-                  {completed ? <StatusPill label="Done" tone="success" /> : null}
+                  {completed ? <StatusPill label={w.done} tone="success" /> : null}
                 </View>
-                <AppText variant="subheading">{lesson.title}</AppText>
+                <AppText variant="subheading">{titleOf(lesson)}</AppText>
                 <AppText variant="caption" tone="muted" numberOfLines={2}>
-                  {lesson.description}
+                  {descriptionOf(lesson)}
                 </AppText>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
@@ -201,8 +210,7 @@ export default function GardenLearnScreen() {
           <View style={styles.row}>
             <Ionicons name="ribbon-outline" size={20} color={colors.textMuted} />
             <AppText variant="caption" tone="muted" style={styles.flex}>
-              Complete all {LESSONS.length} lessons to earn your GardenVerse Home Gardener
-              certificate.
+              {w.certificateNote(LESSONS.length)}
             </AppText>
           </View>
         </Card>
