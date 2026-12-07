@@ -15,6 +15,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { getStrings } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { HOME_FOODS_RETRIEVED_ON, HomeFood, homeFoodSourceNote } from '@/data/homeFoods';
 import { SignedOutError } from '@/services/healthProfileService';
@@ -201,19 +202,22 @@ export async function deleteFoodLogEntry(id: number): Promise<void> {
   const userId = await requireUserId();
   const { data, error } = await supabase.from('food_log_entries').delete().eq('id', id).eq('user_id', userId).select('id');
   if (error) throw error;
-  if (!data || data.length === 0) throw new Error('This entry was not deleted. Pull down to refresh and try again.');
+  if (!data || data.length === 0) throw new NotDeletedError(getStrings().food.errNotDeleted);
 }
 
-/** Short message for the user. */
+class NotDeletedError extends Error {}
+
+/** Short message for the user, in the app language. Call it when the error happens. */
 export function foodDiaryErrorMessage(error: unknown): string {
-  if (error instanceof SignedOutError) return 'Please sign in to use the food diary.';
+  const w = getStrings().food;
+  if (error instanceof SignedOutError) return w.errSignedOut;
   if (error instanceof FoodLookupError) return error.message;
   const e = error as { code?: string; message?: string } | null;
-  if (e?.code === '42501') return 'Saving is not allowed. Please give consent on the Health profile screen first.';
-  if (e?.code === '23514') return 'One of the values is outside the allowed range. Please check the amount.';
+  if (e?.code === '42501') return w.errConsent;
+  if (e?.code === '23514') return w.errRange;
   if (e?.code === 'P0001' && e.message) return e.message;
-  if (e instanceof Error && e.message.startsWith('This entry')) return e.message;
-  return 'Something went wrong. Check your connection and try again.';
+  if (e instanceof NotDeletedError) return e.message;
+  return w.errGeneric;
 }
 
 /* Open Food Facts --------------------------------------------------- */
@@ -284,7 +288,7 @@ const clean = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? 
 export async function lookupBarcode(input: string): Promise<OffProduct> {
   const code = input.replace(/\s+/g, '');
   if (!isValidBarcode(code)) {
-    throw new FoodLookupError('invalid', 'A barcode has 8 to 14 digits. Please check the number.');
+    throw new FoodLookupError('invalid', getStrings().food.errInvalid);
   }
 
   const cached = (await readCache()).find((p) => p.code === code);
@@ -293,7 +297,7 @@ export async function lookupBarcode(input: string): Promise<OffProduct> {
   const now = Date.now();
   while (recentLookups.length && now - recentLookups[0] > 60000) recentLookups.shift();
   if (recentLookups.length >= LOOKUPS_PER_MINUTE) {
-    throw new FoodLookupError('rate_limited', 'Too many lookups in a minute. Please wait a moment and try again.');
+    throw new FoodLookupError('rate_limited', getStrings().food.errTooMany);
   }
   recentLookups.push(now);
 
@@ -304,18 +308,18 @@ export async function lookupBarcode(input: string): Promise<OffProduct> {
     });
   } catch {
     if (cached) return cached;
-    throw new FoodLookupError('offline', 'Couldn’t reach Open Food Facts. Check your connection and try again.');
+    throw new FoodLookupError('offline', getStrings().food.errOffline);
   }
 
   if (res.status === 404) {
-    throw new FoodLookupError('not_found', 'This product isn’t on Open Food Facts yet. Try a home food instead.');
+    throw new FoodLookupError('not_found', getStrings().food.errNotFound);
   }
   if (res.status === 429) {
-    throw new FoodLookupError('rate_limited', 'Open Food Facts is busy. Please try again in a minute.');
+    throw new FoodLookupError('rate_limited', getStrings().food.errBusy);
   }
   if (!res.ok) {
     if (cached) return cached;
-    throw new FoodLookupError('offline', 'Open Food Facts didn’t answer. Please try again later.');
+    throw new FoodLookupError('offline', getStrings().food.errNoAnswer);
   }
 
   const body = (await res.json()) as {
@@ -323,7 +327,7 @@ export async function lookupBarcode(input: string): Promise<OffProduct> {
     product?: { code?: string; product_name?: string; brands?: string; nutriments?: Record<string, unknown> };
   };
   if (body.result?.id === 'product_not_found' || !body.product) {
-    throw new FoodLookupError('not_found', 'This product isn’t on Open Food Facts yet. Try a home food instead.');
+    throw new FoodLookupError('not_found', getStrings().food.errNotFound);
   }
 
   const n = body.product.nutriments ?? {};
@@ -341,7 +345,7 @@ export async function lookupBarcode(input: string): Promise<OffProduct> {
   per100g.fat = inRange(per100g.fat, 100);
 
   if (Object.values(per100g).every((v) => v === null)) {
-    throw new FoodLookupError('no_nutrition', 'This product has no nutrition facts on Open Food Facts yet.');
+    throw new FoodLookupError('no_nutrition', getStrings().food.errNoNutrition);
   }
 
   const product: OffProduct = {
