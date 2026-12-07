@@ -2,6 +2,8 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { useT } from '@/lib/i18n';
+
 import { AppText } from './AppText';
 import { colors, space } from './tokens';
 
@@ -18,6 +20,7 @@ export type TimelineStep = {
  * server-reported status, so this component never infers progress itself.
  */
 export function Timeline({ steps }: { steps: TimelineStep[] }) {
+  const t = useT();
   return (
     <View accessibilityRole="list">
       {steps.map((step, index) => {
@@ -42,12 +45,12 @@ export function Timeline({ steps }: { steps: TimelineStep[] }) {
             accessible
             accessibilityLabel={`${step.title}. ${
               step.state === 'done'
-                ? 'Done'
+                ? t.ui.done
                 : step.state === 'current'
-                  ? 'Current step'
+                  ? t.ui.currentStep
                   : step.state === 'cancelled'
-                    ? 'Cancelled'
-                    : 'Not yet'
+                    ? t.ui.cancelled
+                    : t.ui.notYet
             }`}
           >
             <View style={styles.rail}>
@@ -85,7 +88,7 @@ export function Timeline({ steps }: { steps: TimelineStep[] }) {
                 {step.title}
                 {step.state === 'current' ? (
                   <AppText variant="caption" tone="primary" style={styles.bold}>
-                    {'  ·  Now'}
+                    {`  ·  ${t.ui.now}`}
                   </AppText>
                 ) : null}
               </AppText>
