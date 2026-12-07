@@ -23,6 +23,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 
+import { getStrings } from '@/lib/i18n';
+import type { Strings } from '@/lib/i18n/en';
 import { localUserId } from '@/lib/localUser';
 
 export type NotificationsModule = typeof import('expo-notifications');
@@ -137,20 +139,23 @@ export async function listMyMedicines(): Promise<Medicine[] | null> {
 
 async function saveMyMedicines(list: Medicine[]): Promise<void> {
   const userId = await currentUserId();
-  if (!userId) throw new Error('Sign in to save medicines.');
+  if (!userId) throw new Error(getStrings().medicines.errSignedOut);
   await AsyncStorage.setItem(storageKey(userId), JSON.stringify(list));
 }
 
 export type MedicineInput = Pick<Medicine, 'name' | 'dose' | 'times' | 'showName'>;
 
-export function validateMedicine(input: MedicineInput): string | null {
+/** Words for messages; a screen passes its own so they follow the app language. */
+type MedicineWords = Strings['medicines'];
+
+export function validateMedicine(input: MedicineInput, w: MedicineWords = getStrings().medicines): string | null {
   const name = input.name.trim();
-  if (!name) return 'Enter the medicine name.';
-  if (name.length > MEDICINE_LIMITS.nameMax) return `Keep the name under ${MEDICINE_LIMITS.nameMax} characters.`;
-  if (input.dose.trim().length > MEDICINE_LIMITS.doseMax) return `Keep the dose under ${MEDICINE_LIMITS.doseMax} characters.`;
-  if (input.times.length === 0) return 'Choose at least one time.';
-  if (input.times.length > MEDICINE_LIMITS.timesMax) return `Choose up to ${MEDICINE_LIMITS.timesMax} times.`;
-  if (input.times.some((t) => normaliseTime(t) !== t)) return 'One of the times is not valid.';
+  if (!name) return w.errName;
+  if (name.length > MEDICINE_LIMITS.nameMax) return w.errNameLong(MEDICINE_LIMITS.nameMax);
+  if (input.dose.trim().length > MEDICINE_LIMITS.doseMax) return w.errDoseLong(MEDICINE_LIMITS.doseMax);
+  if (input.times.length === 0) return w.errNoTime;
+  if (input.times.length > MEDICINE_LIMITS.timesMax) return w.errTooManyTimes(MEDICINE_LIMITS.timesMax);
+  if (input.times.some((t) => normaliseTime(t) !== t)) return w.errBadTime;
   return null;
 }
 
@@ -159,7 +164,7 @@ export async function addMedicine(input: MedicineInput): Promise<Medicine[]> {
   if (problem) throw new Error(problem);
   const list = (await listMyMedicines()) ?? [];
   if (list.length >= MEDICINE_LIMITS.medicinesMax) {
-    throw new Error(`You can add up to ${MEDICINE_LIMITS.medicinesMax} medicines.`);
+    throw new Error(getStrings().medicines.errFull(MEDICINE_LIMITS.medicinesMax));
   }
   const medicine: Medicine = {
     id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
@@ -209,8 +214,8 @@ export async function requestReminderPermission(): Promise<ReminderPermission> {
 async function ensureChannel(N: NotificationsModule) {
   if (Platform.OS !== 'android') return;
   await N.setNotificationChannelAsync(CHANNEL_ID, {
-    name: 'Medicine reminders',
-    description: 'Daily reminders for the medicines you added.',
+    name: getStrings().medicines.channelName,
+    description: getStrings().medicines.channelDescription,
     importance: N.AndroidImportance.HIGH,
   });
 }
@@ -236,6 +241,8 @@ export async function syncMedicineReminders(list: Medicine[]): Promise<number> {
   const p = await N.getPermissionsAsync();
   if (!p.granted) return 0;
   await ensureChannel(N);
+  // Text is fixed when scheduled: in the app language at that moment.
+  const w = getStrings().medicines;
   let count = 0;
   for (const m of list) {
     for (const t of m.times) {
@@ -243,8 +250,8 @@ export async function syncMedicineReminders(list: Medicine[]): Promise<number> {
       const what = m.dose ? `${m.name}, ${m.dose}` : m.name;
       await N.scheduleNotificationAsync({
         content: {
-          title: 'Medicine reminder',
-          body: m.showName ? `Time for ${what}.` : 'Time for your medicine. Open the app to see which one.',
+          title: w.notifTitle,
+          body: m.showName ? w.notifNamed(what) : w.notifHidden,
           data: { kind: DATA_KIND, medicineId: m.id },
         },
         trigger: { type: N.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId: CHANNEL_ID },

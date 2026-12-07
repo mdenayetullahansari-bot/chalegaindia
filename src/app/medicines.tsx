@@ -6,13 +6,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { confirmDestructive, showNotice } from '@/lib/confirm';
 import { FEATURES } from '@/lib/features';
+import { useT } from '@/lib/i18n';
 import {
   MEDICINE_LIMITS,
   Medicine,
   ReminderPermission,
   addMedicine,
   deleteMedicine,
-  formatTime,
   getReminderPermission,
   listMyMedicines,
   normaliseTime,
@@ -48,13 +48,21 @@ import {
 
 const PRESET_TIMES = ['08:00', '14:00', '20:00', '22:00'];
 
+/** "20:30" -> "8:30 pm" in the app language. */
+const formatTime = (hhmm: string, t: ReturnType<typeof useT>) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return t.dates.time(h, m);
+};
+
 export default function MedicinesScreen() {
-  if (!FEATURES.medicineReminders) return <FeatureUnavailable title="Medicine reminders" fallbackHref="/explore" />;
+  const t = useT();
+  if (!FEATURES.medicineReminders) return <FeatureUnavailable title={t.medicines.title} fallbackHref="/explore" />;
   return <Medicines />;
 }
 
 function Medicines() {
   const router = useRouter();
+  const t = useT();
   const available = notificationsAvailable();
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'signedOut'>('loading');
   const [medicines, setMedicines] = useState<Medicine[]>([]);
@@ -95,20 +103,20 @@ function Medicines() {
 
   const remove = (m: Medicine) => {
     confirmDestructive({
-      title: `Remove ${m.name}?`,
-      message: 'Its reminders stop too.',
-      confirmLabel: 'Remove',
+      title: t.medicines.removeTitle(m.name),
+      message: t.medicines.removeBody,
+      confirmLabel: t.medicines.remove,
       onConfirm: async () => {
         try {
           setMedicines(await deleteMedicine(m.id));
         } catch (e) {
-          showNotice('Could not remove', e instanceof Error ? e.message : 'Please try again.');
+          showNotice(t.medicines.notRemoved, e instanceof Error ? e.message : t.medicines.tryAgain);
         }
       },
     });
   };
 
-  const header = <ScreenHeader title="Medicine reminders" subtitle="Daily reminders" fallbackHref="/explore" />;
+  const header = <ScreenHeader title={t.medicines.title} subtitle={t.medicines.subtitle} fallbackHref="/explore" />;
 
   if (!available) {
     return (
@@ -116,9 +124,9 @@ function Medicines() {
         <Card>
           <EmptyState
             icon="download-outline"
-            title="Update the app to use reminders"
-            message="Medicine reminders need the latest version of Chalega Kolkata."
-            actionLabel="Go to Health"
+            title={t.medicines.updateTitle}
+            message={t.medicines.updateBody}
+            actionLabel={t.medicines.goHealth}
             onAction={() => router.replace('/explore')}
           />
         </Card>
@@ -129,7 +137,7 @@ function Medicines() {
   if (status === 'loading') {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading your medicines…" />
+        <LoadingState label={t.medicines.loading} />
       </Screen>
     );
   }
@@ -140,9 +148,9 @@ function Medicines() {
         <Card>
           <EmptyState
             icon="person-outline"
-            title="Sign in to use medicine reminders"
-            message="Your list is kept on this phone for your account only."
-            actionLabel="Go to Health"
+            title={t.medicines.signInTitle}
+            message={t.medicines.signInBody}
+            actionLabel={t.medicines.goHealth}
             onAction={() => router.replace('/explore')}
           />
         </Card>
@@ -154,7 +162,7 @@ function Medicines() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <ErrorState title="We couldn’t load your medicines" onRetry={() => { setStatus('loading'); load(); }} />
+          <ErrorState title={t.medicines.loadError} onRetry={() => { setStatus('loading'); load(); }} />
         </Card>
       </Screen>
     );
@@ -168,26 +176,24 @@ function Medicines() {
             <View style={styles.row}>
               <IconBadge name="notifications-off-outline" tone="warning" />
               <View style={styles.flexShrink}>
-                <AppText variant="bodyStrong">Reminders are off</AppText>
+                <AppText variant="bodyStrong">{t.medicines.offTitle}</AppText>
                 <AppText variant="caption" tone="muted">
-                  {permission === 'denied'
-                    ? 'Notifications are turned off for this app. Turn them on in Settings to get reminders.'
-                    : 'Allow notifications so the app can remind you at the times you choose.'}
+                  {permission === 'denied' ? t.medicines.offDenied : t.medicines.offAsk}
                 </AppText>
               </View>
             </View>
             {permission === 'denied' ? (
-              <Button label="Open Settings" size="sm" onPress={() => Linking.openSettings()} style={styles.mt12} />
+              <Button label={t.medicines.openSettings} size="sm" onPress={() => Linking.openSettings()} style={styles.mt12} />
             ) : (
-              <Button label="Allow notifications" size="sm" icon="notifications" onPress={askPermission} style={styles.mt12} />
+              <Button label={t.medicines.allow} size="sm" icon="notifications" onPress={askPermission} style={styles.mt12} />
             )}
           </Card>
         ) : null}
 
-        <SectionHeader title="Your medicines" />
+        <SectionHeader title={t.medicines.yours} />
         {medicines.length === 0 ? (
           <Card>
-            <EmptyState icon="medkit-outline" title="No medicines yet" message="Add a medicine and the times you take it." />
+            <EmptyState icon="medkit-outline" title={t.medicines.emptyTitle} message={t.medicines.emptyBody} />
           </Card>
         ) : (
           <Card padded={false}>
@@ -197,18 +203,18 @@ function Medicines() {
                 <View style={styles.flex}>
                   <AppText variant="bodyStrong">{m.name}</AppText>
                   <AppText variant="caption" tone="muted">
-                    {[m.dose, m.times.map(formatTime).join(', ')].filter(Boolean).join(' · ')}
+                    {[m.dose, m.times.map((x) => formatTime(x, t)).join(', ')].filter(Boolean).join(' · ')}
                   </AppText>
                   {!m.showName ? (
                     <AppText variant="caption" tone="subtle">
-                      Name hidden in the notification
+                      {t.medicines.nameHidden}
                     </AppText>
                   ) : null}
                 </View>
                 <Pressable
                   onPress={() => remove(m)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Remove ${m.name}`}
+                  accessibilityLabel={t.medicines.removeA11y(m.name)}
                   hitSlop={4}
                   style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
                 >
@@ -221,28 +227,27 @@ function Medicines() {
 
         {medicines.length < MEDICINE_LIMITS.medicinesMax ? (
           <>
-            <SectionHeader title="Add a medicine" />
+            <SectionHeader title={t.medicines.addTitle} />
             <AddMedicineForm onAdded={setMedicines} />
           </>
         ) : (
           <AppText variant="caption" tone="muted" style={styles.mt12}>
-            You can keep up to {MEDICINE_LIMITS.medicinesMax} medicines. Remove one to add another.
+            {t.medicines.limitReached(MEDICINE_LIMITS.medicinesMax)}
           </AppText>
         )}
 
         {Platform.OS === 'android' && medicines.length > 0 ? (
           <AppText variant="caption" tone="muted" style={styles.mt16}>
-            Reminder late?{' '}
+            {t.medicines.lateBefore}{' '}
             <AppText variant="caption" tone="primary" style={styles.bold} onPress={() => Linking.openSettings()}>
-              Open Settings
+              {t.medicines.openSettings}
             </AppText>{' '}
-            and turn on “Alarms & reminders” for this app.
+            {t.medicines.lateAfter}
           </AppText>
         ) : null}
 
         <AppText variant="caption" tone="subtle" style={styles.mt16}>
-          Reminders only. This app does not give dosing advice or check how medicines interact. Follow your doctor or
-          pharmacist. Your list is kept on this phone, is not backed up, and is removed from reminders when you sign out.
+          {t.medicines.disclaimer}
         </AppText>
       </Screen>
     </KeyboardAvoidingView>
@@ -250,33 +255,35 @@ function Medicines() {
 }
 
 function AddMedicineForm({ onAdded }: { onAdded: (list: Medicine[]) => void }) {
+  const t = useT();
   const [name, setName] = useState('');
   const [dose, setDose] = useState('');
   const [times, setTimes] = useState<string[]>(['08:00']);
   const [custom, setCustom] = useState('');
-  const [customError, setCustomError] = useState<string | null>(null);
+  // Which problem, not its text, so the message follows the app language.
+  const [customError, setCustomError] = useState<'format' | 'tooMany' | null>(null);
   const [showName, setShowName] = useState(false);
   const [saving, setSaving] = useState(false);
   const [tried, setTried] = useState(false);
 
-  const problem = validateMedicine({ name, dose, times, showName });
+  const problem = validateMedicine({ name, dose, times, showName }, t.medicines);
 
-  const toggle = (t: string) =>
-    setTimes((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t].sort()));
+  const toggle = (time: string) =>
+    setTimes((cur) => (cur.includes(time) ? cur.filter((x) => x !== time) : [...cur, time].sort()));
 
   const addCustom = () => {
-    const t = normaliseTime(custom);
-    if (!t) {
-      setCustomError('Use 24-hour time, like 07:30 or 21:15.');
+    const time = normaliseTime(custom);
+    if (!time) {
+      setCustomError('format');
       return;
     }
-    if (!times.includes(t) && times.length >= MEDICINE_LIMITS.timesMax) {
-      setCustomError(`Choose up to ${MEDICINE_LIMITS.timesMax} times.`);
+    if (!times.includes(time) && times.length >= MEDICINE_LIMITS.timesMax) {
+      setCustomError('tooMany');
       return;
     }
     setCustomError(null);
     setCustom('');
-    setTimes((cur) => (cur.includes(t) ? cur : [...cur, t].sort()));
+    setTimes((cur) => (cur.includes(time) ? cur : [...cur, time].sort()));
   };
 
   const save = async () => {
@@ -291,7 +298,7 @@ function AddMedicineForm({ onAdded }: { onAdded: (list: Medicine[]) => void }) {
       setShowName(false);
       setTried(false);
     } catch (e) {
-      showNotice('Could not save', e instanceof Error ? e.message : 'Please try again.');
+      showNotice(t.medicines.notSaved, e instanceof Error ? e.message : t.medicines.tryAgain);
     } finally {
       setSaving(false);
     }
@@ -302,41 +309,41 @@ function AddMedicineForm({ onAdded }: { onAdded: (list: Medicine[]) => void }) {
   return (
     <Card>
       <TextField
-        label="Medicine name"
+        label={t.medicines.nameLabel}
         value={name}
         onChangeText={setName}
         maxLength={MEDICINE_LIMITS.nameMax}
-        placeholder="e.g. Metformin"
+        placeholder={t.medicines.namePlaceholder}
         autoCapitalize="words"
-        error={tried && !name.trim() ? 'Enter the medicine name.' : null}
+        error={tried && !name.trim() ? t.medicines.errName : null}
       />
       <TextField
-        label="Dose (optional)"
+        label={t.medicines.doseLabel}
         value={dose}
         onChangeText={setDose}
         maxLength={MEDICINE_LIMITS.doseMax}
-        placeholder="e.g. 1 tablet"
-        hint="As your doctor or the label says."
+        placeholder={t.medicines.dosePlaceholder}
+        hint={t.medicines.doseHint}
       />
 
       <AppText variant="caption" style={styles.label}>
-        Remind me at
+        {t.medicines.remindAt}
       </AppText>
       <View style={styles.chips}>
-        {allTimes.map((t) => (
+        {allTimes.map((time) => (
           <Chip
-            key={t}
-            label={formatTime(t)}
-            selected={times.includes(t)}
-            onPress={() => toggle(t)}
-            disabled={!times.includes(t) && times.length >= MEDICINE_LIMITS.timesMax}
+            key={time}
+            label={formatTime(time, t)}
+            selected={times.includes(time)}
+            onPress={() => toggle(time)}
+            disabled={!times.includes(time) && times.length >= MEDICINE_LIMITS.timesMax}
           />
         ))}
       </View>
       <View style={[styles.customRow, styles.mt12]}>
         <View style={styles.flex}>
           <TextField
-            label="Another time (24-hour)"
+            label={t.medicines.anotherTime}
             value={custom}
             onChangeText={(v) => {
               setCustom(v);
@@ -345,38 +352,44 @@ function AddMedicineForm({ onAdded }: { onAdded: (list: Medicine[]) => void }) {
             placeholder="HH:MM"
             keyboardType="numbers-and-punctuation"
             maxLength={5}
-            error={customError}
+            error={
+              customError === 'format'
+                ? t.medicines.errCustomTime
+                : customError === 'tooMany'
+                  ? t.medicines.errTooManyTimes(MEDICINE_LIMITS.timesMax)
+                  : null
+            }
             onSubmitEditing={addCustom}
           />
         </View>
-        <Button label="Add time" size="sm" variant="secondary" onPress={addCustom} style={styles.addTime} />
+        <Button label={t.medicines.addTime} size="sm" variant="secondary" onPress={addCustom} style={styles.addTime} />
       </View>
       {tried && times.length === 0 ? (
         <AppText variant="caption" tone="danger">
-          Choose at least one time.
+          {t.medicines.errNoTime}
         </AppText>
       ) : null}
 
       <AppText variant="caption" style={[styles.label, styles.mt12]}>
-        In the notification
+        {t.medicines.inNotification}
       </AppText>
       <RadioOption
-        title="Don’t show the name"
-        description="“Time for your medicine.” Nothing private on the lock screen."
+        title={t.medicines.hideTitle}
+        description={t.medicines.hideDesc}
         icon="eye-off-outline"
         selected={!showName}
         onPress={() => setShowName(false)}
       />
       <View style={styles.mt8} />
       <RadioOption
-        title="Show the name"
-        description={`“Time for ${name.trim() || 'Metformin'}${dose.trim() ? `, ${dose.trim()}` : ''}.”`}
+        title={t.medicines.showTitle}
+        description={t.medicines.showDesc(`${name.trim() || t.medicines.exampleName}${dose.trim() ? `, ${dose.trim()}` : ''}`)}
         icon="eye-outline"
         selected={showName}
         onPress={() => setShowName(true)}
       />
 
-      <Button label="Save medicine" icon="add" fullWidth loading={saving} onPress={save} style={styles.mt16} />
+      <Button label={t.medicines.save} icon="add" fullWidth loading={saving} onPress={save} style={styles.mt16} />
     </Card>
   );
 }
