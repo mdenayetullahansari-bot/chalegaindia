@@ -1,4 +1,6 @@
 import { Alert, Platform } from 'react-native';
+
+import { getStrings } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -75,18 +77,20 @@ export async function hasHealthCheckinReward(checkinDate: string): Promise<boole
 
 /** Message shown when a delete fails, for either screen. */
 export function healthCheckinDeleteErrorMessage(error: unknown): string {
-  if (error instanceof HealthCheckinNotDeletedError) return error.message;
-  return 'Something went wrong while deleting. Check your connection and try again.';
+  const w = getStrings().checkin;
+  if (error instanceof HealthCheckinNotDeletedError) return w.notDeletedBody;
+  return w.deleteErrorBody;
 }
 
 /** Show a delete error on web and native. */
 export function showHealthCheckinDeleteError(error: unknown): void {
   const message = healthCheckinDeleteErrorMessage(error);
+  const title = getStrings().checkin.notDeletedTitle;
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    window.alert(`Check-in not deleted\n\n${message}`);
+    window.alert(`${title}\n\n${message}`);
     return;
   }
-  Alert.alert('Check-in not deleted', message);
+  Alert.alert(title, message);
 }
 
 /**
@@ -99,12 +103,11 @@ export function confirmDeleteHealthCheckin(options: {
   onConfirm: () => void;
 }): void {
   const { isToday, dayLabel, onConfirm } = options;
+  const w = getStrings().checkin;
 
-  const message = isToday
-    ? 'Your answers and score for today will be removed. Chalega Points you already earned stay in your account. You can do today’s check-in again, but it won’t earn the points a second time.'
-    : `Your answers and score for ${dayLabel} will be removed for good. Chalega Points you already earned stay in your account. Past days can’t be filled in again.`;
+  const message = isToday ? w.deleteTodayBody : w.deleteDayBody(dayLabel);
 
-  const title = isToday ? 'Delete today’s check-in?' : `Delete ${dayLabel}’s check-in?`;
+  const title = isToday ? w.deleteTodayTitle : w.deleteDayTitle(dayLabel);
 
   // Alert buttons do nothing on web, so use the browser's own dialog there.
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -116,8 +119,8 @@ export function confirmDeleteHealthCheckin(options: {
     title,
     message,
     [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: onConfirm },
+      { text: w.cancel, style: 'cancel' },
+      { text: w.delete, style: 'destructive', onPress: onConfirm },
     ],
     { cancelable: true },
   );
