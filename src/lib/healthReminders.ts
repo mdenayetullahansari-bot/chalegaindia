@@ -14,7 +14,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
+import { getStrings } from '@/lib/i18n';
+import type { Strings } from '@/lib/i18n/en';
 import { NotificationsModule, currentUserId, loadNotifications } from '@/lib/medicineReminders';
+
+/** Words for messages; a screen passes its own so they follow the app language. */
+type CareWords = Strings['care'];
 
 export type Appointment = {
   id: string;
@@ -53,14 +58,6 @@ export const CARE_LIMITS = {
 
 export const CHECKUP_INTERVALS = [1, 3, 6, 12, 24] as const;
 export const HOURS_BEFORE = [0, 1, 2, 3] as const;
-export const CHECKUP_PRESETS = [
-  'Blood pressure check',
-  'Blood sugar test',
-  'Cholesterol test',
-  'Eye check-up',
-  'Dental check-up',
-  'Full body check-up',
-];
 
 const CHANNEL_ID = 'care-reminders';
 const KIND_APPOINTMENT = 'appointment-reminder';
@@ -131,7 +128,7 @@ const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 function formatClock(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
-  return `${h % 12 === 0 ? 12 : h % 12}:${pad(m)} ${h < 12 ? 'am' : 'pm'}`;
+  return getStrings().dates.time(h, m);
 }
 
 export function appointmentStart(a: Pick<Appointment, 'date' | 'time'>): Date {
@@ -199,7 +196,7 @@ export async function listMyCare(): Promise<CareLists | null> {
 
 async function saveMyCare(lists: CareLists): Promise<CareLists> {
   const userId = await currentUserId();
-  if (!userId) throw new Error('Sign in to save reminders.');
+  if (!userId) throw new Error(getStrings().care.errSignedOut);
   await AsyncStorage.multiSet([
     [appointmentsKey(userId), JSON.stringify(lists.appointments)],
     [checkupsKey(userId), JSON.stringify(lists.checkups)],
@@ -221,14 +218,14 @@ export type AppointmentInput = Pick<
   'title' | 'place' | 'date' | 'time' | 'remindDayBefore' | 'remindHoursBefore' | 'showDetails'
 >;
 
-export function validateAppointment(input: AppointmentInput): string | null {
+export function validateAppointment(input: AppointmentInput, w: CareWords = getStrings().care): string | null {
   const title = input.title.trim();
-  if (!title) return 'Enter who or what the appointment is for.';
-  if (title.length > CARE_LIMITS.titleMax) return `Keep it under ${CARE_LIMITS.titleMax} characters.`;
-  if (input.place.trim().length > CARE_LIMITS.placeMax) return `Keep the place under ${CARE_LIMITS.placeMax} characters.`;
-  if (!isIsoDate(input.date)) return 'Enter the date as DD-MM-YYYY.';
-  if (!TIME.test(input.time)) return 'Enter the time as HH:MM, 24-hour.';
-  if (appointmentStart(input).getTime() <= Date.now()) return 'Choose a date and time in the future.';
+  if (!title) return w.errTitle;
+  if (title.length > CARE_LIMITS.titleMax) return w.errTitleLong(CARE_LIMITS.titleMax);
+  if (input.place.trim().length > CARE_LIMITS.placeMax) return w.errPlaceLong(CARE_LIMITS.placeMax);
+  if (!isIsoDate(input.date)) return w.errDate;
+  if (!TIME.test(input.time)) return w.errTime;
+  if (appointmentStart(input).getTime() <= Date.now()) return w.errPast;
   return null;
 }
 
@@ -237,7 +234,7 @@ export async function addAppointment(input: AppointmentInput): Promise<CareLists
   if (problem) throw new Error(problem);
   const lists = await current();
   if (lists.appointments.length >= CARE_LIMITS.appointmentsMax) {
-    throw new Error(`You can keep up to ${CARE_LIMITS.appointmentsMax} appointments. Remove a past one first.`);
+    throw new Error(getStrings().care.errAppointmentsFull(CARE_LIMITS.appointmentsMax));
   }
   const appointment: Appointment = {
     ...input,
@@ -258,13 +255,13 @@ export async function deleteAppointment(id: string): Promise<CareLists> {
 
 export type CheckupInput = Pick<Checkup, 'name' | 'everyMonths' | 'nextDue' | 'showName'>;
 
-export function validateCheckup(input: CheckupInput): string | null {
+export function validateCheckup(input: CheckupInput, w: CareWords = getStrings().care): string | null {
   const name = input.name.trim();
-  if (!name) return 'Enter the check-up name.';
-  if (name.length > CARE_LIMITS.titleMax) return `Keep the name under ${CARE_LIMITS.titleMax} characters.`;
-  if (!(CHECKUP_INTERVALS as readonly number[]).includes(input.everyMonths)) return 'Choose how often.';
-  if (!isIsoDate(input.nextDue)) return 'Enter the next due date as DD-MM-YYYY.';
-  if (daysUntil(input.nextDue) < 0) return 'The next due date can’t be in the past.';
+  if (!name) return w.errCheckupName;
+  if (name.length > CARE_LIMITS.titleMax) return w.errCheckupNameLong(CARE_LIMITS.titleMax);
+  if (!(CHECKUP_INTERVALS as readonly number[]).includes(input.everyMonths)) return w.errEvery;
+  if (!isIsoDate(input.nextDue)) return w.errDue;
+  if (daysUntil(input.nextDue) < 0) return w.errDuePast;
   return null;
 }
 
@@ -273,7 +270,7 @@ export async function addCheckup(input: CheckupInput): Promise<CareLists> {
   if (problem) throw new Error(problem);
   const lists = await current();
   if (lists.checkups.length >= CARE_LIMITS.checkupsMax) {
-    throw new Error(`You can keep up to ${CARE_LIMITS.checkupsMax} check-ups.`);
+    throw new Error(getStrings().care.errCheckupsFull(CARE_LIMITS.checkupsMax));
   }
   const checkup: Checkup = {
     ...input,
@@ -307,8 +304,8 @@ export async function deleteCheckup(id: string): Promise<CareLists> {
 async function ensureChannel(N: NotificationsModule) {
   if (Platform.OS !== 'android') return;
   await N.setNotificationChannelAsync(CHANNEL_ID, {
-    name: 'Appointments and check-ups',
-    description: 'Reminders for appointments and regular check-ups you added.',
+    name: getStrings().care.channelName,
+    description: getStrings().care.channelDescription,
     importance: N.AndroidImportance.HIGH,
   });
 }
@@ -324,25 +321,28 @@ async function cancelCare(N: NotificationsModule) {
 
 type Planned = { when: Date; title: string; body: string; kind: string; itemId: string };
 
-/** The reminders that should exist now: only ones in the future. */
-export function plannedCareReminders(lists: CareLists, now = new Date()): Planned[] {
+/**
+ * The reminders that should exist now: only ones in the future. Text is in
+ * the app language when scheduled; changing language schedules them again.
+ */
+export function plannedCareReminders(lists: CareLists, now = new Date(), w: CareWords = getStrings().care): Planned[] {
   const out: Planned[] = [];
   const soon = now.getTime() + 30_000;
   for (const a of lists.appointments) {
     const start = appointmentStart(a);
-    const what = a.showDetails ? `${a.title}${a.place ? ` at ${a.place}` : ''}` : 'You have an appointment';
+    const what = a.showDetails ? w.notifWhat(a.title, a.place) : null;
     const clock = formatClock(a.time);
     if (a.remindDayBefore) {
       const when = localDateTime(a.date, DAY_BEFORE_HOUR);
       when.setDate(when.getDate() - 1);
       if (when.getTime() > soon) {
-        out.push({ when, title: 'Appointment tomorrow', body: `${what} tomorrow at ${clock}.`, kind: KIND_APPOINTMENT, itemId: a.id });
+        out.push({ when, title: w.notifTomorrowTitle, body: w.notifTomorrow(what, clock), kind: KIND_APPOINTMENT, itemId: a.id });
       }
     }
     if (a.remindHoursBefore > 0) {
       const when = new Date(start.getTime() - a.remindHoursBefore * 3_600_000);
       if (when.getTime() > soon) {
-        out.push({ when, title: 'Appointment today', body: `${what} at ${clock}.`, kind: KIND_APPOINTMENT, itemId: a.id });
+        out.push({ when, title: w.notifTodayTitle, body: w.notifToday(what, clock), kind: KIND_APPOINTMENT, itemId: a.id });
       }
     }
   }
@@ -351,8 +351,8 @@ export function plannedCareReminders(lists: CareLists, now = new Date()): Planne
     if (when.getTime() > soon) {
       out.push({
         when,
-        title: 'Check-up due',
-        body: c.showName ? `Your ${c.name} is due today.` : 'A check-up is due today. Open the app to see which one.',
+        title: w.notifCheckupTitle,
+        body: c.showName ? w.notifCheckupNamed(c.name) : w.notifCheckupHidden,
         kind: KIND_CHECKUP,
         itemId: c.id,
       });
