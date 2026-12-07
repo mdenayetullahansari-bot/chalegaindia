@@ -6,15 +6,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { confirmDestructive } from '@/lib/confirm';
 import { FEATURES } from '@/lib/features';
+import { getStrings, useT } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import {
   Challenge,
-  communityLabel,
-  daysLeftLabel,
   joinChallenge,
   leaveChallenge,
   listChallenges,
-  progressLabel,
 } from '@/services/challengesService';
 import { errorMessage } from '@/services/skillsService';
 import {
@@ -41,7 +39,8 @@ import type { IconName } from '@/ui/IconBadge';
  * Other people only appear as totals; there are no ranks or prizes.
  */
 export default function ChallengesScreen() {
-  if (!FEATURES.communityChallenges) return <FeatureUnavailable title="Community challenges" />;
+  const t = useT();
+  if (!FEATURES.communityChallenges) return <FeatureUnavailable title={t.challenges.title} />;
   return <Challenges />;
 }
 
@@ -52,6 +51,7 @@ const iconFor = (name: string): IconName =>
 
 function Challenges() {
   const router = useRouter();
+  const w = useT().challenges;
   const [status, setStatus] = useState<Status>('loading');
   const [items, setItems] = useState<Challenge[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -86,18 +86,18 @@ function Challenges() {
       setMessage({ text: await action(), tone: 'success' });
       await load();
     } catch (e) {
-      setMessage({ text: errorMessage(e, 'That didn’t work. Check your connection and try again.'), tone: 'danger' });
+      setMessage({ text: errorMessage(e, getStrings().challenges.failed), tone: 'danger' });
     } finally {
       setBusy(null);
     }
   };
 
-  const header = <ScreenHeader title="Community challenges" subtitle="Take on a goal together" fallbackHref="/more" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/more" />;
 
   if (status === 'loading') {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading challenges…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -107,9 +107,9 @@ function Challenges() {
         <Card>
           <EmptyState
             icon="trophy-outline"
-            title="Sign in to join a challenge"
-            message="Create an account, then take on a weekly or monthly goal with your community."
-            actionLabel="Sign in"
+            title={w.signInTitle}
+            message={w.signInBody}
+            actionLabel={w.signIn}
             onAction={() => router.replace('/auth')}
           />
         </Card>
@@ -120,7 +120,7 @@ function Challenges() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <ErrorState title="We couldn’t load challenges" message="Check your connection and try again." onRetry={load} />
+          <ErrorState title={w.errorTitle} message={w.errorBody} onRetry={load} />
         </Card>
       </Screen>
     );
@@ -137,18 +137,18 @@ function Challenges() {
       onJoin={() =>
         run(`join:${c.id}`, async () => {
           await joinChallenge(c.id);
-          return `You joined “${c.title}”. Good luck!`;
+          return getStrings().challenges.joined(c.title);
         })
       }
       onLeave={() =>
         confirmDestructive({
-          title: 'Leave this challenge?',
-          message: 'Your steps and check-ins stay saved. You can join again any time before it ends.',
-          confirmLabel: 'Leave',
+          title: w.leaveTitle,
+          message: w.leaveBody,
+          confirmLabel: w.leave,
           onConfirm: () =>
             void run(`leave:${c.id}`, async () => {
               await leaveChallenge(c.id);
-              return `You left “${c.title}”.`;
+              return getStrings().challenges.left(c.title);
             }),
         })
       }
@@ -161,9 +161,9 @@ function Challenges() {
         <View style={styles.row}>
           <IconBadge name="trophy" tone="warning" />
           <View style={styles.flex}>
-            <AppText variant="subheading">Stronger together</AppText>
+            <AppText variant="subheading">{w.introTitle}</AppText>
             <AppText variant="caption" tone="muted">
-              Pick a goal for this week or month. Your steps and check-ins count automatically.
+              {w.introBody}
             </AppText>
           </View>
         </View>
@@ -176,19 +176,19 @@ function Challenges() {
 
       {items.length === 0 ? (
         <Card style={styles.mt16}>
-          <EmptyState icon="trophy-outline" title="No challenges right now" message="New challenges will appear here." />
+          <EmptyState icon="trophy-outline" title={w.emptyTitle} message={w.emptyBody} />
         </Card>
       ) : null}
 
       {mine.length > 0 ? (
         <>
-          <SectionHeader title="Your challenges" />
+          <SectionHeader title={w.yours} />
           {mine.map(renderCard)}
         </>
       ) : null}
       {open.length > 0 ? (
         <>
-          <SectionHeader title={mine.length > 0 ? 'More challenges' : 'Join a challenge'} />
+          <SectionHeader title={mine.length > 0 ? w.more : w.join} />
           {open.map(renderCard)}
         </>
       ) : null}
@@ -197,8 +197,7 @@ function Challenges() {
         <View style={styles.row}>
           <Ionicons name="shield-checkmark-outline" size={20} color={colors.textMuted} />
           <AppText variant="caption" tone="muted" style={styles.flex}>
-            Others never see your name or your numbers. They only see how many people joined and finished, and the
-            combined total once at least 3 people have joined.
+            {w.privacy}
           </AppText>
         </View>
       </Card>
@@ -217,13 +216,13 @@ function ChallengeCard({
   onJoin: () => void;
   onLeave: () => void;
 }) {
+  const w = useT().challenges;
+  const n = (x: number) => Math.round(x).toLocaleString('en-IN');
+  const mine = w.progress(n(c.myProgress), n(c.target), c.metric === 'steps');
   const done = c.myProgress >= c.target;
   const progress = Math.min(1, c.myProgress / Math.max(1, c.target));
-  const people =
-    c.participants === 0
-      ? 'Be the first to join'
-      : `${c.participants.toLocaleString('en-IN')} ${c.participants === 1 ? 'person' : 'people'} joined`;
-  const finished = c.finished > 0 ? ` · ${c.finished.toLocaleString('en-IN')} finished` : '';
+  const people = c.participants === 0 ? w.beFirst : w.people(n(c.participants), c.participants === 1);
+  const finished = c.finished > 0 ? w.finished(n(c.finished)) : '';
 
   return (
     <Card style={styles.card}>
@@ -232,10 +231,10 @@ function ChallengeCard({
         <View style={styles.flex}>
           <AppText variant="bodyStrong">{c.title}</AppText>
           <AppText variant="caption" tone="muted">
-            {c.cadence === 'weekly' ? 'This week' : 'This month'} · {daysLeftLabel(c.daysLeft)}
+            {c.cadence === 'weekly' ? w.thisWeek : w.thisMonth} · {c.daysLeft <= 0 ? w.endsToday : w.daysLeft(c.daysLeft)}
           </AppText>
         </View>
-        {c.joined ? <StatusPill label={done ? 'Done' : 'Joined'} tone={done ? 'success' : 'primary'} /> : null}
+        {c.joined ? <StatusPill label={done ? w.done : w.joinedPill} tone={done ? 'success' : 'primary'} /> : null}
       </View>
 
       {c.description ? (
@@ -248,11 +247,11 @@ function ChallengeCard({
         <ProgressBar
           value={progress}
           color={done ? colors.success : colors.primary}
-          accessibilityLabel={`Your progress: ${progressLabel(c.metric, c.myProgress, c.target)}`}
+          accessibilityLabel={w.progressLabel(mine)}
         />
         <AppText variant="caption" style={styles.mt4}>
-          {c.joined ? 'You: ' : 'You so far: '}
-          {progressLabel(c.metric, c.myProgress, c.target)}
+          {c.joined ? w.you : w.youSoFar}
+          {mine}
         </AppText>
       </View>
 
@@ -261,13 +260,13 @@ function ChallengeCard({
         <AppText variant="caption" tone="muted" style={styles.flex}>
           {people}
           {finished}
-          {c.communityProgress !== null ? ` · ${communityLabel(c.metric, c.communityProgress)}` : ''}
+          {c.communityProgress !== null ? ` · ${w.together(n(c.communityProgress), c.metric)}` : ''}
         </AppText>
       </View>
 
       {c.joined ? (
         <Button
-          label="Leave"
+          label={w.leave}
           icon="exit-outline"
           variant="ghost"
           size="sm"
@@ -278,7 +277,7 @@ function ChallengeCard({
         />
       ) : (
         <Button
-          label="Join challenge"
+          label={w.joinButton}
           icon="add"
           fullWidth
           loading={busy === `join:${c.id}`}

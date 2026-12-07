@@ -5,16 +5,16 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { FEATURES } from '@/lib/features';
+import { getStrings, useT } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import {
   CommunityEvent,
   cancelRsvp,
   categoryInfo,
   directionsUrl,
+  kolkataParts,
   listEvents,
   rsvp,
-  shareText,
-  whenLabel,
 } from '@/services/eventsService';
 import { errorMessage } from '@/services/skillsService';
 import {
@@ -38,14 +38,30 @@ import {
  * admins publish. People say they're going; only the count is shown.
  */
 export default function EventsScreen() {
-  if (!FEATURES.communityEvents) return <FeatureUnavailable title="Community events" />;
+  const t = useT();
+  if (!FEATURES.communityEvents) return <FeatureUnavailable title={t.events.title} />;
   return <Events />;
+}
+
+type T = ReturnType<typeof useT>;
+
+/** "Sat, 6 Dec · 7:00 am – 8:30 am", in Kolkata time, in the app's language. */
+function whenText(t: T, startsAt: string, endsAt: string): string {
+  const s = kolkataParts(startsAt);
+  const [y, m, d] = s.date.split('-').map(Number);
+  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  const time = (iso: string) => {
+    const [h, min] = kolkataParts(iso).time.split(':').map(Number);
+    return t.dates.time(h % 24, min);
+  };
+  return `${t.dates.weekdaysShort[weekday]}, ${d} ${t.dates.monthsShort[m - 1]} · ${time(startsAt)} – ${time(endsAt)}`;
 }
 
 type Status = 'loading' | 'ready' | 'error' | 'signedOut';
 
 function Events() {
   const router = useRouter();
+  const w = useT().events;
   const [status, setStatus] = useState<Status>('loading');
   const [events, setEvents] = useState<CommunityEvent[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -80,18 +96,18 @@ function Events() {
       setMessage({ text: await action(), tone: 'success' });
       await load();
     } catch (e) {
-      setMessage({ text: errorMessage(e, 'That didn’t work. Check your connection and try again.'), tone: 'danger' });
+      setMessage({ text: errorMessage(e, getStrings().events.failed), tone: 'danger' });
     } finally {
       setBusy(null);
     }
   };
 
-  const header = <ScreenHeader title="Community events" subtitle="Free health events near you" fallbackHref="/more" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/more" />;
 
   if (status === 'loading') {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading events…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -101,9 +117,9 @@ function Events() {
         <Card>
           <EmptyState
             icon="calendar-outline"
-            title="Sign in to see events"
-            message="Health camps, group walks, yoga and talks near you."
-            actionLabel="Sign in"
+            title={w.signInTitle}
+            message={w.signInBody}
+            actionLabel={w.signIn}
             onAction={() => router.replace('/auth')}
           />
         </Card>
@@ -114,7 +130,7 @@ function Events() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <ErrorState title="We couldn’t load events" message="Check your connection and try again." onRetry={load} />
+          <ErrorState title={w.errorTitle} message={w.errorBody} onRetry={load} />
         </Card>
       </Screen>
     );
@@ -131,13 +147,13 @@ function Events() {
       onGo={() =>
         run(`go:${e.id}`, async () => {
           await rsvp(e.id);
-          return `You’re going to “${e.title}”. See you there!`;
+          return getStrings().events.going(e.title);
         })
       }
       onNotGo={() =>
         run(`no:${e.id}`, async () => {
           await cancelRsvp(e.id);
-          return 'Okay, you’re not going.';
+          return getStrings().events.notGoing;
         })
       }
     />
@@ -153,19 +169,19 @@ function Events() {
 
       {events.length === 0 ? (
         <Card>
-          <EmptyState icon="calendar-outline" title="No events yet" message="New health camps, walks and talks will appear here." />
+          <EmptyState icon="calendar-outline" title={w.emptyTitle} message={w.emptyBody} />
         </Card>
       ) : null}
 
       {mine.length > 0 ? (
         <>
-          <SectionHeader title="You’re going" />
+          <SectionHeader title={w.yoursSection} />
           {mine.map(card)}
         </>
       ) : null}
       {others.length > 0 ? (
         <>
-          <SectionHeader title={mine.length > 0 ? 'More events' : 'Coming up'} />
+          <SectionHeader title={mine.length > 0 ? w.more : w.comingUp} />
           {others.map(card)}
         </>
       ) : null}
@@ -174,7 +190,7 @@ function Events() {
         <View style={styles.row}>
           <Ionicons name="shield-checkmark-outline" size={20} color={colors.textMuted} />
           <AppText variant="caption" tone="muted" style={styles.flex}>
-            All events are free. Others only see how many people are going, never who.
+            {w.privacy}
           </AppText>
         </View>
       </Card>
@@ -193,13 +209,19 @@ function EventCard({
   onGo: () => void;
   onNotGo: () => void;
 }) {
+  const t = useT();
+  const w = t.events;
   const cat = categoryInfo(e.category);
+  const when = whenText(t, e.startsAt, e.endsAt);
   const cancelled = e.status === 'cancelled';
   const started = new Date(e.startsAt).getTime() <= Date.now();
   const full = e.capacity !== null && e.going >= e.capacity;
   const placesLeft = e.capacity !== null ? Math.max(0, e.capacity - e.going) : null;
 
-  const share = () => Share.share({ message: shareText(e) }).catch((err) => console.log('Share failed:', err));
+  const share = () =>
+    Share.share({
+      message: `${e.title}\n${when}\n${e.venue}${e.address ? `, ${e.address}` : ''}\n${w.shareFooter(e.organiser)}`,
+    }).catch((err) => console.log('Share failed:', err));
 
   return (
     <Card style={styles.mb12}>
@@ -207,23 +229,23 @@ function EventCard({
         <IconBadge name={cat.icon} tone={cancelled ? 'neutral' : 'primary'} />
         <View style={styles.flex}>
           <AppText variant="overline" tone="muted">
-            {cat.label}
+            {w.categories[cat.key] ?? cat.label}
           </AppText>
           <AppText variant="bodyStrong">{e.title}</AppText>
         </View>
         {cancelled ? (
-          <StatusPill label="Cancelled" tone="danger" />
+          <StatusPill label={w.cancelled} tone="danger" />
         ) : e.iAmGoing ? (
-          <StatusPill label="Going" tone="success" />
+          <StatusPill label={w.goingPill} tone="success" />
         ) : started ? (
-          <StatusPill label="On now" tone="warning" />
+          <StatusPill label={w.onNow} tone="warning" />
         ) : null}
       </View>
 
       <View style={[styles.line, styles.mt12]}>
         <Ionicons name="time-outline" size={16} color={colors.textMuted} />
         <AppText variant="caption" style={styles.flex}>
-          {whenLabel(e.startsAt, e.endsAt)}
+          {when}
         </AppText>
       </View>
       <View style={[styles.line, styles.mt4]}>
@@ -231,15 +253,15 @@ function EventCard({
         <AppText variant="caption" style={styles.flex}>
           {e.venue}
           {e.address ? `, ${e.address}` : ''}
-          {e.wardId ? ` · Ward ${e.wardId}` : ''}
+          {e.wardId ? w.ward(e.wardId) : ''}
         </AppText>
       </View>
       <View style={[styles.line, styles.mt4]}>
         <Ionicons name="people-outline" size={16} color={colors.textMuted} />
         <AppText variant="caption" tone="muted" style={styles.flex}>
-          {e.going === 0 ? 'Be the first to say you’re going' : `${e.going.toLocaleString('en-IN')} going`}
-          {placesLeft !== null && !cancelled ? ` · ${full ? 'Full' : `${placesLeft} ${placesLeft === 1 ? 'place' : 'places'} left`}` : ''}
-          {` · by ${e.organiser}`}
+          {e.going === 0 ? w.beFirst : w.goingCount(e.going.toLocaleString('en-IN'))}
+          {placesLeft !== null && !cancelled ? ` · ${full ? w.full : w.placesLeft(placesLeft)}` : ''}
+          {w.by(e.organiser)}
         </AppText>
       </View>
 
@@ -251,7 +273,7 @@ function EventCard({
 
       {cancelled ? (
         <AppText variant="caption" tone="danger" style={styles.mt8}>
-          This event is cancelled{e.cancelNote ? `: ${e.cancelNote}` : '.'}
+          {w.cancelledNote(e.cancelNote)}
         </AppText>
       ) : null}
 
@@ -259,7 +281,7 @@ function EventCard({
         <View style={[styles.buttons, styles.mt12]}>
           {e.iAmGoing ? (
             <Button
-              label="Not going"
+              label={w.notGoingButton}
               icon="close"
               variant="secondary"
               size="sm"
@@ -269,7 +291,7 @@ function EventCard({
             />
           ) : !started && !full ? (
             <Button
-              label="I’m going"
+              label={w.goButton}
               icon="checkmark"
               size="sm"
               loading={busy === `go:${e.id}`}
@@ -278,13 +300,13 @@ function EventCard({
             />
           ) : null}
           <Button
-            label="Directions"
+            label={w.directions}
             icon="navigate-outline"
             variant="ghost"
             size="sm"
             onPress={() => Linking.openURL(directionsUrl(e)).catch(() => undefined)}
           />
-          <Button label="Share" icon="share-social-outline" variant="ghost" size="sm" onPress={share} />
+          <Button label={w.share} icon="share-social-outline" variant="ghost" size="sm" onPress={share} />
         </View>
       ) : null}
     </Card>
