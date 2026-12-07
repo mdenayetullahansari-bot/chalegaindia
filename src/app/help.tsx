@@ -3,10 +3,9 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 
 import { LEGAL_CONTACT } from '@/lib/legal';
+import { useT } from '@/lib/i18n';
 import {
-  ISSUE_STATUS_LABEL,
   listMyIssues,
-  reasonTitle,
   supportEmailUrl,
   supportWhatsAppUrl,
   type OrderIssue,
@@ -18,6 +17,7 @@ const STATUS_TONE: Record<OrderIssue['status'], Tone> = { open: 'points', in_pro
 
 export default function HelpScreen() {
   const router = useRouter();
+  const t = useT();
   const [issues, setIssues] = useState<OrderIssue[] | null>(null);
 
   useFocusEffect(
@@ -32,19 +32,19 @@ export default function HelpScreen() {
   const whatsAppUrl = supportWhatsAppUrl();
 
   return (
-    <Screen edges={['top', 'bottom']} header={<ScreenHeader title="Help & support" fallbackHref="/more" />}>
+    <Screen edges={['top', 'bottom']} header={<ScreenHeader title={t.help.title} fallbackHref="/more" />}>
       <Card>
         <View style={styles.row}>
           <IconBadge name="receipt" tone="primary" />
           <View style={styles.flex}>
-            <AppText variant="bodyStrong">Problem with an order?</AppText>
+            <AppText variant="bodyStrong">{t.help.orderProblem}</AppText>
             <AppText variant="caption" tone="muted">
-              Open the order and tap “Report a problem”. You’ll see our reply there.
+              {t.help.orderProblemBody}
             </AppText>
           </View>
         </View>
         <Button
-          label="Go to My orders"
+          label={t.help.goToOrders}
           variant="secondary"
           fullWidth
           onPress={() => router.push('/customer-orders')}
@@ -57,16 +57,15 @@ export default function HelpScreen() {
           <View style={styles.row}>
             <IconBadge name="mail" tone="info" />
             <View style={styles.flex}>
-              <AppText variant="bodyStrong">Anything else</AppText>
+              <AppText variant="bodyStrong">{t.help.anythingElse}</AppText>
               <AppText variant="caption" tone="muted" selectable>
-                {whatsAppUrl ? 'WhatsApp or email' : 'Email'} us
-                {LEGAL_CONTACT.email ? ` at ${LEGAL_CONTACT.email}` : ''}. We usually reply within a day.
+                {t.help.contactBody(Boolean(whatsAppUrl), LEGAL_CONTACT.email ?? '')}
               </AppText>
             </View>
           </View>
           {whatsAppUrl ? (
             <Button
-              label="WhatsApp us"
+              label={t.help.whatsApp}
               icon="logo-whatsapp"
               variant="secondary"
               fullWidth
@@ -76,7 +75,7 @@ export default function HelpScreen() {
           ) : null}
           {emailUrl ? (
             <Button
-              label="Email us"
+              label={t.help.email}
               icon="mail-outline"
               variant="ghost"
               fullWidth
@@ -87,13 +86,13 @@ export default function HelpScreen() {
         </Card>
       ) : null}
 
-      <SectionHeader title="Problems you reported" />
+      <SectionHeader title={t.help.reported} />
       {issues === null ? (
-        <LoadingState label="Loading…" />
+        <LoadingState />
       ) : issues.length === 0 ? (
         <Card variant="muted">
           <AppText variant="caption" tone="muted">
-            You haven’t reported any problems.
+            {t.help.noneReported}
           </AppText>
         </Card>
       ) : (
@@ -104,9 +103,9 @@ export default function HelpScreen() {
               divider={index > 0}
               icon="chatbubble-ellipses"
               tone={STATUS_TONE[issue.status]}
-              title={reasonTitle(issue.reason)}
+              title={t.issue.reasons[issue.reason]?.title ?? t.issue.problem}
               subtitle={issue.staff_note ? `${issue.order_id} · ${issue.staff_note}` : issue.order_id}
-              trailing={<StatusPill label={ISSUE_STATUS_LABEL[issue.status]} tone={STATUS_TONE[issue.status]} />}
+              trailing={<StatusPill label={t.issue.status[issue.status]} tone={STATUS_TONE[issue.status]} />}
               onPress={() =>
                 router.push({ pathname: '/track-order', params: { orderId: issue.order_id } })
               }

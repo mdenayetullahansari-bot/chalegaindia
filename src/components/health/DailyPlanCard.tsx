@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { useT } from '@/lib/i18n';
 import type { PlanItem } from '@/lib/health/rules';
 import { AppText, Card, IconBadge, Skeleton, StatusPill, colors, space, touch } from '@/ui';
 
@@ -12,6 +13,7 @@ import { AppText, Card, IconBadge, Skeleton, StatusPill, colors, space, touch } 
  */
 export function DailyPlanCard({ items }: { items: PlanItem[] | null }) {
   const router = useRouter();
+  const t = useT();
 
   if (items === null) {
     return (
@@ -26,7 +28,7 @@ export function DailyPlanCard({ items }: { items: PlanItem[] | null }) {
   return (
     <Card padded={false}>
       {items.map((item, index) => {
-        const label = `${item.priority === 'urgent' ? 'Urgent. ' : ''}${item.title}. ${item.reason}${item.done ? ' Done.' : ''}`;
+        const label = `${item.priority === 'urgent' ? t.plan.urgentPrefix : ''}${item.title}. ${item.reason}${item.done ? t.plan.doneSuffix : ''}`;
         const content = (
           <>
             <IconBadge
@@ -37,7 +39,7 @@ export function DailyPlanCard({ items }: { items: PlanItem[] | null }) {
             <View style={styles.text}>
               {item.priority === 'urgent' ? (
                 <View style={styles.pill}>
-                  <StatusPill label="Urgent" tone="danger" icon="warning" />
+                  <StatusPill label={t.plan.urgent} tone="danger" icon="warning" />
                 </View>
               ) : null}
               <AppText variant="bodyStrong" tone={item.done ? 'muted' : 'default'}>
@@ -70,8 +72,7 @@ export function DailyPlanCard({ items }: { items: PlanItem[] | null }) {
       <View style={[styles.note, styles.divider]}>
         <Ionicons name="information-circle-outline" size={16} color={colors.textSubtle} />
         <AppText variant="caption" tone="muted" style={styles.text}>
-          Suggestions from simple rules using what you’ve entered in the app. They aren’t a diagnosis or medical
-          advice; for health problems, see a doctor.
+          {t.plan.disclaimer}
         </AppText>
       </View>
     </Card>
