@@ -229,7 +229,7 @@ export const hi: Strings = {
   nudges: {
     title: 'टहलने के रिमाइंडर',
     subtitle: 'चलने-फिरने के लिए छोटे रिमाइंडर',
-    rowSub: 'दिन में 3 तक टहलने के रिमाइंडर',
+    rowSub: 'टहलने के रिमाइंडर और शाम का सारांश',
     loading: 'आपके रिमाइंडर लोड हो रहे हैं…',
     signInTitle: 'टहलने के रिमाइंडर के लिए साइन इन करें',
     signInBody: 'टहलने के रिमाइंडर आपके खाते के लिए इसी फ़ोन पर रखे जाते हैं।',
@@ -248,6 +248,17 @@ export const hi: Strings = {
     channelName: 'टहलने के रिमाइंडर',
     channelDescription: 'आपके चुने हुए समय पर टहलने जाने के छोटे रिमाइंडर।',
     notifTitle: 'टहलने का समय',
+    eveningSection: 'शाम का सारांश',
+    eveningIntro: 'शाम को एक संदेश, जिसमें आज के कदम और आपका सिलसिला होगा।',
+    eveningOff: 'बंद',
+    eveningTitle: 'आज आपके कदम',
+    eveningDone: (steps: string, streak: number) =>
+      streak > 1
+        ? `आज ${steps} कदम चलकर लक्ष्य पूरा, और लगातार ${streak} दिन। बहुत बढ़िया!`
+        : `आज ${steps} कदम चलकर लक्ष्य पूरा। बहुत बढ़िया!`,
+    eveningSoFar: (steps: string, goal: string) =>
+      `आज की आख़िरी गिनती: ${goal} में से ${steps} कदम। रात के खाने के बाद थोड़ा टहलना भी गिना जाता है।`,
+    eveningGeneric: 'आज का दिन कैसा रहा? अपने कदम और सिलसिला देखने के लिए Chalega Kolkata खोलें।',
     messages: [
       'अभी 10 मिनट टहलना लगभग 1,000 कदम है।',
       'पैर सीधे करें: गली के आख़िर तक जाकर वापस आएँ।',

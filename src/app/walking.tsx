@@ -338,10 +338,13 @@ export default function WalkingScreen() {
     }
   };
 
-  /* Walk nudges: moved forward once a day, quiet for the rest of today once the goal is reached. */
+  /* Walk nudges: moved forward once a day, quiet for the rest of today once the
+     goal is reached, and today's evening summary kept up to date (every 200 steps). */
+  const stepBucket = Math.floor(steps / 200);
   useEffect(() => {
-    void keepWalkNudgesFresh(todayComplete);
-  }, [todayComplete]);
+    if (history === null) return;
+    void keepWalkNudgesFresh({ steps: stepsRef.current, goal, streak: displayStreak });
+  }, [stepBucket, todayComplete, goal, displayStreak, history]);
 
   /* Automatic walking mission completion when the goal is reached. */
   useEffect(() => {
