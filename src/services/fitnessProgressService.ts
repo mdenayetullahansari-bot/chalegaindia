@@ -18,6 +18,7 @@ import {
   stopProgramme,
   type FitnessState,
 } from '@/lib/fitness/progress';
+import { getStrings } from '@/lib/i18n';
 import { localUserId } from '@/lib/localUser';
 import { SignedOutError } from '@/services/healthProfileService';
 import { kolkataDate } from '@/services/sleepLogService';
@@ -72,7 +73,7 @@ export async function completeFitnessSession(
 ): Promise<{ state: FitnessState; finishedProgramme: boolean }> {
   const userId = await requireUserId();
   const r = completeSession(await read(userId), programme, sessionId, todayKolkata());
-  if (!r.ok) throw new Error(r.reason);
+  if (!r.ok) throw new Error(getStrings().fitness.reasons[r.code] ?? r.reason);
   await write(userId, r.state);
   return { state: r.state, finishedProgramme: r.finishedProgramme };
 }

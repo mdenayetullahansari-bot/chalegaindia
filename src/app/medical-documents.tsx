@@ -9,9 +9,9 @@ import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { LockGate } from '@/components/LockGate';
 import { confirmDestructive, showNotice } from '@/lib/confirm';
 import { FEATURES } from '@/lib/features';
+import { useT } from '@/lib/i18n';
 import { SignedOutError } from '@/services/healthProfileService';
 import {
-  DOCUMENT_KINDS,
   DOCUMENT_LIMITS,
   DocumentInput,
   DocumentKind,
@@ -53,9 +53,10 @@ import {
  */
 
 export default function MedicalDocumentsScreen() {
-  if (!FEATURES.medicalDocuments) return <FeatureUnavailable title="Medical documents" fallbackHref="/medical-records" />;
+  const title = useT().docs.title;
+  if (!FEATURES.medicalDocuments) return <FeatureUnavailable title={title} fallbackHref="/medical-records" />;
   return (
-    <LockGate title="Medical documents" fallbackHref="/medical-records">
+    <LockGate title={title} fallbackHref="/medical-records">
       <MedicalDocuments />
     </LockGate>
   );
@@ -64,6 +65,9 @@ export default function MedicalDocumentsScreen() {
 type Draft = { image: PickedImage; doc: null } | { image: null; doc: MedicalDocument };
 
 function MedicalDocuments() {
+  const t = useT();
+  const w = t.docs;
+  const fmt = (iso: string) => formatDate(iso, t.dates.monthsShort);
   const router = useRouter();
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'signedOut'>('loading');
   const [userId, setUserId] = useState('');
@@ -102,13 +106,10 @@ function MedicalDocuments() {
       const r = await how();
       if ('image' in r) setDraft({ image: r.image, doc: null });
       else if ('denied' in r) {
-        showNotice(
-          'Camera not allowed',
-          'To photograph a document, allow camera access for Chalega Kolkata in your phone’s settings. You can also choose a photo from your gallery.',
-        );
+        showNotice(w.cameraTitle, w.cameraBody);
       }
     } catch (error) {
-      showNotice('Couldn’t open', recordErrorMessage(error));
+      showNotice(w.couldntOpen, recordErrorMessage(error));
     } finally {
       setPicking(false);
     }
@@ -116,34 +117,34 @@ function MedicalDocuments() {
 
   const remove = (d: MedicalDocument) =>
     confirmDestructive({
-      title: 'Delete this document?',
-      message: `${d.title} (${formatDate(d.date)}). The photo will be removed from this phone. This can’t be undone.`,
+      title: w.deleteTitle,
+      message: w.deleteBody(d.title, fmt(d.date)),
       onConfirm: async () => {
         try {
           setDocs(await deleteDocument(d.id));
           setViewing(null);
         } catch (error) {
-          showNotice('Not deleted', recordErrorMessage(error));
+          showNotice(w.notDeleted, recordErrorMessage(error));
         }
       },
     });
 
   const removeAll = () =>
     confirmDestructive({
-      title: 'Delete all your documents?',
-      message: `All ${docs.length} document photos on this phone will be removed. This can’t be undone.`,
-      confirmLabel: 'Delete all',
+      title: w.deleteAllTitle,
+      message: w.deleteAllBody(docs.length),
+      confirmLabel: w.deleteAll,
       onConfirm: async () => {
         try {
           await deleteAllMyDocuments();
           setDocs([]);
         } catch (error) {
-          showNotice('Not deleted', recordErrorMessage(error));
+          showNotice(w.notDeleted, recordErrorMessage(error));
         }
       },
     });
 
-  const header = <ScreenHeader title="Medical documents" subtitle="Kept on this phone" fallbackHref="/medical-records" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/medical-records" />;
 
   if (!available) {
     return (
@@ -151,8 +152,8 @@ function MedicalDocuments() {
         <Card>
           <EmptyState
             icon="cloud-download-outline"
-            title="Update the app to add documents"
-            message="This version of the app can’t store document photos yet. Your other medical records still work."
+            title={w.updateTitle}
+            message={w.updateBody}
           />
         </Card>
       </Screen>
@@ -162,7 +163,7 @@ function MedicalDocuments() {
   if (status === 'loading') {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading your documents…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -173,9 +174,9 @@ function MedicalDocuments() {
         <Card>
           <EmptyState
             icon="person-outline"
-            title="Sign in to use medical documents"
-            message="Your documents are kept on this phone for your account only."
-            actionLabel="Go to Health"
+            title={w.signInTitle}
+            message={w.signInBody}
+            actionLabel={w.goHealth}
             onAction={() => router.replace('/explore')}
           />
         </Card>
@@ -187,7 +188,7 @@ function MedicalDocuments() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <ErrorState title="We couldn’t load your documents" onRetry={() => { setStatus('loading'); load(); }} />
+          <ErrorState title={w.loadError} onRetry={() => { setStatus('loading'); load(); }} />
         </Card>
       </Screen>
     );
@@ -212,8 +213,8 @@ function MedicalDocuments() {
           />
         ) : (
           <View style={styles.addRow}>
-            <Button label="Take a photo" icon="camera-outline" onPress={() => pick(takePhoto)} loading={picking} style={styles.flex} />
-            <Button label="From gallery" icon="images-outline" variant="secondary" onPress={() => pick(chooseFromGallery)} style={styles.flex} />
+            <Button label={w.takePhoto} icon="camera-outline" onPress={() => pick(takePhoto)} loading={picking} style={styles.flex} />
+            <Button label={w.fromGallery} icon="images-outline" variant="secondary" onPress={() => pick(chooseFromGallery)} style={styles.flex} />
           </View>
         )}
 
@@ -221,8 +222,8 @@ function MedicalDocuments() {
           <Card style={styles.mt16}>
             <EmptyState
               icon="document-attach-outline"
-              title="No documents yet"
-              message="Photograph prescriptions, test reports, scans and discharge summaries so you have them at your next visit."
+              title={w.emptyTitle}
+              message={w.emptyBody}
             />
           </Card>
         ) : (
@@ -232,7 +233,7 @@ function MedicalDocuments() {
                 key={d.id}
                 onPress={() => setViewing(d)}
                 accessibilityRole="button"
-                accessibilityLabel={`${d.title}, ${DOCUMENT_KINDS[d.kind]}, ${formatDate(d.date)}`}
+                accessibilityLabel={w.tileA11y(d.title, w.kinds[d.kind], fmt(d.date))}
                 style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
               >
                 <Image source={{ uri: documentUri(userId, d) }} style={styles.thumb} contentFit="cover" transition={100} />
@@ -241,7 +242,7 @@ function MedicalDocuments() {
                     {d.title}
                   </AppText>
                   <AppText variant="caption" tone="muted" numberOfLines={1}>
-                    {formatDate(d.date)} · {DOCUMENT_KINDS[d.kind]}
+                    {fmt(d.date)} · {w.kinds[d.kind]}
                   </AppText>
                 </View>
               </Pressable>
@@ -250,11 +251,10 @@ function MedicalDocuments() {
         )}
 
         <AppText variant="caption" tone="subtle" style={styles.mt16}>
-          Document photos are kept in this app’s private storage on this phone, for your account. They don’t appear in
-          your gallery, aren’t uploaded or backed up, and are lost if you uninstall the app or change phones.
+          {w.storageNote}
         </AppText>
         {docs.length > 0 ? (
-          <Button label="Delete all my documents" variant="ghost" size="sm" icon="trash-outline" onPress={removeAll} style={styles.mt8} />
+          <Button label={w.deleteAllMine} variant="ghost" size="sm" icon="trash-outline" onPress={removeAll} style={styles.mt8} />
         ) : null}
       </Screen>
 
@@ -287,12 +287,14 @@ function Viewer({
   onEdit: (d: MedicalDocument) => void;
   onDelete: (d: MedicalDocument) => void;
 }) {
+  const t = useT();
+  const w = t.docs;
   return (
     <Modal visible={doc !== null} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       {doc ? (
         <SafeAreaView style={styles.viewer}>
           <View style={styles.viewerBar}>
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.viewerIcon}>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={w.close} style={styles.viewerIcon}>
               <Ionicons name="close" size={26} color={colors.textOnDark} />
             </Pressable>
             <View style={styles.flex}>
@@ -300,13 +302,13 @@ function Viewer({
                 {doc.title}
               </AppText>
               <AppText variant="caption" tone="onDarkMuted" numberOfLines={1}>
-                {formatDate(doc.date)} · {DOCUMENT_KINDS[doc.kind]}
+                {formatDate(doc.date, t.dates.monthsShort)} · {w.kinds[doc.kind]}
               </AppText>
             </View>
-            <Pressable onPress={() => onEdit(doc)} accessibilityRole="button" accessibilityLabel="Change details" style={styles.viewerIcon}>
+            <Pressable onPress={() => onEdit(doc)} accessibilityRole="button" accessibilityLabel={w.changeDetails} style={styles.viewerIcon}>
               <Ionicons name="create-outline" size={24} color={colors.textOnDark} />
             </Pressable>
-            <Pressable onPress={() => onDelete(doc)} accessibilityRole="button" accessibilityLabel="Delete document" style={styles.viewerIcon}>
+            <Pressable onPress={() => onDelete(doc)} accessibilityRole="button" accessibilityLabel={w.deleteDoc} style={styles.viewerIcon}>
               <Ionicons name="trash-outline" size={24} color={colors.textOnDark} />
             </Pressable>
           </View>
@@ -348,6 +350,7 @@ function DocumentForm({
   onCancel: () => void;
   onSaved: (docs: MedicalDocument[]) => void;
 }) {
+  const w = useT().docs;
   const existing = draft.doc;
   const [input, setInput] = useState<DocumentInput>(
     existing ?? { kind: 'prescription', title: '', date: todayIso(), notes: '' },
@@ -363,11 +366,11 @@ function DocumentForm({
   const save = async () => {
     const date = parseDmy(dateText);
     if (!date) {
-      setError('Enter the date as DD/MM/YYYY.');
+      setError(w.errDate);
       return;
     }
     // An empty name falls back to the type, e.g. "Test report".
-    const next = { ...input, date, title: input.title.trim() || DOCUMENT_KINDS[input.kind] };
+    const next = { ...input, date, title: input.title.trim() || w.kinds[input.kind] };
     const problem = validateDocument(next);
     if (problem) {
       setError(problem);
@@ -387,14 +390,14 @@ function DocumentForm({
   return (
     <Card>
       <AppText variant="bodyStrong" style={styles.mb12}>
-        {existing ? 'Change details' : 'Save this document'}
+        {existing ? w.changeDetails : w.saveDoc}
       </AppText>
       {previewUri ? <Image source={{ uri: previewUri }} style={styles.preview} contentFit="contain" /> : null}
       <AppText variant="caption" style={styles.label}>
-        Type
+        {w.type}
       </AppText>
       <View style={[styles.chips, styles.mb12]}>
-        {(Object.keys(DOCUMENT_KINDS) as DocumentKind[]).map((k) => (
+        {(Object.keys(w.kinds) as DocumentKind[]).map((k) => (
           <Pressable
             key={k}
             onPress={() => set({ kind: k })}
@@ -403,20 +406,20 @@ function DocumentForm({
             style={[styles.chip, input.kind === k && styles.chipSelected]}
           >
             <AppText variant="caption" tone={input.kind === k ? 'primary' : 'muted'} style={styles.bold}>
-              {DOCUMENT_KINDS[k]}
+              {w.kinds[k]}
             </AppText>
           </Pressable>
         ))}
       </View>
       <TextField
-        label="Name (optional)"
+        label={w.nameOpt}
         value={input.title}
         onChangeText={(v) => set({ title: v })}
-        placeholder={`e.g. ${input.kind === 'report' ? 'Blood test, Dr Lal PathLabs' : DOCUMENT_KINDS[input.kind]}`}
+        placeholder={w.eg(input.kind === 'report' ? w.egReport : w.kinds[input.kind])}
         maxLength={DOCUMENT_LIMITS.titleMax}
       />
       <TextField
-        label="Date on the document"
+        label={w.dateOnDoc}
         value={dateText}
         onChangeText={(v) => {
           setDateText(v);
@@ -427,10 +430,10 @@ function DocumentForm({
         maxLength={10}
       />
       <TextField
-        label="Notes (optional)"
+        label={w.notesOpt}
         value={input.notes}
         onChangeText={(v) => set({ notes: v })}
-        placeholder="e.g. Show at next check-up"
+        placeholder={w.egNotes}
         multiline
         maxLength={DOCUMENT_LIMITS.notesMax}
       />
@@ -440,8 +443,8 @@ function DocumentForm({
         </AppText>
       ) : null}
       <View style={[styles.formButtons, styles.mt12]}>
-        <Button label="Cancel" variant="ghost" onPress={onCancel} />
-        <Button label={existing ? 'Save changes' : 'Save'} icon="checkmark" loading={saving} onPress={save} />
+        <Button label={w.cancel} variant="ghost" onPress={onCancel} />
+        <Button label={existing ? w.saveChanges : w.save} icon="checkmark" loading={saving} onPress={save} />
       </View>
     </Card>
   );

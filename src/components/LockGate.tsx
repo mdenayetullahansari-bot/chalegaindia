@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import type { Href } from 'expo-router';
 
 import { canShowLockedContent, isAppLockOn, isExpectedAway, lockMessage, unlock } from '@/lib/appLock';
+import { useT } from '@/lib/i18n';
 import { AppText, Button, Card, EmptyState, LoadingState, Screen, ScreenHeader, space } from '@/ui';
 
 /**
@@ -20,6 +21,7 @@ export function LockGate({
   fallbackHref: Href;
   children: React.ReactNode;
 }) {
+  const w = useT().lock;
   const [state, setState] = useState<'checking' | 'locked' | 'open'>('checking');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,11 +70,11 @@ export function LockGate({
 
   if (state === 'open') return <>{children}</>;
 
-  const header = <ScreenHeader title={title} subtitle="Locked" fallbackHref={fallbackHref} />;
+  const header = <ScreenHeader title={title} subtitle={w.subtitle} fallbackHref={fallbackHref} />;
   if (state === 'checking') {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Checking…" />
+        <LoadingState label={w.checking} />
       </Screen>
     );
   }
@@ -81,10 +83,10 @@ export function LockGate({
       <Card>
         <EmptyState
           icon="lock-closed-outline"
-          title="This screen is locked"
-          message="Use your fingerprint, face or phone screen lock to open it."
+          title={w.lockedTitle}
+          message={w.lockedBody}
         />
-        <Button label="Unlock" icon="lock-open-outline" loading={busy} onPress={tryUnlock} style={styles.mt} />
+        <Button label={w.unlock} icon="lock-open-outline" loading={busy} onPress={tryUnlock} style={styles.mt} />
         {message ? (
           <AppText variant="caption" tone="danger" style={styles.mt}>
             {message}

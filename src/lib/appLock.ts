@@ -16,6 +16,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 
+import { getStrings } from '@/lib/i18n';
 import { currentUserId } from '@/lib/medicineReminders';
 
 type LocalAuth = typeof import('expo-local-authentication');
@@ -154,11 +155,11 @@ export async function unlock(): Promise<LockResult> {
 export const lockMessage = (r: LockResult): string | null => {
   switch (r) {
     case 'no-screen-lock':
-      return 'Set up a fingerprint or screen lock in your phone’s settings first.';
+      return getStrings().lock.noScreenLock;
     case 'unavailable':
-      return 'This version of the app can’t use the lock. Please update the app.';
+      return getStrings().lock.unavailable;
     case 'failed':
-      return 'That didn’t work. Please try again.';
+      return getStrings().lock.failed;
     default:
       return null;
   }

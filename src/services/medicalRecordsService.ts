@@ -16,6 +16,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { Strings, getStrings } from '@/lib/i18n';
 import { localUserId } from '@/lib/localUser';
 import { supabase } from '@/lib/supabase';
 import { SignedOutError } from '@/services/healthProfileService';
@@ -151,9 +152,10 @@ export function parseDmy(input: string): string | null | undefined {
 /** "2024-03-05" -> "05/03/2024", for editing. */
 export const toDmy = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : '');
 
-/** "2024-03-05" -> "5 Mar 2024". */
-export function formatDate(iso: string): string {
+/** "2024-03-05" -> "5 Mar 2024". Pass `months` (t.dates.monthsShort) for the app language. */
+export function formatDate(iso: string, months?: readonly string[]): string {
   const [y, m, d] = iso.split('-').map(Number);
+  if (months) return `${d} ${months[m - 1]} ${y}`;
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
@@ -279,57 +281,58 @@ export async function getMyRecords(): Promise<MedicalRecords> {
 
 /* Validation ------------------------------------------------------------- */
 
-const tooLong = (value: string, max: number, what: string) =>
-  value.trim().length > max ? `Keep ${what} under ${max} characters.` : null;
+type Field = keyof Strings['records']['fields'];
+const tooLong = (value: string, max: number, what: Field) =>
+  value.trim().length > max ? getStrings().records.errTooLong(getStrings().records.fields[what], max) : null;
 
 export function validateHistory(input: HistoryInput, thisYear: number = new Date().getFullYear()): string | null {
   const name = input.name.trim();
-  if (!name) return 'Enter a name.';
+  if (!name) return getStrings().records.errName;
   if (input.year !== null && (!Number.isInteger(input.year) || input.year < 1900 || input.year > thisYear)) {
-    return `Enter a year between 1900 and ${thisYear}, or leave it blank.`;
+    return getStrings().records.errYear(thisYear);
   }
   return (
-    tooLong(name, RECORD_LIMITS.nameMax, 'the name') ??
-    tooLong(input.relation, RECORD_LIMITS.detailMax, 'it') ??
+    tooLong(name, RECORD_LIMITS.nameMax, 'name') ??
+    tooLong(input.relation, RECORD_LIMITS.detailMax, 'relation') ??
     tooLong(input.notes, RECORD_LIMITS.notesMax, 'notes')
   );
 }
 
 export function validateAllergy(input: AllergyInput): string | null {
   const name = input.name.trim();
-  if (!name) return 'Enter what you are allergic to.';
+  if (!name) return getStrings().records.errAllergyName;
   return (
-    tooLong(name, RECORD_LIMITS.nameMax, 'the name') ??
-    tooLong(input.reaction, RECORD_LIMITS.detailMax, 'the reaction') ??
+    tooLong(name, RECORD_LIMITS.nameMax, 'name') ??
+    tooLong(input.reaction, RECORD_LIMITS.detailMax, 'reaction') ??
     tooLong(input.notes, RECORD_LIMITS.notesMax, 'notes')
   );
 }
 
 export function validateVaccination(input: VaccinationInput, today: string = todayIso()): string | null {
   const name = input.name.trim();
-  if (!name) return 'Enter the vaccine name.';
-  if (input.givenOn !== null && !isRealDate(input.givenOn)) return 'Enter the date given as DD/MM/YYYY, or leave it blank.';
-  if (input.givenOn && input.givenOn > today) return 'The date given can’t be in the future.';
-  if (input.givenOn && input.givenOn < '1900-01-01') return 'Check the date given.';
-  if (input.nextDue !== null && !isRealDate(input.nextDue)) return 'Enter the next due date as DD/MM/YYYY, or leave it blank.';
-  if (input.nextDue && input.givenOn && input.nextDue <= input.givenOn) return 'The next dose must be after the date given.';
+  if (!name) return getStrings().records.errVaccName;
+  if (input.givenOn !== null && !isRealDate(input.givenOn)) return getStrings().records.errGivenFormat;
+  if (input.givenOn && input.givenOn > today) return getStrings().records.errGivenFuture;
+  if (input.givenOn && input.givenOn < '1900-01-01') return getStrings().records.errGivenCheck;
+  if (input.nextDue !== null && !isRealDate(input.nextDue)) return getStrings().records.errDueFormat;
+  if (input.nextDue && input.givenOn && input.nextDue <= input.givenOn) return getStrings().records.errDueAfter;
   return (
-    tooLong(name, RECORD_LIMITS.nameMax, 'the name') ??
-    tooLong(input.dose, RECORD_LIMITS.detailMax, 'the dose') ??
-    tooLong(input.place, RECORD_LIMITS.detailMax, 'the place') ??
+    tooLong(name, RECORD_LIMITS.nameMax, 'name') ??
+    tooLong(input.dose, RECORD_LIMITS.detailMax, 'dose') ??
+    tooLong(input.place, RECORD_LIMITS.detailMax, 'place') ??
     tooLong(input.notes, RECORD_LIMITS.notesMax, 'notes')
   );
 }
 
 export function validatePrescription(input: PrescriptionInput, today: string = todayIso()): string | null {
-  if (!isRealDate(input.date)) return 'Enter the prescription date as DD/MM/YYYY.';
-  if (input.date > today) return 'The prescription date can’t be in the future.';
-  if (input.date < '1900-01-01') return 'Check the prescription date.';
-  if (!input.medicines.trim() && !input.reason.trim()) return 'Enter the medicines, or what it was for.';
+  if (!isRealDate(input.date)) return getStrings().records.errRxFormat;
+  if (input.date > today) return getStrings().records.errRxFuture;
+  if (input.date < '1900-01-01') return getStrings().records.errRxCheck;
+  if (!input.medicines.trim() && !input.reason.trim()) return getStrings().records.errRxEmpty;
   return (
-    tooLong(input.doctor, RECORD_LIMITS.detailMax, 'the doctor’s name') ??
-    tooLong(input.reason, RECORD_LIMITS.detailMax, 'the reason') ??
-    tooLong(input.medicines, RECORD_LIMITS.medicinesMax, 'the medicines') ??
+    tooLong(input.doctor, RECORD_LIMITS.detailMax, 'doctor') ??
+    tooLong(input.reason, RECORD_LIMITS.detailMax, 'reason') ??
+    tooLong(input.medicines, RECORD_LIMITS.medicinesMax, 'medicines') ??
     tooLong(input.notes, RECORD_LIMITS.notesMax, 'notes')
   );
 }
@@ -339,12 +342,6 @@ export function validatePrescription(input: PrescriptionInput, today: string = t
 type ListKey = 'history' | 'allergies' | 'vaccinations' | 'prescriptions';
 type ItemOf<K extends ListKey> = MedicalRecords[K][number];
 
-const LIST_NAMES: Record<ListKey, string> = {
-  history: 'history records',
-  allergies: 'allergies',
-  vaccinations: 'vaccinations',
-  prescriptions: 'prescriptions',
-};
 
 /** Adds `item` to the list, or replaces the one with its id when `editing`. */
 async function upsert<K extends ListKey>(
@@ -359,11 +356,11 @@ async function upsert<K extends ListKey>(
   const item = build(id ?? newId(), new Date().toISOString());
   let next: ItemOf<K>[];
   if (id) {
-    if (!current.some((x) => x.id === id)) throw new RecordInputError('That record was deleted.');
+    if (!current.some((x) => x.id === id)) throw new RecordInputError(getStrings().records.errDeleted);
     next = current.map((x) => (x.id === id ? item : x));
   } else {
     if (current.length >= RECORD_LIMITS.itemsMax) {
-      throw new RecordInputError(`You can keep up to ${RECORD_LIMITS.itemsMax} ${LIST_NAMES[key]}.`);
+      throw new RecordInputError(getStrings().records.errLimit(RECORD_LIMITS.itemsMax, getStrings().records.lists[key]));
     }
     next = [...current, item];
   }
@@ -454,7 +451,7 @@ export const deletePrescription = (id: string) => remove('prescriptions', id);
 export async function setNoKnownAllergies(value: boolean): Promise<MedicalRecords> {
   const userId = await requireUserId();
   const r = await read(userId);
-  if (value && r.allergies.length > 0) throw new RecordInputError('Delete the allergies listed first.');
+  if (value && r.allergies.length > 0) throw new RecordInputError(getStrings().records.errAllergiesFirst);
   return write(userId, { ...r, noKnownAllergies: value });
 }
 
@@ -505,9 +502,9 @@ export class RecordInputError extends Error {
   }
 }
 
-/** Short message for the user. */
+/** Short message for the user, in the app language. Call it when the error happens. */
 export function recordErrorMessage(error: unknown): string {
-  if (error instanceof SignedOutError) return 'Please sign in to use your medical records.';
+  if (error instanceof SignedOutError) return getStrings().records.errSignedOut;
   if (error instanceof RecordInputError) return error.message;
-  return 'Something went wrong saving on this phone. Please try again.';
+  return getStrings().records.errGeneric;
 }
