@@ -5,10 +5,19 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { getAdminDeliveryPayouts } from '@/services/adminService';
 import { AdminDeliveryPartner, getAdminDeliveryPartners, setAdminDeliveryPartnerStatus } from '@/services/adminDeliveryPartnerService';
 import { confirmAction, notify } from '@/components/admin/adminDialogs';
+import { getStrings, useT } from '@/lib/i18n';
 import { AdminIntro, AdminStatus, Field, adminStyles, humanize, money } from '@/components/admin/AdminParts';
 import { AppText, Button, Card, EmptyState, ErrorState, LoadingState, Screen, ScreenHeader, Stat, colors, radius, space } from '@/ui';
 
+/** Text for messages from handlers, read when they show. */
+const ap = () => getStrings().adminPartners;
+
 export default function AdminDeliveryPartners() {
+  const t = useT();
+  const w = t.adminPartners;
+  const vehicles = t.courier.vehicles as Record<string, string>;
+  const availabilityName = (a: string | null | undefined) =>
+    a === 'busy' ? w.busy : t.adminShared.status[String(a ?? '')] ?? humanize(a);
   const [partners, setPartners] = useState<AdminDeliveryPartner[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -31,7 +40,7 @@ export default function AdminDeliveryPartners() {
       setPendingPayoutByPartner(pendingByPartner);
       setPartners(partnerRows);
     } catch (e: any) {
-      setError(e?.message || 'Could not load delivery partners.');
+      setError(e?.message || ap().loadFailed);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -45,10 +54,10 @@ export default function AdminDeliveryPartners() {
   const changeStatus = async (partner: AdminDeliveryPartner, status: 'approved' | 'suspended' | 'rejected') => {
     const message =
       status === 'approved'
-        ? 'Approve this delivery partner?'
+        ? ap().approveConfirm
         : status === 'suspended'
-          ? 'Suspend this delivery partner?'
-          : 'Reject this delivery partner?';
+          ? ap().suspendConfirm
+          : ap().rejectConfirm;
     // Previously window.confirm, which crashes on native; confirmAction keeps it on web.
     if (!(await confirmAction(message))) return;
 
@@ -57,18 +66,18 @@ export default function AdminDeliveryPartners() {
       await setAdminDeliveryPartnerStatus(partner.id, status);
       await load(true);
     } catch (e: any) {
-      notify(e?.message || 'Could not update partner status.');
+      notify(e?.message || ap().updateFailed);
     } finally {
       setAction('');
     }
   };
 
-  const header = <ScreenHeader title="Delivery partners" subtitle="Admin" fallbackHref="/admin" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/admin" />;
 
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading delivery partners…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -79,24 +88,24 @@ export default function AdminDeliveryPartners() {
 
   return (
     <Screen edges={['top', 'bottom']} header={header} refreshing={refreshing} onRefresh={() => load(true)}>
-      <AdminIntro eyebrow="Delivery network" title="Delivery partners" subtitle="Approve partners, monitor availability and review delivery performance." />
+      <AdminIntro eyebrow={w.eyebrow} title={w.title} subtitle={w.introSub} />
 
       {error ? (
         <Card>
-          <ErrorState title="Couldn’t load delivery partners" message={error} onRetry={() => load()} />
+          <ErrorState title={w.loadError} message={error} onRetry={() => load()} />
         </Card>
       ) : (
         <>
           <View style={adminStyles.statRow}>
-            <Stat label="Pending" icon="time" tone="warning" value={String(pending)} />
-            <Stat label="Approved" icon="checkmark-circle" tone="success" value={String(approved)} />
-            <Stat label="Online" icon="radio" tone="primary" value={String(online)} />
+            <Stat label={w.pending} icon="time" tone="warning" value={String(pending)} />
+            <Stat label={w.approved} icon="checkmark-circle" tone="success" value={String(approved)} />
+            <Stat label={w.online} icon="radio" tone="primary" value={String(online)} />
           </View>
 
           <View style={[adminStyles.list, styles.mt16]}>
             {partners.length === 0 ? (
               <Card>
-                <EmptyState icon="people-outline" title="No delivery partners yet" message="New delivery partner applications will appear here." />
+                <EmptyState icon="people-outline" title={w.noneTitle} message={w.noneBody} />
               </Card>
             ) : (
               partners.map((partner) => {
@@ -110,23 +119,23 @@ export default function AdminDeliveryPartners() {
                       <View style={adminStyles.flex}>
                         <AppText variant="subheading">{partner.full_name}</AppText>
                         <AppText variant="caption" tone="muted" selectable>
-                          {partner.email || 'No email'} · {partner.phone || 'No phone'}
+                          {partner.email || w.noEmail} · {partner.phone || w.noPhone}
                         </AppText>
                       </View>
                       <AdminStatus status={partner.status} />
                     </View>
                     <View style={adminStyles.divider} />
-                    <Field label="Vehicle" value={humanize(partner.vehicle_type)} />
-                    <Field label="Number" value={partner.vehicle_number || '—'} />
-                    <Field label="Area" value={partner.city_area || '—'} />
-                    <Field label="Availability" value={humanize(partner.availability)} />
-                    <Field label="Delivered" value={String(partner.delivered_jobs_count)} />
-                    <Field label="Pending payout" value={money(Number(pendingPayoutByPartner[partner.id] || 0))} />
+                    <Field label={w.vehicle} value={vehicles[partner.vehicle_type] ?? humanize(partner.vehicle_type)} />
+                    <Field label={w.number} value={partner.vehicle_number || '—'} />
+                    <Field label={w.area} value={partner.city_area || '—'} />
+                    <Field label={w.availability} value={availabilityName(partner.availability)} />
+                    <Field label={w.delivered} value={String(partner.delivered_jobs_count)} />
+                    <Field label={w.pendingPayout} value={money(Number(pendingPayoutByPartner[partner.id] || 0))} />
 
                     <View style={adminStyles.actions}>
                       {partner.status !== 'approved' ? (
                         <Button
-                          label={partner.status === 'pending' ? 'Approve' : 'Re-approve'}
+                          label={partner.status === 'pending' ? w.approve : w.reapprove}
                           size="sm"
                           icon="checkmark"
                           disabled={busy}
@@ -136,7 +145,7 @@ export default function AdminDeliveryPartners() {
                       ) : null}
                       {partner.status === 'approved' ? (
                         <Button
-                          label="Suspend"
+                          label={w.suspend}
                           size="sm"
                           variant="secondary"
                           icon="pause"
@@ -147,7 +156,7 @@ export default function AdminDeliveryPartners() {
                       ) : null}
                       {partner.status !== 'rejected' && partner.status !== 'approved' ? (
                         <Button
-                          label="Reject"
+                          label={w.reject}
                           size="sm"
                           variant="danger"
                           disabled={busy}

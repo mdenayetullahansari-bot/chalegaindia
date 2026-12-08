@@ -5,6 +5,7 @@ import { confirmAction, notify, promptText } from '@/components/admin/adminDialo
 import { AdminIntro, AdminStatus, Field, SoftEmpty, adminStyles } from '@/components/admin/AdminParts';
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { FEATURES } from '@/lib/features';
+import { getStrings, useT } from '@/lib/i18n';
 import {
   AdminWalkGroup,
   adminListWalkGroups,
@@ -14,12 +15,18 @@ import {
 import { errorMessage } from '@/services/skillsService';
 import { AppText, Button, Card, ErrorState, LoadingState, Screen, ScreenHeader, Stat, space } from '@/ui';
 
+/** Text for messages from handlers, read when they show. */
+const aw = () => getStrings().adminWalkGroups;
+
 export default function AdminWalkGroups() {
-  if (!FEATURES.walkGroups) return <FeatureUnavailable title="Walk groups admin" fallbackHref="/admin" />;
+  const w = useT().adminWalkGroups;
+  if (!FEATURES.walkGroups) return <FeatureUnavailable title={w.unavailableTitle} fallbackHref="/admin" />;
   return <AdminWalkGroupsPanel />;
 }
 
 function AdminWalkGroupsPanel() {
+  const t = useT();
+  const w = t.adminWalkGroups;
   const [groups, setGroups] = useState<AdminWalkGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -32,7 +39,7 @@ function AdminWalkGroupsPanel() {
       setError('');
       setGroups(await adminListWalkGroups(null));
     } catch (e) {
-      setError(errorMessage(e, 'Could not load walk groups.'));
+      setError(errorMessage(e, aw().loadFailed));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -46,10 +53,10 @@ function AdminWalkGroupsPanel() {
   const change = async (g: AdminWalkGroup, status: 'approved' | 'rejected' | 'archived') => {
     let note = '';
     if (status === 'rejected') {
-      const answer = await promptText(`Why is “${g.name}” not approved? (shown to the creator)`);
+      const answer = await promptText(aw().rejectPrompt(g.name));
       if (answer === null) return;
       note = answer || 'Please check the details and try again.';
-    } else if (!(await confirmAction(`${status === 'approved' ? 'Approve' : 'Archive'} “${g.name}”?`))) {
+    } else if (!(await confirmAction(status === 'approved' ? aw().approveConfirm(g.name) : aw().archiveConfirm(g.name)))) {
       return;
     }
     try {
@@ -57,18 +64,18 @@ function AdminWalkGroupsPanel() {
       await adminSetWalkGroupStatus(g.id, status, note);
       await load(true);
     } catch (e) {
-      notify(errorMessage(e, 'Could not update the group.'));
+      notify(errorMessage(e, aw().updateFailed));
     } finally {
       setWorking('');
     }
   };
 
-  const header = <ScreenHeader title="Walk groups" subtitle="Admin" fallbackHref="/admin" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/admin" />;
 
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading walk groups…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -79,24 +86,24 @@ function AdminWalkGroupsPanel() {
   return (
     <Screen edges={['top', 'bottom']} header={header} refreshing={refreshing} onRefresh={() => load(true)}>
       <AdminIntro
-        eyebrow="Community"
-        title="Walk groups"
-        subtitle="Approve groups that meet in public places with clear, safe details."
+        eyebrow={w.eyebrow}
+        title={w.title}
+        subtitle={w.introSub}
       />
 
       {error ? (
         <Card>
-          <ErrorState title="Couldn’t load walk groups" message={error} onRetry={() => load()} />
+          <ErrorState title={w.loadError} message={error} onRetry={() => load()} />
         </Card>
       ) : (
         <>
           <View style={adminStyles.statRow}>
-            <Stat label="To review" icon="time" tone="warning" value={String(pending.length)} />
-            <Stat label="Live" icon="people" tone="success" value={String(groups.filter((g) => g.status === 'approved').length)} />
+            <Stat label={w.toReview} icon="time" tone="warning" value={String(pending.length)} />
+            <Stat label={w.live} icon="people" tone="success" value={String(groups.filter((g) => g.status === 'approved').length)} />
           </View>
           <View style={[adminStyles.list, styles.mt16]}>
             {ordered.length === 0 ? (
-              <SoftEmpty text="No walk groups yet." />
+              <SoftEmpty text={w.none} />
             ) : (
               ordered.map((g) => (
                 <Card key={g.id}>
@@ -105,16 +112,16 @@ function AdminWalkGroupsPanel() {
                       <AppText variant="subheading">{g.name}</AppText>
                       <AppText variant="caption" tone="muted">
                         {g.days} · {formatTime(g.start_time)}
-                        {g.women_only ? ' · Women only' : ''}
+                        {g.women_only ? t.walkGroups.womenOnlyTag : ''}
                       </AppText>
                     </View>
                     <AdminStatus status={g.status} />
                   </View>
                   <View style={adminStyles.divider} />
-                  <Field label="Meeting point" value={g.meeting_point} />
-                  <Field label="Ward" value={g.ward_id ? String(g.ward_id) : 'Not set'} />
-                  <Field label="Started by" value={g.creator_name} />
-                  <Field label="Members" value={String(g.member_count)} />
+                  <Field label={w.meetingPoint} value={g.meeting_point} />
+                  <Field label={w.ward} value={g.ward_id ? String(g.ward_id) : w.notSet} />
+                  <Field label={w.startedBy} value={g.creator_name} />
+                  <Field label={w.members} value={String(g.member_count)} />
                   {g.description ? (
                     <View style={[adminStyles.box, styles.mt8]}>
                       <AppText variant="caption">{g.description}</AppText>
@@ -122,13 +129,13 @@ function AdminWalkGroupsPanel() {
                   ) : null}
                   <View style={adminStyles.actions}>
                     {g.status !== 'approved' ? (
-                      <Button label="Approve" size="sm" icon="checkmark" disabled={!!working} loading={working === g.id + 'approved'} onPress={() => change(g, 'approved')} />
+                      <Button label={w.approve} size="sm" icon="checkmark" disabled={!!working} loading={working === g.id + 'approved'} onPress={() => change(g, 'approved')} />
                     ) : null}
                     {g.status === 'pending' ? (
-                      <Button label="Reject" size="sm" variant="secondary" disabled={!!working} loading={working === g.id + 'rejected'} onPress={() => change(g, 'rejected')} />
+                      <Button label={w.reject} size="sm" variant="secondary" disabled={!!working} loading={working === g.id + 'rejected'} onPress={() => change(g, 'rejected')} />
                     ) : null}
                     {g.status === 'approved' ? (
-                      <Button label="Archive" size="sm" variant="danger" disabled={!!working} loading={working === g.id + 'archived'} onPress={() => change(g, 'archived')} />
+                      <Button label={w.archive} size="sm" variant="danger" disabled={!!working} loading={working === g.id + 'archived'} onPress={() => change(g, 'archived')} />
                     ) : null}
                   </View>
                 </Card>
