@@ -3,10 +3,17 @@ import { StyleSheet, View } from 'react-native';
 
 import { AdminDeliveryPayout, getAdminDeliveryPayouts, isChalegaAdmin, markDeliveryPayoutPaid } from '@/services/adminService';
 import { notify } from '@/components/admin/adminDialogs';
+import { getStrings, useT } from '@/lib/i18n';
 import { AdminIntro, AdminStatus, Field, SoftEmpty, adminStyles, humanize, money } from '@/components/admin/AdminParts';
 import { AppText, Button, Card, EmptyState, ErrorState, LoadingState, Screen, ScreenHeader, SectionHeader, Stat, colors, space } from '@/ui';
 
+/** Text for messages from handlers, read when they show. */
+const apo = () => getStrings().adminPayouts;
+
 export default function AdminPayouts() {
+  const t = useT();
+  const w = t.adminPayouts;
+  const statusName = (s: string) => t.adminShared.status[s] ?? t.deliveryDash.status[s] ?? humanize(s);
   const [payouts, setPayouts] = useState<AdminDeliveryPayout[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -29,7 +36,7 @@ export default function AdminPayouts() {
 
       setPayouts(await getAdminDeliveryPayouts());
     } catch (e: any) {
-      setError(e?.message || 'Could not load admin payouts.');
+      setError(e?.message || apo().loadFailed);
       setLoadFailed(true);
     } finally {
       setLoading(false);
@@ -54,22 +61,22 @@ export default function AdminPayouts() {
       setError('');
       await markDeliveryPayoutPaid(payout.id);
       await load();
-      notify(`₹${Number(payout.amount || 0).toFixed(0)} is now marked as paid.`, 'Payout marked paid');
+      notify(apo().markedBody(Number(payout.amount || 0).toFixed(0)), apo().markedTitle);
     } catch (e: any) {
-      const message = e?.message || 'Could not mark payout as paid.';
+      const message = e?.message || apo().markFailed;
       setError(message);
-      notify(message, 'Could not mark payout paid');
+      notify(message, apo().markFailedTitle);
     } finally {
       setPayingId('');
     }
   };
 
-  const header = <ScreenHeader title="Delivery payouts" subtitle="Admin" fallbackHref="/admin" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/admin" />;
 
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading admin payouts…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -78,7 +85,7 @@ export default function AdminPayouts() {
   if (loadFailed) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <ErrorState title="Couldn’t load payouts" message={error} onRetry={load} />
+        <ErrorState title={w.loadError} message={error} onRetry={load} />
       </Screen>
     );
   }
@@ -86,7 +93,7 @@ export default function AdminPayouts() {
   if (!admin) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <EmptyState icon="lock-closed" title="Admin access required" message="This area is restricted to authorised Chalega administrators." />
+        <EmptyState icon="lock-closed" title={w.accessTitle} message={w.accessBody} />
       </Screen>
     );
   }
@@ -98,7 +105,7 @@ export default function AdminPayouts() {
 
   return (
     <Screen edges={['top', 'bottom']} header={header} refreshing={refreshing} onRefresh={refresh}>
-      <AdminIntro eyebrow="Chalega admin" title="Delivery payouts" subtitle="Settle what delivery partners have earned for completed jobs." />
+      <AdminIntro eyebrow={w.eyebrow} title={w.title} subtitle={w.introSub} />
 
       {error ? (
         <View style={styles.errorBox}>
@@ -109,15 +116,15 @@ export default function AdminPayouts() {
       ) : null}
 
       <View style={adminStyles.statRow}>
-        <Stat label="Pending" icon="time" tone="warning" value={String(pending.length)} />
-        <Stat label="To pay" icon="cash" tone="points" value={money(pendingTotal)} />
-        <Stat label="Paid" icon="checkmark-done" tone="success" value={money(paidTotal)} />
+        <Stat label={w.pending} icon="time" tone="warning" value={String(pending.length)} />
+        <Stat label={w.toPay} icon="cash" tone="points" value={money(pendingTotal)} />
+        <Stat label={w.paid} icon="checkmark-done" tone="success" value={money(paidTotal)} />
       </View>
 
-      <SectionHeader title="Pending payouts" />
+      <SectionHeader title={w.pendingTitle} />
       {pending.length === 0 ? (
         <Card>
-          <EmptyState icon="checkmark-done-circle" title="No pending payouts" message="All completed delivery payouts have been settled." />
+          <EmptyState icon="checkmark-done-circle" title={w.noPendingTitle} message={w.noPendingBody} />
         </Card>
       ) : (
         <View style={adminStyles.list}>
@@ -133,14 +140,14 @@ export default function AdminPayouts() {
                 <AdminStatus status={item.status} />
               </View>
               <View style={adminStyles.divider} />
-              <Field label="Order" value={item.order_id || '—'} />
-              <Field label="Delivery" value={item.job_status ? humanize(item.job_status) : '—'} />
-              <Field label="Partner area" value={item.partner_area || '—'} />
-              <Field label="Vehicle" value={item.vehicle_number || '—'} />
-              <Field label="Drop area" value={item.drop_area || '—'} />
-              <Field label="PIN" value={item.drop_pin || '—'} />
+              <Field label={w.order} value={item.order_id || '—'} />
+              <Field label={w.delivery} value={item.job_status ? statusName(item.job_status) : '—'} />
+              <Field label={w.partnerArea} value={item.partner_area || '—'} />
+              <Field label={w.vehicle} value={item.vehicle_number || '—'} />
+              <Field label={w.dropArea} value={item.drop_area || '—'} />
+              <Field label={w.pin} value={item.drop_pin || '—'} />
               <Button
-                label="Mark paid"
+                label={w.markPaid}
                 icon="cash-outline"
                 size="sm"
                 fullWidth
@@ -154,9 +161,9 @@ export default function AdminPayouts() {
         </View>
       )}
 
-      <SectionHeader title="Recent paid payouts" />
+      <SectionHeader title={w.recentPaid} />
       {paid.length === 0 ? (
-        <SoftEmpty text="No paid payouts yet." />
+        <SoftEmpty text={w.noPaid} />
       ) : (
         <Card padded={false}>
           {paid.slice(0, 10).map((item, idx) => (
