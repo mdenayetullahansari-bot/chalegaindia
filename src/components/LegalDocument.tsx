@@ -2,9 +2,14 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { LAST_UPDATED, LEGAL_CONTACT, LegalSection } from '@/lib/legal';
+import { useT } from '@/lib/i18n';
 import { AppText, Card, Screen, ScreenHeader, space } from '@/ui';
 
-/** Shows the privacy policy or terms. Readable signed out, and on the web. */
+/**
+ * Shows the privacy policy or terms. Readable signed out, and on the web.
+ * The policy text itself stays in English (it needs legal review before it is
+ * translated); other languages show a note that the English version applies.
+ */
 export function LegalDocument({
   title,
   subtitle,
@@ -14,6 +19,7 @@ export function LegalDocument({
   subtitle: string;
   sections: LegalSection[];
 }) {
+  const w = useT().legal;
   const missingContact = !LEGAL_CONTACT.operator || !LEGAL_CONTACT.email;
 
   return (
@@ -25,6 +31,14 @@ export function LegalDocument({
         <AppText variant="caption" tone="danger" style={styles.mb12}>
           Developer note: fill in LEGAL_CONTACT in src/lib/legal.ts before release.
         </AppText>
+      ) : null}
+
+      {w.englishOnly ? (
+        <Card variant="muted" style={styles.mb12}>
+          <AppText variant="caption" tone="muted">
+            {w.englishOnly}
+          </AppText>
+        </Card>
       ) : null}
 
       {sections.map((section) => (
@@ -52,7 +66,7 @@ export function LegalDocument({
       ))}
 
       <AppText variant="caption" tone="subtle" align="center" style={styles.footer}>
-        Last updated {LAST_UPDATED}
+        {w.lastUpdated(LAST_UPDATED)}
       </AppText>
     </Screen>
   );
