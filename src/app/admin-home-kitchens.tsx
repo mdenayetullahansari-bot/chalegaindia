@@ -17,10 +17,17 @@ import {
   AdminHomeKitchenOrder,
 } from '@/services/adminHomeKitchenService';
 import { confirmAction, notify, promptText } from '@/components/admin/adminDialogs';
+import { getStrings, useT } from '@/lib/i18n';
 import { AdminIntro, AdminStatus, Field, SoftEmpty, adminStyles, humanize, money } from '@/components/admin/AdminParts';
 import { AppText, Button, Card, ErrorState, LoadingState, Screen, ScreenHeader, SectionHeader, Stat, StatusPill, radius, space, tones } from '@/ui';
 
+/** Text for messages from handlers, read when they show. */
+const ak = () => getStrings().adminKitchens;
+
 export default function AdminHomeKitchens() {
+  const t = useT();
+  const w = t.adminKitchens;
+  const statusName = (s: string) => t.adminShared.status[s] ?? humanize(s);
   const [k, setK] = useState<AdminKitchen[]>([]);
   const [i, setI] = useState<AdminKitchenItem[]>([]);
   const [o, setO] = useState<AdminHomeKitchenOrder[]>([]);
@@ -36,7 +43,7 @@ export default function AdminHomeKitchens() {
       setI(b);
       setO(c);
     } catch (e: any) {
-      setError(e?.message || 'Could not load Home Kitchens');
+      setError(e?.message || ak().loadFailed);
     } finally {
       setLoading(false);
     }
@@ -52,17 +59,17 @@ export default function AdminHomeKitchens() {
       await reviewHomeKitchenFssai(x.id, 'verified');
       await load();
     } catch (e: any) {
-      notify(e?.message || 'Could not verify FSSAI');
+      notify(e?.message || ak().verifyFssaiFailed);
     }
   };
   const rejectFssai = async (x: AdminKitchen) => {
-    const r = await promptText('Reason for FSSAI rejection?');
+    const r = await promptText(ak().fssaiPrompt);
     if (r === null) return;
     try {
       await reviewHomeKitchenFssai(x.id, 'rejected', r || 'FSSAI verification failed');
       await load();
     } catch (e: any) {
-      notify(e?.message || 'Could not reject FSSAI');
+      notify(e?.message || ak().rejectFssaiFailed);
     }
   };
   const verifyHygiene = async (x: AdminKitchen) => {
@@ -70,99 +77,99 @@ export default function AdminHomeKitchens() {
       await reviewHomeKitchenHygiene(x.id, 'verified');
       await load();
     } catch (e: any) {
-      notify(e?.message || 'Could not verify hygiene');
+      notify(e?.message || ak().verifyHygieneFailed);
     }
   };
   const rejectHygiene = async (x: AdminKitchen) => {
-    const r = await promptText('Reason for hygiene rejection?');
+    const r = await promptText(ak().hygienePrompt);
     if (r === null) return;
     try {
       await reviewHomeKitchenHygiene(x.id, 'rejected', r || 'Hygiene verification failed');
       await load();
     } catch (e: any) {
-      notify(e?.message || 'Could not reject hygiene');
+      notify(e?.message || ak().rejectHygieneFailed);
     }
   };
   const approve = async (x: AdminKitchen) => {
     if (x.fssai_status !== 'verified' || x.hygiene_status !== 'verified') {
-      notify('Verify both FSSAI and hygiene before approving this kitchen.');
+      notify(ak().verifyBoth);
       return;
     }
-    if (!(await confirmAction('Approve this kitchen and allow orders?', 'Approve'))) return;
+    if (!(await confirmAction(ak().approveConfirm, ak().approve))) return;
     try {
       await setAdminHomeKitchenStatus(x.id, 'approved');
       await load();
     } catch (e: any) {
-      notify(e?.message || 'Could not approve kitchen');
+      notify(e?.message || ak().approveFailed);
     }
   };
   const reject = async (x: AdminKitchen) => {
-    if (!(await confirmAction('Reject this kitchen?', 'Reject'))) return;
+    if (!(await confirmAction(ak().rejectConfirm, ak().reject))) return;
     try {
       await setAdminHomeKitchenStatus(x.id, 'rejected', x.fssai_status, x.hygiene_status);
       await load();
     } catch (e: any) {
-      notify(e?.message || 'Could not reject kitchen');
+      notify(e?.message || ak().rejectFailed);
     }
   };
   const approveItem = async (x: AdminKitchenItem) => {
-    if (!(await confirmAction('Approve this menu item?', 'Approve'))) return;
+    if (!(await confirmAction(ak().approveItemConfirm, ak().approve))) return;
     try {
       await setAdminHomeKitchenItemStatus(x.id, 'approved');
       await load();
     } catch (e: any) {
-      notify(e?.message || 'Could not approve item');
+      notify(e?.message || ak().approveItemFailed);
     }
   };
   const collectCod = async (x: AdminHomeKitchenOrder) => {
-    if (!(await confirmAction(`Collect ₹${Number(x.total).toLocaleString('en-IN')} COD payment from the customer?`, 'Collected'))) return;
+    if (!(await confirmAction(ak().codConfirm(Number(x.total).toLocaleString('en-IN')), ak().collected))) return;
     try {
       await collectHomeKitchenCodPayment(x.order_id);
       await load();
     } catch (e: any) {
-      notify(e?.message || 'Could not collect COD payment');
+      notify(e?.message || ak().codFailed);
     }
   };
   const complete = async (x: AdminHomeKitchenOrder) => {
-    if (!(await confirmAction('Complete this order after COD payment has been collected?', 'Complete'))) return;
+    if (!(await confirmAction(ak().completeConfirm, ak().complete))) return;
     try {
       await setAdminHomeKitchenOrderStatus(x.order_id, 'completed');
       await load();
     } catch (e: any) {
-      notify(e?.message || 'Could not complete order');
+      notify(e?.message || ak().completeFailed);
     }
   };
 
-  const header = <ScreenHeader title="Home kitchens" subtitle="Admin" fallbackHref="/admin" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/admin" />;
 
   if (loading && k.length === 0 && o.length === 0 && i.length === 0) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading Home Kitchens…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
 
   return (
     <Screen edges={['top', 'bottom']} header={header} refreshing={false} onRefresh={load}>
-      <AdminIntro eyebrow="Community commerce" title="Home kitchen control" subtitle="Verify kitchens and menu items before customers can order." />
+      <AdminIntro eyebrow={w.eyebrow} title={w.introTitle} subtitle={w.introSub} />
 
       {error ? (
         <Card>
-          <ErrorState title="Couldn’t load Home Kitchens" message={error} onRetry={load} />
+          <ErrorState title={w.loadError} message={error} onRetry={load} />
         </Card>
       ) : (
         <>
           <View style={adminStyles.statRow}>
-            <Stat label="Kitchens" icon="restaurant" tone="points" value={String(k.length)} />
-            <Stat label="Kitchen review" icon="time" tone="warning" value={String(k.filter((x) => x.status === 'pending').length)} />
-            <Stat label="Menu review" icon="list" tone="warning" value={String(i.filter((x) => x.status === 'pending').length)} />
+            <Stat label={w.kitchens} icon="restaurant" tone="points" value={String(k.length)} />
+            <Stat label={w.kitchenReview} icon="time" tone="warning" value={String(k.filter((x) => x.status === 'pending').length)} />
+            <Stat label={w.menuReview} icon="list" tone="warning" value={String(i.filter((x) => x.status === 'pending').length)} />
           </View>
 
           {/* Kitchens */}
-          <SectionHeader title="Kitchens" />
+          <SectionHeader title={w.kitchens} />
           {k.length === 0 ? (
-            <SoftEmpty text="No Home Kitchen applications." />
+            <SoftEmpty text={w.noKitchens} />
           ) : (
             <View style={adminStyles.list}>
               {k.map((x) => (
@@ -171,37 +178,37 @@ export default function AdminHomeKitchens() {
                     <View style={adminStyles.flex}>
                       <AppText variant="subheading">{x.kitchen_name}</AppText>
                       <AppText variant="caption" tone="muted">
-                        {x.display_name} · {x.locality || 'Kolkata'} · {x.item_count} menu items
-                        {x.women_led ? ' · Women-led' : ''}
+                        {x.display_name} · {x.locality || 'Kolkata'} · {w.menuItemCount(x.item_count)}
+                        {x.women_led ? w.womenLed : ''}
                       </AppText>
                     </View>
                     <AdminStatus status={x.status} />
                   </View>
                   <View style={styles.checks}>
-                    <StatusPill label={`FSSAI: ${humanize(x.fssai_status)}`} tone={x.fssai_status === 'verified' ? 'success' : x.fssai_status === 'rejected' ? 'danger' : 'warning'} />
-                    <StatusPill label={`Hygiene: ${humanize(x.hygiene_status)}`} tone={x.hygiene_status === 'verified' ? 'success' : x.hygiene_status === 'rejected' ? 'danger' : 'warning'} />
+                    <StatusPill label={w.fssaiPill(statusName(x.fssai_status))} tone={x.fssai_status === 'verified' ? 'success' : x.fssai_status === 'rejected' ? 'danger' : 'warning'} />
+                    <StatusPill label={w.hygienePill(statusName(x.hygiene_status))} tone={x.hygiene_status === 'verified' ? 'success' : x.hygiene_status === 'rejected' ? 'danger' : 'warning'} />
                   </View>
-                  {x.fssai_number ? <Field label="FSSAI number" value={x.fssai_number} /> : null}
-                  {x.fssai_document_ref ? <Field label="Document ref" value="Added" /> : null}
+                  {x.fssai_number ? <Field label={w.fssaiNumber} value={x.fssai_number} /> : null}
+                  {x.fssai_document_ref ? <Field label={w.documentRef} value={w.added} /> : null}
 
                   {x.status !== 'rejected' ? (
                     <View style={adminStyles.actions}>
                       {x.fssai_status !== 'verified' ? (
                         <>
-                          <Button label="Verify FSSAI" size="sm" icon="shield-checkmark" onPress={() => verifyFssai(x)} />
-                          <Button label="Reject FSSAI" size="sm" variant="secondary" onPress={() => rejectFssai(x)} />
+                          <Button label={w.verifyFssai} size="sm" icon="shield-checkmark" onPress={() => verifyFssai(x)} />
+                          <Button label={w.rejectFssai} size="sm" variant="secondary" onPress={() => rejectFssai(x)} />
                         </>
                       ) : null}
                       {x.hygiene_status !== 'verified' ? (
                         <>
-                          <Button label="Verify hygiene" size="sm" icon="sparkles" onPress={() => verifyHygiene(x)} />
-                          <Button label="Reject hygiene" size="sm" variant="secondary" onPress={() => rejectHygiene(x)} />
+                          <Button label={w.verifyHygiene} size="sm" icon="sparkles" onPress={() => verifyHygiene(x)} />
+                          <Button label={w.rejectHygiene} size="sm" variant="secondary" onPress={() => rejectHygiene(x)} />
                         </>
                       ) : null}
                       {x.status !== 'approved' && x.fssai_status === 'verified' && x.hygiene_status === 'verified' ? (
-                        <Button label="Approve kitchen" size="sm" icon="checkmark" onPress={() => approve(x)} />
+                        <Button label={w.approveKitchen} size="sm" icon="checkmark" onPress={() => approve(x)} />
                       ) : null}
-                      {x.status === 'pending' ? <Button label="Reject kitchen" size="sm" variant="danger" onPress={() => reject(x)} /> : null}
+                      {x.status === 'pending' ? <Button label={w.rejectKitchen} size="sm" variant="danger" onPress={() => reject(x)} /> : null}
                     </View>
                   ) : null}
                 </Card>
@@ -210,9 +217,9 @@ export default function AdminHomeKitchens() {
           )}
 
           {/* Orders */}
-          <SectionHeader title="Kitchen orders" />
+          <SectionHeader title={w.ordersTitle} />
           {o.length === 0 ? (
-            <SoftEmpty text="No Home Kitchen orders." />
+            <SoftEmpty text={w.noOrders} />
           ) : (
             <View style={adminStyles.list}>
               {o.map((x) => (
@@ -229,27 +236,27 @@ export default function AdminHomeKitchens() {
                     <AdminStatus status={x.status} />
                   </View>
                   <View style={adminStyles.divider} />
-                  <Field label="Customer" value={x.customer_name} />
-                  <Field label="Area" value={x.delivery_area || 'Kolkata'} />
-                  <Field label="Total" value={money(Number(x.total))} />
-                  <Field label="Payment" value={`${x.payment_method.toUpperCase()} · ${humanize(x.payment_status)}`} />
+                  <Field label={w.customer} value={x.customer_name} />
+                  <Field label={w.area} value={x.delivery_area || 'Kolkata'} />
+                  <Field label={w.total} value={money(Number(x.total))} />
+                  <Field label={w.payment} value={`${x.payment_method.toUpperCase()} · ${statusName(x.payment_status)}`} />
 
                   {x.status === 'ready' ? (
                     <View style={[styles.note, { backgroundColor: tones.info.bg }]}>
                       <Ionicons name="bicycle" size={16} color={tones.info.fg} />
                       <AppText variant="caption" style={adminStyles.flex}>
-                        Delivery network active, waiting for a partner.
+                        {w.waitingPartner}
                       </AppText>
                     </View>
                   ) : x.status === 'delivered' && x.payment_status !== 'collected' ? (
-                    <Button label={`Collect COD ${money(Number(x.total))}`} size="sm" icon="cash-outline" fullWidth onPress={() => collectCod(x)} style={styles.mt12} />
+                    <Button label={w.collectCod(money(Number(x.total)))} size="sm" icon="cash-outline" fullWidth onPress={() => collectCod(x)} style={styles.mt12} />
                   ) : x.status === 'delivered' && x.payment_status === 'collected' ? (
-                    <Button label="Mark completed" size="sm" icon="checkmark-done" fullWidth onPress={() => complete(x)} style={styles.mt12} />
+                    <Button label={w.markCompleted} size="sm" icon="checkmark-done" fullWidth onPress={() => complete(x)} style={styles.mt12} />
                   ) : x.status === 'completed' && x.payment_status !== 'collected' ? (
                     <View style={[styles.note, { backgroundColor: tones.warning.bg }]}>
                       <Ionicons name="warning" size={16} color={tones.warning.fg} />
                       <AppText variant="caption" style={adminStyles.flex}>
-                        Completed, but payment is still {humanize(x.payment_status).toLowerCase()}. Please review.
+                        {w.unpaidWarning(t.adminShared.status[x.payment_status] ?? humanize(x.payment_status).toLowerCase())}
                       </AppText>
                     </View>
                   ) : null}
@@ -259,9 +266,9 @@ export default function AdminHomeKitchens() {
           )}
 
           {/* Menu */}
-          <SectionHeader title="Menu items" />
+          <SectionHeader title={w.menuTitle} />
           {i.length === 0 ? (
-            <SoftEmpty text="No menu items awaiting review." />
+            <SoftEmpty text={w.noItems} />
           ) : (
             <View style={adminStyles.list}>
               {i.map((x) => (
@@ -271,13 +278,13 @@ export default function AdminHomeKitchens() {
                     <View style={adminStyles.flex}>
                       <AppText variant="bodyStrong">{x.title}</AppText>
                       <AppText variant="caption" tone="muted">
-                        {x.kitchen_name} · {money(Number(x.price))} / {x.unit} · {x.quantity_available} available
+                        {x.kitchen_name} · {money(Number(x.price))} / {x.unit} · {w.available(x.quantity_available)}
                       </AppText>
                     </View>
                     <AdminStatus status={x.status} />
                   </View>
                   {x.status === 'pending' ? (
-                    <Button label="Approve menu item" size="sm" icon="checkmark" fullWidth onPress={() => approveItem(x)} style={styles.mt12} />
+                    <Button label={w.approveItem} size="sm" icon="checkmark" fullWidth onPress={() => approveItem(x)} style={styles.mt12} />
                   ) : null}
                 </Card>
               ))}
