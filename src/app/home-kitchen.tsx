@@ -1,5 +1,6 @@
 import {getApprovedKitchenItems,getHomeKitchenPricing,HomeKitchenItem,kitchenOrderId}from'@/services/homeKitchenService';
 import {supabase}from'@/lib/supabase';
+import { getStrings, useT } from '@/lib/i18n';
 import {useLocalSearchParams,useRouter}from'expo-router';
 import React,{useEffect,useState}from'react';
 import { Alert, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
@@ -22,28 +23,34 @@ import {
   space,
 } from '@/ui';
 
-// --- Kitchen load, pricing and order logic (next 5 lines) is unchanged. ---
+/** Text for alerts and errors, read when they happen. */
+const ks = () => getStrings().kitchen;
+
+// --- Kitchen load, pricing and order logic (next 5 lines) is unchanged apart from text. ---
 export default function HomeKitchen(){
  const router=useRouter();const{kitchenId}=useLocalSearchParams<{kitchenId?:string}>();const[k,setK]=useState<any>(null);const[items,setItems]=useState<HomeKitchenItem[]>([]);const[feeRate,setFeeRate]=useState(0);const[completedOrders,setCompletedOrders]=useState(0);const[selected,setSelected]=useState<HomeKitchenItem|null>(null);const[qty,setQty]=useState('1');const[name,setName]=useState('');const[phone,setPhone]=useState('');const[address,setAddress]=useState('');const[area,setArea]=useState('');const[pin,setPin]=useState('');const[saving,setSaving]=useState(false);const[orderError,setOrderError]=useState('');
- useEffect(()=>{(async()=>{if(!kitchenId)return;const[a,b]=await Promise.all([supabase.from('chalega_home_kitchens').select('*').eq('id',kitchenId).eq('status','approved').eq('accepting_orders',true).maybeSingle(),getApprovedKitchenItems(kitchenId)]);if(a.error||!a.data){Alert.alert('Home Kitchen','This kitchen is not available right now.');router.back();return;}setK(a.data);setItems(b);try{const p=await getHomeKitchenPricing(kitchenId);setFeeRate(p.feeRate);setCompletedOrders(p.completedOrders)}catch{setFeeRate(0);setCompletedOrders(0)}})()},[kitchenId]);
+ useEffect(()=>{(async()=>{if(!kitchenId)return;const[a,b]=await Promise.all([supabase.from('chalega_home_kitchens').select('*').eq('id',kitchenId).eq('status','approved').eq('accepting_orders',true).maybeSingle(),getApprovedKitchenItems(kitchenId)]);if(a.error||!a.data){Alert.alert(ks().title,ks().unavailable);router.back();return;}setK(a.data);setItems(b);try{const p=await getHomeKitchenPricing(kitchenId);setFeeRate(p.feeRate);setCompletedOrders(p.completedOrders)}catch{setFeeRate(0);setCompletedOrders(0)}})()},[kitchenId]);
  const n=Math.max(1,Math.min(50,Number.parseInt(qty,10)||1));const subtotal=selected?Number(selected.price)*n:0;const platformFee=Math.round(subtotal*feeRate)/100;const delivery=subtotal>=499?0:subtotal>=299?29:49;const customerTotal=subtotal+platformFee+delivery;
- const order=async()=>{if(!selected)return;setOrderError('');if(!name.trim()||!phone.trim()||!address.trim()){setOrderError('Name, phone and full delivery address are required.');return;}if(phone.replace(/\D/g,'').length!==10){setOrderError('Please enter a valid 10-digit mobile number.');return;}if(pin.trim()&&pin.trim().length!==6){setOrderError('Please enter a valid 6-digit PIN code.');return;}setSaving(true);try{const{data:{session}}=await supabase.auth.getSession();if(!session){throw new Error('Your Chalega session has expired. Please sign in again before placing this order.');}const publicOrderId=kitchenOrderId();const{data,error}=await supabase.rpc('create_chalega_home_kitchen_order',{p_order_id:publicOrderId,p_item_id:selected.id,p_quantity:n,p_customer_name:name.trim(),p_customer_phone:phone.trim(),p_delivery_address:address.trim(),p_delivery_area:area.trim(),p_delivery_pin:pin.trim()||null});if(error){console.error('Home Kitchen order RPC error:',error);throw new Error(error.message||'The Home Kitchen order could not be created.');}if(!data||!Array.isArray(data)||!data[0]?.order_id){console.error('Home Kitchen order RPC returned unexpected data:',data);throw new Error('The server did not return a valid order confirmation. No order was confirmed.');}const o=data[0];setSelected(null);router.replace({pathname:'/order-confirmed',params:{orderId:o.order_id,name:name.trim(),total:String(o.total)}})}catch(e:any){const message=e?.message||'Please try again.';console.error('Home Kitchen checkout failed:',e);setOrderError(message);}finally{setSaving(false)}};
+ const order=async()=>{if(!selected)return;setOrderError('');if(!name.trim()||!phone.trim()||!address.trim()){setOrderError(ks().errRequired);return;}if(phone.replace(/\D/g,'').length!==10){setOrderError(ks().errPhone);return;}if(pin.trim()&&pin.trim().length!==6){setOrderError(ks().errPin);return;}setSaving(true);try{const{data:{session}}=await supabase.auth.getSession();if(!session){throw new Error(ks().errSession);}const publicOrderId=kitchenOrderId();const{data,error}=await supabase.rpc('create_chalega_home_kitchen_order',{p_order_id:publicOrderId,p_item_id:selected.id,p_quantity:n,p_customer_name:name.trim(),p_customer_phone:phone.trim(),p_delivery_address:address.trim(),p_delivery_area:area.trim(),p_delivery_pin:pin.trim()||null});if(error){console.error('Home Kitchen order RPC error:',error);throw new Error(error.message||ks().errFailed);}if(!data||!Array.isArray(data)||!data[0]?.order_id){console.error('Home Kitchen order RPC returned unexpected data:',data);throw new Error(ks().errBadData);}const o=data[0];setSelected(null);router.replace({pathname:'/order-confirmed',params:{orderId:o.order_id,name:name.trim(),total:String(o.total)}})}catch(e:any){const message=e?.message||ks().tryAgain;console.error('Home Kitchen checkout failed:',e);setOrderError(message);}finally{setSaving(false)}};
 
   /* ---------------------------------------------------------------- */
   /* UI — presentation only.                                          */
   /* ---------------------------------------------------------------- */
 
   const rupees = (v: number) => `₹${v.toLocaleString('en-IN')}`;
+  // Hooks cannot follow the early returns below, so read the strings here.
+  const t = useT();
+  const w = t.kitchen;
 
   if (!kitchenId) {
     return (
-      <Screen edges={['top', 'bottom']} header={<ScreenHeader title="Home Kitchen" fallbackHref="/home-kitchens" />}>
+      <Screen edges={['top', 'bottom']} header={<ScreenHeader title={w.title} fallbackHref="/home-kitchens" />}>
         <Card>
           <EmptyState
             icon="restaurant-outline"
-            title="No kitchen selected"
-            message="Choose a kitchen from Home Kitchens to see its menu."
-            actionLabel="Browse Home Kitchens"
+            title={w.noneTitle}
+            message={w.noneBody}
+            actionLabel={w.browse}
             onAction={() => router.replace('/home-kitchens')}
           />
         </Card>
@@ -53,8 +60,8 @@ export default function HomeKitchen(){
 
   if (!k) {
     return (
-      <Screen edges={['top', 'bottom']} header={<ScreenHeader title="Home Kitchen" fallbackHref="/home-kitchens" />} scroll={false}>
-        <LoadingState label="Loading kitchen…" />
+      <Screen edges={['top', 'bottom']} header={<ScreenHeader title={w.title} fallbackHref="/home-kitchens" />} scroll={false}>
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -66,19 +73,19 @@ export default function HomeKitchen(){
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Screen
           edges={['top', 'bottom']}
-          header={<ScreenHeader title="Your order" subtitle={k.kitchen_name} onBack={() => setSelected(null)} />}
+          header={<ScreenHeader title={w.yourOrder} subtitle={k.kitchen_name} onBack={() => setSelected(null)} />}
           footer={
             <View style={styles.footerBar}>
               <View style={styles.flex}>
                 <AppText variant="caption" tone="muted">
-                  You pay on delivery
+                  {w.payOnDelivery}
                 </AppText>
                 <AppText variant="heading" style={styles.tabular}>
                   {rupees(customerTotal)}
                 </AppText>
               </View>
               <Button
-                label={saving ? 'Placing…' : 'Place order'}
+                label={saving ? w.placing : w.place}
                 icon="checkmark"
                 loading={saving}
                 disabled={saving}
@@ -101,7 +108,7 @@ export default function HomeKitchen(){
             </View>
             <View style={styles.qtyRow}>
               <AppText variant="bodyStrong" style={styles.flex}>
-                Quantity
+                {w.quantity}
               </AppText>
               <QuantityStepper
                 value={n}
@@ -115,41 +122,37 @@ export default function HomeKitchen(){
           </Card>
 
           <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-            Delivery details
+            {w.deliverySection}
           </AppText>
           <Card>
-            <TextField label="Full name" value={name} onChangeText={setName} placeholder="Your full name" autoComplete="name" editable={!saving} />
-            <TextField label="Mobile number" value={phone} onChangeText={setPhone} placeholder="10-digit mobile number" keyboardType="phone-pad" autoComplete="tel" editable={!saving} />
-            <TextField label="Delivery address" value={address} onChangeText={setAddress} placeholder="House / flat / street" multiline editable={!saving} />
+            <TextField label={w.fullName} value={name} onChangeText={setName} placeholder={w.fullNamePh} autoComplete="name" editable={!saving} />
+            <TextField label={w.mobile} value={phone} onChangeText={setPhone} placeholder={w.mobilePh} keyboardType="phone-pad" autoComplete="tel" editable={!saving} />
+            <TextField label={w.address} value={address} onChangeText={setAddress} placeholder={w.addressPh} multiline editable={!saving} />
             <View style={styles.twoCol}>
               <View style={styles.flex}>
-                <TextField label="Area / locality" value={area} onChangeText={setArea} placeholder="Area" editable={!saving} />
+                <TextField label={w.area} value={area} onChangeText={setArea} placeholder={w.areaPh} editable={!saving} />
               </View>
               <View style={styles.pinCol}>
-                <TextField label="PIN (optional)" value={pin} onChangeText={setPin} placeholder="6 digits" keyboardType="number-pad" maxLength={6} editable={!saving} />
+                <TextField label={w.pin} value={pin} onChangeText={setPin} placeholder={w.pinPh} keyboardType="number-pad" maxLength={6} editable={!saving} />
               </View>
             </View>
           </Card>
 
           <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-            Price breakdown
+            {w.breakdown}
           </AppText>
           <Card>
-            <PriceRow label="Food price" value={rupees(subtotal)} />
-            <PriceRow label={`Chalega marketplace fee (${feeRate}%)`} value={rupees(platformFee)} />
-            <PriceRow label="Delivery" value={rupees(delivery)} />
+            <PriceRow label={w.food} value={rupees(subtotal)} />
+            <PriceRow label={w.fee(feeRate)} value={rupees(platformFee)} />
+            <PriceRow label={w.delivery} value={rupees(delivery)} />
             <View style={styles.divider} />
-            <PriceRow label="You pay" value={rupees(customerTotal)} strong />
+            <PriceRow label={w.youPay} value={rupees(customerTotal)} strong />
             <AppText variant="caption" tone="muted" style={styles.mt8}>
-              {feeRate === 0
-                ? 'Launch benefit: 0% Chalega fee for this kitchen’s first 30 completed orders.'
-                : feeRate === 5
-                  ? 'Growth tier: 5% Chalega fee until this kitchen completes 100 orders.'
-                  : 'Standard tier: 8% Chalega community marketplace fee.'}{' '}
-              The kitchen keeps its full food price of {rupees(subtotal)}.
+              {feeRate === 0 ? w.tierLaunch : feeRate === 5 ? w.tierGrowth : w.tierStandard}{' '}
+              {w.keepsFull(rupees(subtotal))}
             </AppText>
             <AppText variant="caption" tone="subtle" style={styles.mt4}>
-              The final amount is confirmed by our server when your order is created.
+              {w.serverNote}
             </AppText>
           </Card>
 
@@ -157,8 +160,8 @@ export default function HomeKitchen(){
             <View style={styles.mt16}>
               <ErrorState
                 compact
-                title="Order not placed"
-                message={`${orderError} Your order was not confirmed.`}
+                title={w.notPlaced}
+                message={w.notConfirmed(orderError)}
               />
             </View>
           ) : null}
@@ -169,31 +172,31 @@ export default function HomeKitchen(){
 
   /* ---------------- Menu ---------------- */
   return (
-    <Screen edges={['top', 'bottom']} header={<ScreenHeader title={k.kitchen_name} subtitle="Home Kitchen" fallbackHref="/home-kitchens" />}>
+    <Screen edges={['top', 'bottom']} header={<ScreenHeader title={k.kitchen_name} subtitle={w.title} fallbackHref="/home-kitchens" />}>
       <Card variant="hero" style={styles.hero}>
         <AppText variant="title" tone="onDark">
           {k.kitchen_name}
         </AppText>
         <AppText variant="caption" tone="onDarkMuted" style={styles.mt4}>
-          {k.locality || 'Kolkata'} · {k.cuisine_types?.join(' · ') || 'Home food'}
+          {k.locality || t.kitchens.kolkata} · {k.cuisine_types?.map((c: string) => t.kitchenSell.cuisines[c] ?? c).join(' · ') || t.kitchens.homeFood}
         </AppText>
         <AppText tone="onDarkMuted" style={styles.mt8}>
-          {k.bio || 'Fresh home-cooked food for the community.'}
+          {k.bio || w.bioFallback}
         </AppText>
         <View style={styles.badges}>
-          <Badge icon="checkmark-circle" label="Verified" />
-          {k.women_led ? <Badge icon="woman" label="Women-led" /> : null}
-          <Badge icon="shield-checkmark" label={`FSSAI ${String(k.fssai_status).replace(/_/g, ' ')}`} />
+          <Badge icon="checkmark-circle" label={t.kitchens.verified} />
+          {k.women_led ? <Badge icon="woman" label={t.kitchens.womenLed} /> : null}
+          <Badge icon="shield-checkmark" label={w.fssai(t.kitchens.fssaiStatus[String(k.fssai_status)] ?? String(k.fssai_status).replace(/_/g, ' '))} />
         </View>
       </Card>
 
       <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-        Today’s menu
+        {w.menu}
       </AppText>
 
       {items.length === 0 ? (
         <Card>
-          <EmptyState icon="time-outline" title="The menu is being prepared" message="Please check again later." />
+          <EmptyState icon="time-outline" title={w.menuEmptyTitle} message={w.menuEmptyBody} />
         </Card>
       ) : (
         <View style={styles.list}>
@@ -223,13 +226,13 @@ export default function HomeKitchen(){
                   </AppText>
                   <View style={styles.mt4}>
                     <StatusPill
-                      label={`${i.order_mode === 'preorder' ? 'Pre-order' : 'Made today'} · ${i.quantity_available} left`}
+                      label={w.left(i.order_mode === 'preorder' ? w.preorder : w.madeToday, i.quantity_available)}
                       tone={i.order_mode === 'preorder' ? 'info' : 'points'}
                     />
                   </View>
                 </View>
                 <Button
-                  label="Order"
+                  label={w.order}
                   size="sm"
                   icon="arrow-forward"
                   iconPosition="right"

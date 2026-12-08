@@ -1,5 +1,7 @@
 import {addHomeKitchenItem,getMyHomeKitchen,getMyHomeKitchenItems,getMyHomeKitchenOrders,updateMyHomeKitchenOrderStatus,submitMyHomeKitchenCompliance,setMyHomeKitchenAcceptingOrders,setMyHomeKitchenItemInventory,getMyHomeKitchenDashboard,HomeKitchen,HomeKitchenItem,saveHomeKitchen}from'@/services/homeKitchenService';
 import {useRouter}from'expo-router';
+import { getStrings, useT } from '@/lib/i18n';
+import { orderStatusWord } from '@/lib/i18n/orderWords';
 import React,{useCallback,useEffect,useState}from'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -21,7 +23,10 @@ import {
 } from '@/ui';
 import type { Tone } from '@/ui';
 
-// --- Seller logic below (CUISINES → add) is unchanged. ---
+/** Alert text, read when the alert shows. */
+const al = () => getStrings().kitchenSell.alerts;
+
+// --- Seller logic below (CUISINES → add) is unchanged apart from text. CUISINES are stored values. ---
 const CUISINES=['Bengali','North Indian','Mughlai','Punjabi','South Indian','Healthy','Vegetarian','Baking','Snacks'];
 export default function HomeKitchenSell(){
  const router=useRouter();const[k,setK]=useState<HomeKitchen|null>(null);const[items,setItems]=useState<HomeKitchenItem[]>([]);const[orders,setOrders]=useState<any[]>([]);const[loading,setLoading]=useState(true);const[saving,setSaving]=useState(false);const[dash,setDash]=useState<any>(null);
@@ -29,17 +34,20 @@ export default function HomeKitchenSell(){
  const[title,setTitle]=useState('');const[desc,setDesc]=useState('');const[price,setPrice]=useState('');const[qty,setQty]=useState('');const[emoji,setEmoji]=useState('🍛');const[unit,setUnit]=useState('plate');const[fssaiRef,setFssaiRef]=useState('');const[fssaiDate,setFssaiDate]=useState('');const[hygieneNotes,setHygieneNotes]=useState('');
  const load=useCallback(async()=>{setLoading(true);try{const x=await getMyHomeKitchen();setK(x);if(x){setKitchenName(x.kitchen_name);setDisplayName(x.display_name);setLocality(x.locality||'');setBio(x.bio||'');setFssai(x.fssai_number||'');setFssaiRef(x.fssai_document_ref||'');setFssaiDate(x.fssai_valid_until||'');setHygieneNotes(x.hygiene_notes||'');setWomen(x.women_led);setCuisines(x.cuisine_types||[]);setItems(await getMyHomeKitchenItems(x.id));setOrders(await getMyHomeKitchenOrders(x.id));setDash(await getMyHomeKitchenDashboard())}}catch(e){console.log(e)}finally{setLoading(false)}},[]);
  useEffect(()=>{load()},[load]);
- const save=async()=>{if(!kitchenName.trim()||!displayName.trim()||!locality.trim()||cuisines.length===0){Alert.alert('Complete your kitchen','Kitchen name, your name, locality and at least one cuisine are required.');return;}setSaving(true);try{await saveHomeKitchen({kitchen_name:kitchenName.trim(),display_name:displayName.trim(),locality:locality.trim(),bio:bio.trim(),fssai_number:fssai.trim(),fssai_status:fssai.trim()?'pending':'unverified',women_led:women,cuisine_types:cuisines});Alert.alert('Application submitted','Your Home Kitchen is now pending CHALEGA review.');await load()}catch(e:any){Alert.alert('Could not save',e?.message||'Please try again.')}finally{setSaving(false)}};
- const submitCompliance=async()=>{if(!fssai.trim()){Alert.alert('FSSAI required','Enter your FSSAI registration/licence number before submitting.');return;}setSaving(true);try{await submitMyHomeKitchenCompliance({fssaiNumber:fssai.trim(),documentRef:fssaiRef.trim(),validUntil:fssaiDate.trim()||undefined,hygieneNotes:hygieneNotes.trim()||undefined});Alert.alert('Compliance submitted','Your FSSAI and hygiene information is now pending CHALEGA review.');await load()}catch(e:any){Alert.alert('Could not submit compliance',e?.message||'Please try again.')}finally{setSaving(false)}};
- const toggleOrders=async()=>{setSaving(true);try{await setMyHomeKitchenAcceptingOrders(!k?.accepting_orders);await load()}catch(e:any){Alert.alert('Cannot change order status',e?.message||'FSSAI, hygiene and an approved item in stock are required.')}finally{setSaving(false)}};
- const setStock=async(item:HomeKitchenItem,next:number)=>{if(!Number.isInteger(next)||next<0||next>10000)return;setSaving(true);try{await setMyHomeKitchenItemInventory(item.id,next);await load()}catch(e:any){Alert.alert('Could not update stock',e?.message||'Please try again.')}finally{setSaving(false)}};
- const add=async()=>{const p=Number(price),q=Number(qty);if(!k||!title.trim()||!Number.isFinite(p)||p<=0||!Number.isInteger(q)||q<1){Alert.alert('Complete the menu item','Add a name, valid price and whole-number quantity.');return;}setSaving(true);try{await addHomeKitchenItem(k.id,{title,description:desc,emoji,price:p,quantity_available:q,unit});setTitle('');setDesc('');setPrice('');setQty('');Alert.alert('Menu submitted','This item is pending review. It will go live after approval.');await load()}catch(e:any){Alert.alert('Could not add item',e?.message||'Please try again.')}finally{setSaving(false)}};
+ const save=async()=>{if(!kitchenName.trim()||!displayName.trim()||!locality.trim()||cuisines.length===0){Alert.alert(al().completeTitle,al().completeBody);return;}setSaving(true);try{await saveHomeKitchen({kitchen_name:kitchenName.trim(),display_name:displayName.trim(),locality:locality.trim(),bio:bio.trim(),fssai_number:fssai.trim(),fssai_status:fssai.trim()?'pending':'unverified',women_led:women,cuisine_types:cuisines});Alert.alert(al().submittedTitle,al().submittedBody);await load()}catch(e:any){Alert.alert(al().saveFailed,e?.message||al().tryAgain)}finally{setSaving(false)}};
+ const submitCompliance=async()=>{if(!fssai.trim()){Alert.alert(al().fssaiTitle,al().fssaiBody);return;}setSaving(true);try{await submitMyHomeKitchenCompliance({fssaiNumber:fssai.trim(),documentRef:fssaiRef.trim(),validUntil:fssaiDate.trim()||undefined,hygieneNotes:hygieneNotes.trim()||undefined});Alert.alert(al().complianceTitle,al().complianceBody);await load()}catch(e:any){Alert.alert(al().complianceFailed,e?.message||al().tryAgain)}finally{setSaving(false)}};
+ const toggleOrders=async()=>{setSaving(true);try{await setMyHomeKitchenAcceptingOrders(!k?.accepting_orders);await load()}catch(e:any){Alert.alert(al().toggleFailed,e?.message||al().toggleBody)}finally{setSaving(false)}};
+ const setStock=async(item:HomeKitchenItem,next:number)=>{if(!Number.isInteger(next)||next<0||next>10000)return;setSaving(true);try{await setMyHomeKitchenItemInventory(item.id,next);await load()}catch(e:any){Alert.alert(al().stockFailed,e?.message||al().tryAgain)}finally{setSaving(false)}};
+ const add=async()=>{const p=Number(price),q=Number(qty);if(!k||!title.trim()||!Number.isFinite(p)||p<=0||!Number.isInteger(q)||q<1){Alert.alert(al().itemTitle,al().itemBody);return;}setSaving(true);try{await addHomeKitchenItem(k.id,{title,description:desc,emoji,price:p,quantity_available:q,unit});setTitle('');setDesc('');setPrice('');setQty('');Alert.alert(al().menuSubmittedTitle,al().menuSubmittedBody);await load()}catch(e:any){Alert.alert(al().addFailed,e?.message||al().tryAgain)}finally{setSaving(false)}};
 
   /* ---------------------------------------------------------------- */
   /* UI — presentation only. Order status calls are the same as before. */
   /* ---------------------------------------------------------------- */
 
-  const header = <ScreenHeader title="Your Home Kitchen" subtitle="Seller dashboard" fallbackHref="/home-kitchens" />;
+  const t = useT();
+  const w = t.kitchenSell;
+  const statusWord = (s: string) => t.kitchens.kitchenStatus[s] ?? t.kitchens.fssaiStatus[s] ?? s.replace(/_/g, ' ');
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/home-kitchens" />;
   const rupees = (v: unknown) => `₹${Number(v ?? 0).toLocaleString('en-IN')}`;
   const tone = (s: string): Tone =>
     s === 'approved' || s === 'verified' ? 'success' : s === 'rejected' ? 'danger' : s === 'pending' ? 'warning' : 'neutral';
@@ -49,14 +57,14 @@ export default function HomeKitchenSell(){
       await updateMyHomeKitchenOrderStatus(orderId, next);
       await load();
     } catch (e: any) {
-      Alert.alert(failTitle, e?.message || 'Try again');
+      Alert.alert(failTitle, e?.message || al().tryAgainShort);
     }
   };
 
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading your kitchen…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -68,8 +76,7 @@ export default function HomeKitchenSell(){
           <View style={styles.row}>
             <Ionicons name="shield-checkmark" size={22} color={colors.success} />
             <AppText variant="caption" tone="muted" style={styles.flex}>
-              Chalega reviews every kitchen before customers can order. Don’t accept food orders
-              without the required legal permissions.
+              {w.legalNote}
             </AppText>
           </View>
         </Card>
@@ -77,14 +84,14 @@ export default function HomeKitchenSell(){
         {!k ? (
           /* ---------------- Apply ---------------- */
           <>
-            <SectionHeader title="Tell us about your kitchen" />
+            <SectionHeader title={w.applySection} />
             <Card>
-              <TextField label="Kitchen name" value={kitchenName} onChangeText={setKitchenName} placeholder="e.g. Ayesha’s Kitchen" />
-              <TextField label="Your name" value={displayName} onChangeText={setDisplayName} placeholder="Your full name" />
-              <TextField label="Locality" value={locality} onChangeText={setLocality} placeholder="e.g. Entally" />
-              <TextField label="Your food story (optional)" value={bio} onChangeText={setBio} placeholder="What do you love cooking?" multiline />
+              <TextField label={w.kitchenName} value={kitchenName} onChangeText={setKitchenName} placeholder={w.kitchenNamePh} />
+              <TextField label={w.yourName} value={displayName} onChangeText={setDisplayName} placeholder={w.yourNamePh} />
+              <TextField label={w.locality} value={locality} onChangeText={setLocality} placeholder={w.localityPh} />
+              <TextField label={w.story} value={bio} onChangeText={setBio} placeholder={w.storyPh} multiline />
               <AppText variant="caption" style={styles.label}>
-                What do you cook?
+                {w.cookLabel}
               </AppText>
               <View style={styles.chips}>
                 {CUISINES.map((x) => {
@@ -99,13 +106,13 @@ export default function HomeKitchenSell(){
                       style={[styles.chip, on && styles.chipOn]}
                     >
                       <AppText variant="caption" style={[styles.bold, { color: on ? colors.primary : colors.text }]}>
-                        {x}
+                        {w.cuisines[x] ?? x}
                       </AppText>
                     </Pressable>
                   );
                 })}
               </View>
-              <TextField label="FSSAI number (if already registered)" value={fssai} onChangeText={setFssai} placeholder="Registration / licence number" />
+              <TextField label={w.fssaiOpt} value={fssai} onChangeText={setFssai} placeholder={w.fssaiOptPh} />
               <Pressable
                 onPress={() => setWomen((v) => !v)}
                 accessibilityRole="checkbox"
@@ -114,9 +121,9 @@ export default function HomeKitchenSell(){
                 style={[styles.toggle, women && styles.chipOn]}
               >
                 <Ionicons name={women ? 'checkbox' : 'square-outline'} size={20} color={women ? colors.primary : colors.textMuted} />
-                <AppText variant="bodyStrong">Women-led kitchen</AppText>
+                <AppText variant="bodyStrong">{w.womenLed}</AppText>
               </Pressable>
-              <Button label={saving ? 'Submitting…' : 'Submit Home Kitchen'} loading={saving} disabled={saving} fullWidth onPress={save} />
+              <Button label={saving ? w.submitting : w.submitKitchen} loading={saving} disabled={saving} fullWidth onPress={save} />
             </Card>
           </>
         ) : (
@@ -125,22 +132,22 @@ export default function HomeKitchenSell(){
             <Card style={styles.mt16}>
               <AppText variant="title">{k.kitchen_name}</AppText>
               <AppText variant="caption" tone="muted">
-                {k.locality || 'Kolkata'}
+                {k.locality || t.kitchens.kolkata}
               </AppText>
               <View style={styles.pills}>
-                <StatusPill label={`Kitchen: ${k.status}`} tone={tone(k.status)} />
-                <StatusPill label={`FSSAI: ${k.fssai_status}`} tone={tone(k.fssai_status)} />
-                <StatusPill label={`Hygiene: ${k.hygiene_status}`} tone={tone(k.hygiene_status)} />
+                <StatusPill label={w.kitchenPill(statusWord(k.status))} tone={tone(k.status)} />
+                <StatusPill label={w.fssaiPill(statusWord(k.fssai_status))} tone={tone(k.fssai_status)} />
+                <StatusPill label={w.hygienePill(statusWord(k.hygiene_status))} tone={tone(k.hygiene_status)} />
               </View>
               <View style={[styles.row, styles.mt16]}>
                 <View style={styles.flex}>
-                  <AppText variant="bodyStrong">{k.accepting_orders ? 'Open for orders' : 'Not taking orders'}</AppText>
+                  <AppText variant="bodyStrong">{k.accepting_orders ? w.openForOrders : w.notTaking}</AppText>
                   <AppText variant="caption" tone="muted">
-                    Needs FSSAI, hygiene approval and an approved item in stock.
+                    {w.needs}
                   </AppText>
                 </View>
                 <Button
-                  label={k.accepting_orders ? 'Pause' : 'Open'}
+                  label={k.accepting_orders ? w.pause : w.open}
                   size="sm"
                   variant={k.accepting_orders ? 'secondary' : 'primary'}
                   disabled={saving}
@@ -150,24 +157,22 @@ export default function HomeKitchenSell(){
             </Card>
 
             {/* Business */}
-            <SectionHeader title="Your business" />
+            <SectionHeader title={w.business} />
             <View style={styles.grid}>
-              <Metric label="Completed orders" value={String(dash?.completed_orders ?? 0)} />
-              <Metric label="Active orders" value={String(dash?.active_orders ?? 0)} />
-              <Metric label="Food revenue" value={rupees(dash?.food_revenue)} />
-              <Metric label="Est. earnings" value={rupees(dash?.estimated_completed_earnings)} />
+              <Metric label={w.completed} value={String(dash?.completed_orders ?? 0)} />
+              <Metric label={w.active} value={String(dash?.active_orders ?? 0)} />
+              <Metric label={w.revenue} value={rupees(dash?.food_revenue)} />
+              <Metric label={w.earnings} value={rupees(dash?.estimated_completed_earnings)} />
             </View>
             <AppText variant="caption" tone="subtle" style={styles.mt8}>
-              You keep your listed food price. Chalega adds a marketplace fee to the customer’s bill:
-              0% for your first 30 completed orders, 5% for orders 31–100, then 8%. No joining or
-              monthly fee.
+              {w.feeNote}
             </AppText>
 
             {/* Orders */}
-            <SectionHeader title="Customer orders" />
+            <SectionHeader title={w.ordersSection} />
             {orders.length === 0 ? (
               <Card>
-                <EmptyState icon="receipt-outline" title="No customer orders yet" message="New orders will appear here." />
+                <EmptyState icon="receipt-outline" title={w.noOrdersTitle} message={w.noOrdersBody} />
               </Card>
             ) : (
               <View style={styles.list}>
@@ -179,26 +184,26 @@ export default function HomeKitchenSell(){
                           {o.order_id}
                         </AppText>
                         <AppText variant="caption" tone="muted">
-                          {o.customer_name} · {o.delivery_area || 'Kolkata'} · {o.quantity} ×
+                          {o.customer_name} · {o.delivery_area || t.kitchens.kolkata} · {o.quantity} ×
                         </AppText>
                       </View>
-                      <StatusPill label={String(o.status).replace(/_/g, ' ')} tone={o.status === 'pending' ? 'warning' : 'primary'} />
+                      <StatusPill label={orderStatusWord(t, String(o.status))} tone={o.status === 'pending' ? 'warning' : 'primary'} />
                     </View>
                     <View style={styles.money}>
                       <AppText variant="caption" tone="muted">
-                        You earn <AppText variant="caption" style={styles.bold}>{rupees(o.kitchen_earnings ?? o.food_total)}</AppText>
-                        {'  ·  '}Customer pays {rupees(o.total)}
+                        {w.youEarn} <AppText variant="caption" style={styles.bold}>{rupees(o.kitchen_earnings ?? o.food_total)}</AppText>
+                        {'  ·  '}{w.customerPays(rupees(o.total))}
                       </AppText>
                       <AppText variant="caption" tone="subtle">
-                        Chalega fee {rupees(o.platform_fee)} · Delivery {rupees(o.delivery_fee)}
+                        {w.feeLine(rupees(o.platform_fee), rupees(o.delivery_fee))}
                       </AppText>
                     </View>
                     {o.status === 'pending' ? (
-                      <Button label="Accept order" size="sm" icon="checkmark" onPress={() => advance(o.order_id, 'accepted', 'Could not accept')} style={styles.mt12} />
+                      <Button label={w.accept} size="sm" icon="checkmark" onPress={() => advance(o.order_id, 'accepted', w.acceptFailed)} style={styles.mt12} />
                     ) : o.status === 'accepted' ? (
-                      <Button label="Start preparing" size="sm" icon="flame" onPress={() => advance(o.order_id, 'preparing', 'Could not update')} style={styles.mt12} />
+                      <Button label={w.startPreparing} size="sm" icon="flame" onPress={() => advance(o.order_id, 'preparing', w.updateFailed)} style={styles.mt12} />
                     ) : o.status === 'preparing' ? (
-                      <Button label="Mark ready" size="sm" icon="bag-check" onPress={() => advance(o.order_id, 'ready', 'Could not update')} style={styles.mt12} />
+                      <Button label={w.markReady} size="sm" icon="bag-check" onPress={() => advance(o.order_id, 'ready', w.updateFailed)} style={styles.mt12} />
                     ) : null}
                   </Card>
                 ))}
@@ -206,10 +211,10 @@ export default function HomeKitchenSell(){
             )}
 
             {/* Menu */}
-            <SectionHeader title="Your menu" />
+            <SectionHeader title={w.menuSection} />
             {items.length === 0 ? (
               <Card>
-                <EmptyState icon="restaurant-outline" title="No menu items yet" message="Add your first dish below." />
+                <EmptyState icon="restaurant-outline" title={w.noItemsTitle} message={w.noItemsBody} />
               </Card>
             ) : (
               <Card padded={false}>
@@ -224,7 +229,7 @@ export default function HomeKitchenSell(){
                         {rupees(i.price)} / {i.unit}
                       </AppText>
                       <View style={styles.mt4}>
-                        <StatusPill label={i.status.replace(/_/g, ' ')} tone={tone(i.status)} />
+                        <StatusPill label={statusWord(i.status)} tone={tone(i.status)} />
                       </View>
                     </View>
                     <QuantityStepper
@@ -234,63 +239,63 @@ export default function HomeKitchenSell(){
                       disabled={saving}
                       onDecrement={() => setStock(i, Math.max(0, i.quantity_available - 1))}
                       onIncrement={() => setStock(i, i.quantity_available + 1)}
-                      label={`${i.title} portions`}
+                      label={w.portionsLabel(i.title)}
                     />
                   </View>
                 ))}
               </Card>
             )}
 
-            <SectionHeader title="Add a dish" />
+            <SectionHeader title={w.addSection} />
             <Card>
-              <TextField label="Dish name" value={title} onChangeText={setTitle} placeholder="e.g. Chicken Kosha" />
-              <TextField label="Short description" value={desc} onChangeText={setDesc} placeholder="What makes it special?" />
+              <TextField label={w.dishName} value={title} onChangeText={setTitle} placeholder={w.dishNamePh} />
+              <TextField label={w.description} value={desc} onChangeText={setDesc} placeholder={w.descriptionPh} />
               <View style={styles.twoCol}>
                 <View style={styles.flex}>
-                  <TextField label="Price (₹)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="180" />
+                  <TextField label={w.price} value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="180" />
                 </View>
                 <View style={styles.flex}>
-                  <TextField label="Portions" value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="10" />
+                  <TextField label={w.portions} value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="10" />
                 </View>
               </View>
               <View style={styles.twoCol}>
                 <View style={styles.flex}>
-                  <TextField label="Unit" value={unit} onChangeText={setUnit} placeholder="plate / box / kg" />
+                  <TextField label={w.unit} value={unit} onChangeText={setUnit} placeholder={w.unitPh} />
                 </View>
                 <View style={styles.emojiCol}>
-                  <TextField label="Emoji" value={emoji} onChangeText={setEmoji} placeholder="🍛" />
+                  <TextField label={w.emoji} value={emoji} onChangeText={setEmoji} placeholder="🍛" />
                 </View>
               </View>
               <AppText variant="caption" tone="subtle" style={styles.mb12}>
-                New dishes go live after Chalega review.
+                {w.reviewNote}
               </AppText>
-              <Button label={saving ? 'Submitting…' : 'Add menu item'} icon="add" loading={saving} disabled={saving} fullWidth onPress={add} />
+              <Button label={saving ? w.submitting : w.addItem} icon="add" loading={saving} disabled={saving} fullWidth onPress={add} />
             </Card>
 
             {/* Compliance */}
-            <SectionHeader title="Food safety & verification" />
+            <SectionHeader title={w.safetySection} />
             <Card>
               {k.fssai_rejection_reason ? (
                 <AppText variant="caption" tone="danger" style={styles.mb12}>
-                  FSSAI: {k.fssai_rejection_reason}
+                  {w.fssaiReject(k.fssai_rejection_reason)}
                 </AppText>
               ) : null}
               {k.hygiene_rejection_reason ? (
                 <AppText variant="caption" tone="danger" style={styles.mb12}>
-                  Hygiene: {k.hygiene_rejection_reason}
+                  {w.hygieneReject(k.hygiene_rejection_reason)}
                 </AppText>
               ) : null}
-              <TextField label="FSSAI registration / licence number" value={fssai} onChangeText={setFssai} placeholder="Number" />
-              <TextField label="Certificate / document reference (optional)" value={fssaiRef} onChangeText={setFssaiRef} placeholder="Reference" />
-              <TextField label="Validity date (optional)" value={fssaiDate} onChangeText={setFssaiDate} placeholder="YYYY-MM-DD" />
-              <TextField label="Hygiene / kitchen notes" value={hygieneNotes} onChangeText={setHygieneNotes} placeholder="How you keep your kitchen safe" multiline />
-              <Button label={saving ? 'Submitting…' : 'Submit for review'} variant="secondary" loading={saving} disabled={saving} fullWidth onPress={submitCompliance} />
+              <TextField label={w.fssaiNumber} value={fssai} onChangeText={setFssai} placeholder={w.fssaiNumberPh} />
+              <TextField label={w.docRef} value={fssaiRef} onChangeText={setFssaiRef} placeholder={w.docRefPh} />
+              <TextField label={w.validity} value={fssaiDate} onChangeText={setFssaiDate} placeholder="YYYY-MM-DD" />
+              <TextField label={w.hygieneNotes} value={hygieneNotes} onChangeText={setHygieneNotes} placeholder={w.hygieneNotesPh} multiline />
+              <Button label={saving ? w.submitting : w.submitReview} variant="secondary" loading={saving} disabled={saving} fullWidth onPress={submitCompliance} />
             </Card>
           </>
         )}
 
         <Button
-          label="Back to Home Kitchens"
+          label={w.back}
           variant="ghost"
           icon="arrow-back"
           fullWidth
