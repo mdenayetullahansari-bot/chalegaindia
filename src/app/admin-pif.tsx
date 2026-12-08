@@ -5,6 +5,7 @@ import { confirmAction, notify } from '@/components/admin/adminDialogs';
 import { AdminIntro, AdminStatus, Field, SoftEmpty, adminStyles } from '@/components/admin/AdminParts';
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { FEATURES } from '@/lib/features';
+import { getStrings, useT } from '@/lib/i18n';
 import {
   CATEGORY_LABEL,
   DOC_TYPES,
@@ -49,12 +50,25 @@ import {
 
 type Tab = 'overview' | 'people' | 'deliveries';
 
+/** Text for messages from handlers, read when they show. */
+const ap = () => getStrings().adminPif;
+
+/** "6 Dec" or "6 Dec 2026", in the app's language. */
+function dayMonth(d: Date, withYear = false): string {
+  const { dates } = getStrings();
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getDate()} ${dates.monthsShort[d.getMonth()]}${withYear ? ` ${d.getFullYear()}` : ''}`;
+}
+
 export default function AdminPif() {
-  if (!FEATURES.payItForward) return <FeatureUnavailable title="Pay It Forward admin" fallbackHref="/admin" />;
+  const t = useT();
+  if (!FEATURES.payItForward) return <FeatureUnavailable title={t.adminPif.unavailableTitle} fallbackHref="/admin" />;
   return <AdminPifPanel />;
 }
 
 function AdminPifPanel() {
+  const t = useT();
+  const w = t.adminPif;
   const [tab, setTab] = useState<Tab>('overview');
   const [summary, setSummary] = useState<PifSummary | null>(null);
   const [donations, setDonations] = useState<PifDonation[]>([]);
@@ -82,7 +96,7 @@ function AdminPifPanel() {
       setDeliveries(x);
       setBaskets(b);
     } catch (e) {
-      setError(errorMessage(e, 'Could not load Pay It Forward.'));
+      setError(errorMessage(e, ap().loadFailed));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -93,12 +107,12 @@ function AdminPifPanel() {
     load();
   }, [load]);
 
-  const header = <ScreenHeader title="Pay It Forward" subtitle="Admin" fallbackHref="/admin" />;
+  const header = <ScreenHeader title={t.payItForward.title} subtitle={w.subtitle} fallbackHref="/admin" />;
 
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading Pay It Forward…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -106,28 +120,28 @@ function AdminPifPanel() {
   return (
     <Screen edges={['top', 'bottom']} header={header} refreshing={refreshing} onRefresh={() => load(true)}>
       <AdminIntro
-        eyebrow="Community giving"
-        title="Pay It Forward"
-        subtitle="Record donations, verify households and deliver baskets. Names and phone numbers stay in admin only."
+        eyebrow={w.eyebrow}
+        title={t.payItForward.title}
+        subtitle={w.introSub}
       />
 
       {error || !summary ? (
         <Card>
-          <ErrorState title="Couldn’t load Pay It Forward" message={error} onRetry={() => load()} />
+          <ErrorState title={w.loadError} message={error} onRetry={() => load()} />
         </Card>
       ) : (
         <>
           <View style={adminStyles.statRow}>
-            <Stat label="In hand" icon="wallet" tone="success" value={inr(summary.balance)} />
-            <Stat label="On the way" icon="bicycle" tone="warning" value={inr(summary.committed)} />
+            <Stat label={w.inHand} icon="wallet" tone="success" value={inr(summary.balance)} />
+            <Stat label={w.onTheWay} icon="bicycle" tone="warning" value={inr(summary.committed)} />
           </View>
 
           <View style={[styles.segment, styles.mt16]}>
             {(
               [
-                ['overview', 'Donations'],
-                ['people', `Households (${people.filter((p) => p.status === 'active').length})`],
-                ['deliveries', `Deliveries (${deliveries.filter((d) => d.status === 'planned').length})`],
+                ['overview', w.donationsTab],
+                ['people', w.householdsTab(people.filter((p) => p.status === 'active').length)],
+                ['deliveries', w.deliveriesTab(deliveries.filter((d) => d.status === 'planned').length)],
               ] as [Tab, string][]
             ).map(([value, label]) => (
               <Pressable
@@ -160,6 +174,7 @@ function AdminPifPanel() {
 /* ------------------------------------------------------------------ */
 
 function DonationsTab({ summary, donations, onChanged }: { summary: PifSummary; donations: PifDonation[]; onChanged: () => void }) {
+  const w = useT().adminPif;
   const [amount, setAmount] = useState('');
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
@@ -170,9 +185,9 @@ function DonationsTab({ summary, donations, onChanged }: { summary: PifSummary; 
 
   const record = async () => {
     setError(null);
-    if (!Number.isFinite(value) || value <= 0) return setError('Enter the amount received.');
-    if (reference.trim().length < 3) return setError('Add the UPI, bank or receipt reference.');
-    if (!(await confirmAction(`Record ${inr(value)} received (ref ${reference.trim()})? This can’t be edited later.`, 'Record'))) return;
+    if (!Number.isFinite(value) || value <= 0) return setError(ap().amountMissing);
+    if (reference.trim().length < 3) return setError(ap().referenceMissing);
+    if (!(await confirmAction(ap().recordConfirm(inr(value), reference.trim()), ap().record))) return;
     setSaving(true);
     try {
       await adminRecordPifDonation(value, reference.trim(), note.trim());
@@ -181,7 +196,7 @@ function DonationsTab({ summary, donations, onChanged }: { summary: PifSummary; 
       setNote('');
       onChanged();
     } catch (e) {
-      setError(errorMessage(e, 'Could not record the donation.'));
+      setError(errorMessage(e, ap().recordFailed));
     } finally {
       setSaving(false);
     }
@@ -189,36 +204,36 @@ function DonationsTab({ summary, donations, onChanged }: { summary: PifSummary; 
 
   return (
     <>
-      <SectionHeader title="Ledger" />
+      <SectionHeader title={w.ledger} />
       <Card>
-        <Field label="Donated (confirmed)" value={inr(summary.total_donated)} />
-        <Field label="Given out (delivered)" value={inr(summary.total_given)} />
-        <Field label="Set aside for planned baskets" value={inr(summary.committed)} />
-        <Field label="Available for new baskets" value={inr(summary.balance)} />
+        <Field label={w.donated} value={inr(summary.total_donated)} />
+        <Field label={w.givenOut} value={inr(summary.total_given)} />
+        <Field label={w.setAside} value={inr(summary.committed)} />
+        <Field label={w.availableNew} value={inr(summary.balance)} />
       </Card>
 
-      <SectionHeader title="Record a donation received" />
+      <SectionHeader title={w.recordTitle} />
       <Card>
-        <TextField label="Amount received (₹) *" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" prefix="₹" />
+        <TextField label={w.amountLabel} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" prefix="₹" />
         <TextField
-          label="Payment reference *"
+          label={w.referenceLabel}
           value={reference}
           onChangeText={setReference}
           autoCapitalize="characters"
-          hint="UPI transaction ID, bank reference or receipt number from the partner NGO."
+          hint={w.referenceHint}
         />
-        <TextField label="Note (optional)" value={note} onChangeText={setNote} placeholder="e.g. Puja committee collection" />
+        <TextField label={w.noteLabel} value={note} onChangeText={setNote} placeholder={w.notePlaceholder} />
         {error ? (
           <AppText variant="caption" tone="danger" style={styles.mb8}>
             {error}
           </AppText>
         ) : null}
-        <Button label="Record donation" icon="add" loading={saving} onPress={record} fullWidth />
+        <Button label={w.recordButton} icon="add" loading={saving} onPress={record} fullWidth />
       </Card>
 
-      <SectionHeader title="Recent donations" />
+      <SectionHeader title={w.recentDonations} />
       {donations.length === 0 ? (
-        <SoftEmpty text="No donations recorded yet." />
+        <SoftEmpty text={w.noDonations} />
       ) : (
         <Card padded={false}>
           {donations.map((d, index) => (
@@ -226,7 +241,7 @@ function DonationsTab({ summary, donations, onChanged }: { summary: PifSummary; 
               <View style={styles.flex}>
                 <AppText variant="bodyStrong">{inr(d.amount)}</AppText>
                 <AppText variant="caption" tone="muted">
-                  {new Date(d.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} ·{' '}
+                  {dayMonth(new Date(d.created_at), true)} ·{' '}
                   {d.reference ?? d.source}
                   {d.note ? ` · ${d.note}` : ''}
                 </AppText>
@@ -251,26 +266,24 @@ function DonationsTab({ summary, donations, onChanged }: { summary: PifSummary; 
  * The server allows it only while every basket of the order is still waiting.
  */
 function RefundGiftButton({ orderId, onChanged }: { orderId: string; onChanged: () => void }) {
+  const w = useT().adminPif;
   const [busy, setBusy] = useState(false);
 
   const refund = async () => {
-    const ok = await confirmAction(
-      `First refund order ${orderId} in the Razorpay dashboard. Then mark every basket in this order as refunded? This can’t be undone.`,
-      'Mark refunded',
-    );
+    const ok = await confirmAction(ap().refundConfirm(orderId), ap().markRefunded);
     if (!ok) return;
     setBusy(true);
     try {
       await adminMarkPifGiftRefunded(orderId);
       onChanged();
     } catch (e) {
-      notify(errorMessage(e, 'Could not mark the order refunded.'), 'Not refunded');
+      notify(errorMessage(e, ap().refundFailed), ap().notRefunded);
     } finally {
       setBusy(false);
     }
   };
 
-  return <Button label="Mark refunded" variant="ghost" size="sm" loading={busy} onPress={refund} />;
+  return <Button label={w.markRefunded} variant="ghost" size="sm" loading={busy} onPress={refund} />;
 }
 
 /* ------------------------------------------------------------------ */
@@ -306,6 +319,10 @@ function PeopleTab({
   const [error, setError] = useState<string | null>(null);
   const [planning, setPlanning] = useState<string | null>(null);
   const [busy, setBusy] = useState('');
+  const t = useT();
+  const w = t.adminPif;
+  const categories = t.payItForward.categories as Record<string, string>;
+  const docName = (value: string) => w.docTypes[value] ?? DOC_TYPES.find((d) => d.value === value)?.label ?? value;
 
   const today = kolkataToday();
 
@@ -314,10 +331,10 @@ function PeopleTab({
     setError(null);
     const ward = form.ward.trim() ? Number(form.ward) : null;
     const members = Number(form.members) || 1;
-    if (form.label.trim().length < 2) return setError('Add a short private label, e.g. “Household A12”.');
-    if (ward !== null && (!Number.isInteger(ward) || ward < 1 || ward > 209)) return setError('Ward must be 1 to 209.');
+    if (form.label.trim().length < 2) return setError(ap().labelMissing);
+    if (ward !== null && (!Number.isInteger(ward) || ward < 1 || ward > 209)) return setError(ap().wardRange);
     if (!form.id && form.docNumber.replace(/[^A-Za-z0-9]/g, '').length < 4) {
-      return setError('Enter the document number you checked. Only its last 4 characters are stored.');
+      return setError(ap().docMissing);
     }
     setSaving(true);
     try {
@@ -336,39 +353,36 @@ function PeopleTab({
       setForm(null);
       onChanged();
     } catch (e) {
-      setError(errorMessage(e, 'Could not save.'));
+      setError(errorMessage(e, ap().saveFailed));
     } finally {
       setSaving(false);
     }
   };
 
   const plan = async (p: PifBeneficiary, basket: PifBasket) => {
-    if (!(await confirmAction(`Plan a ${basket.name} (${inr(basket.value)}) for ${p.label} today?`, 'Plan'))) return;
+    if (!(await confirmAction(ap().planConfirm(basket.name, inr(basket.value), p.label), ap().plan))) return;
     setBusy(p.id + basket.id);
     try {
       const code = await adminCreatePifDistribution(p.id, basket.id, today);
       setPlanning(null);
-      notify(
-        `Planned. Share code ${code} with ${p.label} only. The delivery partner enters it when the basket is handed over.`,
-        'Basket planned',
-      );
+      notify(ap().plannedBody(code, p.label), ap().plannedTitle);
       onChanged();
       onPlanned();
     } catch (e) {
-      notify(errorMessage(e, 'Could not plan the basket.'), 'Not planned');
+      notify(errorMessage(e, ap().planFailed), ap().notPlanned);
     } finally {
       setBusy('');
     }
   };
 
   const setStatus = async (p: PifBeneficiary, status: 'active' | 'paused' | 'removed') => {
-    if (!(await confirmAction(`${status === 'active' ? 'Re-activate' : status === 'paused' ? 'Pause' : 'Remove'} ${p.label}?`))) return;
+    if (!(await confirmAction(status === 'active' ? ap().reactivateConfirm(p.label) : status === 'paused' ? ap().pauseConfirm(p.label) : ap().removeConfirm(p.label)))) return;
     setBusy(p.id + status);
     try {
       await adminSetPifBeneficiaryStatus(p.id, status);
       onChanged();
     } catch (e) {
-      notify(errorMessage(e, 'Could not update.'));
+      notify(errorMessage(e, ap().updateFailed));
     } finally {
       setBusy('');
     }
@@ -377,50 +391,50 @@ function PeopleTab({
   if (form) {
     return (
       <>
-        <SectionHeader title={form.id ? 'Re-verify household' : 'Register a household'} />
+        <SectionHeader title={form.id ? w.reverifyTitle : w.registerTitle} />
         <Card>
           <TextField
-            label="Private label *"
+            label={w.privateLabel}
             value={form.label}
             onChangeText={(v) => setForm({ ...form, label: v })}
-            hint="Shown only to admins, e.g. “Household A12”. Never shown publicly."
+            hint={w.privateHint}
           />
           <AppText variant="caption" style={styles.label}>
-            Category *
+            {w.category}
           </AppText>
           <View style={styles.options}>
             {(Object.keys(CATEGORY_LABEL) as PifCategory[]).map((c) => (
-              <RadioOption key={c} title={CATEGORY_LABEL[c]} selected={form.category === c} onPress={() => setForm({ ...form, category: c })} />
+              <RadioOption key={c} title={categories[c] ?? CATEGORY_LABEL[c]} selected={form.category === c} onPress={() => setForm({ ...form, category: c })} />
             ))}
           </View>
           <AppText variant="caption" style={styles.label}>
-            Document checked *
+            {w.docChecked}
           </AppText>
           <View style={styles.options}>
             {DOC_TYPES.filter((d) => d.category === null || d.category === form.category).map((d) => (
-              <RadioOption key={d.value} title={d.label} selected={form.docType === d.value} onPress={() => setForm({ ...form, docType: d.value })} />
+              <RadioOption key={d.value} title={docName(d.value)} selected={form.docType === d.value} onPress={() => setForm({ ...form, docType: d.value })} />
             ))}
           </View>
           <TextField
-            label={form.id ? 'Document number (to re-verify)' : 'Document number *'}
+            label={form.id ? w.docNumberReverify : w.docNumber}
             value={form.docNumber}
             onChangeText={(v) => setForm({ ...form, docNumber: v })}
             autoCapitalize="characters"
-            hint="Only the last 4 characters are stored. Ration cards are also fingerprinted to stop duplicates."
+            hint={w.docHint}
           />
-          <TextField label="KMC ward" value={form.ward} onChangeText={(v) => setForm({ ...form, ward: v })} keyboardType="number-pad" />
-          <TextField label="Area or landmark (admin only)" value={form.area} onChangeText={(v) => setForm({ ...form, area: v })} />
-          <TextField label="Contact phone (admin only)" value={form.contact} onChangeText={(v) => setForm({ ...form, contact: v })} keyboardType="phone-pad" />
-          <TextField label="People in household" value={form.members} onChangeText={(v) => setForm({ ...form, members: v })} keyboardType="number-pad" />
-          <TextField label="Notes (admin only)" value={form.notes} onChangeText={(v) => setForm({ ...form, notes: v })} multiline textAlignVertical="top" />
+          <TextField label={w.kmcWard} value={form.ward} onChangeText={(v) => setForm({ ...form, ward: v })} keyboardType="number-pad" />
+          <TextField label={w.areaLabel} value={form.area} onChangeText={(v) => setForm({ ...form, area: v })} />
+          <TextField label={w.contactLabel} value={form.contact} onChangeText={(v) => setForm({ ...form, contact: v })} keyboardType="phone-pad" />
+          <TextField label={w.members} value={form.members} onChangeText={(v) => setForm({ ...form, members: v })} keyboardType="number-pad" />
+          <TextField label={w.notesLabel} value={form.notes} onChangeText={(v) => setForm({ ...form, notes: v })} multiline textAlignVertical="top" />
           {error ? (
             <AppText variant="caption" tone="danger" style={styles.mb8}>
               {error}
             </AppText>
           ) : null}
           <View style={styles.buttonRow}>
-            <Button label="Cancel" variant="secondary" onPress={() => setForm(null)} style={styles.flex} />
-            <Button label="Save" loading={saving} onPress={save} style={styles.flex} />
+            <Button label={w.cancel} variant="secondary" onPress={() => setForm(null)} style={styles.flex} />
+            <Button label={w.save} loading={saving} onPress={save} style={styles.flex} />
           </View>
         </Card>
       </>
@@ -429,10 +443,10 @@ function PeopleTab({
 
   return (
     <>
-      <Button label="Register a household" icon="person-add" fullWidth onPress={() => { setError(null); setForm({ ...emptyForm }); }} style={styles.mt16} />
+      <Button label={w.register} icon="person-add" fullWidth onPress={() => { setError(null); setForm({ ...emptyForm }); }} style={styles.mt16} />
       <View style={[adminStyles.list, styles.mt16]}>
         {people.length === 0 ? (
-          <SoftEmpty text="No households registered yet." />
+          <SoftEmpty text={w.noHouseholds} />
         ) : (
           people.map((p) => {
             const reviewDue = p.next_review_at < today;
@@ -442,18 +456,18 @@ function PeopleTab({
                   <View style={adminStyles.flex}>
                     <AppText variant="subheading">{p.label}</AppText>
                     <AppText variant="caption" tone="muted">
-                      {CATEGORY_LABEL[p.category]} · {p.members} {p.members === 1 ? 'person' : 'people'}
-                      {p.ward_id ? ` · Ward ${p.ward_id}` : ''}
+                      {categories[p.category] ?? CATEGORY_LABEL[p.category]} · {w.people(p.members)}
+                      {p.ward_id ? t.events.ward(p.ward_id) : ''}
                     </AppText>
                   </View>
                   <AdminStatus status={reviewDue && p.status === 'active' ? 'review due' : p.status} />
                 </View>
                 <View style={adminStyles.divider} />
-                <Field label="Document" value={`${DOC_TYPES.find((d) => d.value === p.doc_type)?.label ?? p.doc_type} ···${p.doc_last4 ?? ''}`} />
-                <Field label="Next review" value={new Date(`${p.next_review_at}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} />
-                <Field label="This month" value={`${p.delivered_this_month} of 2 baskets`} />
-                {p.area ? <Field label="Area" value={p.area} /> : null}
-                {p.contact_phone ? <Field label="Phone" value={p.contact_phone} /> : null}
+                <Field label={w.document} value={`${docName(p.doc_type)} ···${p.doc_last4 ?? ''}`} />
+                <Field label={w.nextReview} value={dayMonth(new Date(`${p.next_review_at}T00:00:00`), true)} />
+                <Field label={w.thisMonth} value={w.basketsOfTwo(p.delivered_this_month)} />
+                {p.area ? <Field label={w.area} value={p.area} /> : null}
+                {p.contact_phone ? <Field label={w.phone} value={p.contact_phone} /> : null}
 
                 {planning === p.id ? (
                   <View style={styles.mt8}>
@@ -469,15 +483,15 @@ function PeopleTab({
                         style={styles.mb8}
                       />
                     ))}
-                    <Button label="Cancel" size="sm" variant="ghost" onPress={() => setPlanning(null)} />
+                    <Button label={w.cancel} size="sm" variant="ghost" onPress={() => setPlanning(null)} />
                   </View>
                 ) : (
                   <View style={adminStyles.actions}>
                     {p.status === 'active' && !reviewDue && p.delivered_this_month < 2 ? (
-                      <Button label="Plan a basket" size="sm" icon="basket" onPress={() => setPlanning(p.id)} />
+                      <Button label={w.planBasket} size="sm" icon="basket" onPress={() => setPlanning(p.id)} />
                     ) : null}
                     <Button
-                      label={reviewDue ? 'Re-verify' : 'Edit'}
+                      label={reviewDue ? w.reverify : w.edit}
                       size="sm"
                       variant="secondary"
                       onPress={() =>
@@ -496,9 +510,9 @@ function PeopleTab({
                       }
                     />
                     {p.status === 'active' ? (
-                      <Button label="Pause" size="sm" variant="ghost" disabled={!!busy} onPress={() => setStatus(p, 'paused')} />
+                      <Button label={w.pause} size="sm" variant="ghost" disabled={!!busy} onPress={() => setStatus(p, 'paused')} />
                     ) : (
-                      <Button label="Re-activate" size="sm" variant="ghost" disabled={!!busy} onPress={() => setStatus(p, 'active')} />
+                      <Button label={w.reactivate} size="sm" variant="ghost" disabled={!!busy} onPress={() => setStatus(p, 'active')} />
                     )}
                   </View>
                 )}
@@ -518,12 +532,13 @@ function PeopleTab({
 function DeliveriesTab({ deliveries, onChanged }: { deliveries: PifDistribution[]; onChanged: () => void }) {
   const planned = deliveries.filter((d) => d.status === 'planned');
   const done = deliveries.filter((d) => d.status !== 'planned').slice(0, 30);
+  const w = useT().adminPif;
 
   return (
     <>
-      <SectionHeader title="To deliver" />
+      <SectionHeader title={w.toDeliver} />
       {planned.length === 0 ? (
-        <SoftEmpty text="Nothing planned. Plan baskets from the Households tab." />
+        <SoftEmpty text={w.nothingPlanned} />
       ) : (
         <View style={adminStyles.list}>
           {planned.map((d) => (
@@ -532,9 +547,9 @@ function DeliveriesTab({ deliveries, onChanged }: { deliveries: PifDistribution[
         </View>
       )}
 
-      <SectionHeader title="Delivered and cancelled" />
+      <SectionHeader title={w.doneTitle} />
       {done.length === 0 ? (
-        <SoftEmpty text="No completed deliveries yet." />
+        <SoftEmpty text={w.noDone} />
       ) : (
         <Card padded={false}>
           {done.map((d, index) => (
@@ -545,7 +560,7 @@ function DeliveriesTab({ deliveries, onChanged }: { deliveries: PifDistribution[
                 </AppText>
                 <AppText variant="caption" tone="muted">
                   {d.beneficiary_label} ·{' '}
-                  {new Date(d.delivered_at ?? d.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                  {dayMonth(new Date(d.delivered_at ?? d.created_at))}
                 </AppText>
               </View>
               <AdminStatus status={d.status} />
@@ -561,6 +576,9 @@ function PlannedCard({ delivery: d, onChanged }: { delivery: PifDistribution; on
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState<'confirm' | 'cancel' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const t = useT();
+  const w = t.adminPif;
+  const categories = t.payItForward.categories as Record<string, string>;
 
   const confirm = async () => {
     setBusy('confirm');
@@ -569,20 +587,20 @@ function PlannedCard({ delivery: d, onChanged }: { delivery: PifDistribution; on
       await confirmPifDelivery(d.id, code.trim());
       onChanged();
     } catch (e) {
-      setError(errorMessage(e, 'Could not confirm.'));
+      setError(errorMessage(e, ap().confirmFailed));
     } finally {
       setBusy(null);
     }
   };
 
   const cancel = async () => {
-    if (!(await confirmAction(`Cancel this ${d.basket_name} for ${d.beneficiary_label}? The money returns to the balance.`, 'Cancel delivery'))) return;
+    if (!(await confirmAction(ap().cancelConfirm(d.basket_name, d.beneficiary_label), ap().cancelDelivery))) return;
     setBusy('cancel');
     try {
       await adminCancelPifDistribution(d.id);
       onChanged();
     } catch (e) {
-      notify(errorMessage(e, 'Could not cancel.'));
+      notify(errorMessage(e, ap().cancelFailed));
     } finally {
       setBusy(null);
     }
@@ -596,20 +614,20 @@ function PlannedCard({ delivery: d, onChanged }: { delivery: PifDistribution; on
             {d.basket_name} · {inr(d.value)}
           </AppText>
           <AppText variant="caption" tone="muted">
-            {d.beneficiary_label} · {CATEGORY_LABEL[d.category]}
-            {d.ward_id ? ` · Ward ${d.ward_id}` : ''}
+            {d.beneficiary_label} · {categories[d.category] ?? CATEGORY_LABEL[d.category]}
+            {d.ward_id ? t.events.ward(d.ward_id) : ''}
           </AppText>
         </View>
         <AdminStatus status="planned" />
       </View>
       <View style={adminStyles.divider} />
-      <Field label="Planned for" value={new Date(`${d.planned_for}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} />
-      {d.area ? <Field label="Area" value={d.area} /> : null}
-      {d.contact_phone ? <Field label="Phone" value={d.contact_phone} /> : null}
-      <Field label="Recipient’s code" value={d.delivery_code} />
+      <Field label={w.plannedFor} value={dayMonth(new Date(`${d.planned_for}T00:00:00`))} />
+      {d.area ? <Field label={w.area} value={d.area} /> : null}
+      {d.contact_phone ? <Field label={w.phone} value={d.contact_phone} /> : null}
+      <Field label={w.recipientCode} value={d.delivery_code} />
       <View style={styles.mt8}>
         <TextField
-          label="Code given by the recipient"
+          label={w.codeLabel}
           value={code}
           onChangeText={setCode}
           keyboardType="number-pad"
@@ -618,9 +636,9 @@ function PlannedCard({ delivery: d, onChanged }: { delivery: PifDistribution; on
         />
       </View>
       <View style={styles.buttonRow}>
-        <Button label="Cancel" size="sm" variant="ghost" loading={busy === 'cancel'} disabled={!!busy} onPress={cancel} />
+        <Button label={w.cancel} size="sm" variant="ghost" loading={busy === 'cancel'} disabled={!!busy} onPress={cancel} />
         <Button
-          label="Confirm delivered"
+          label={w.confirmDelivered}
           size="sm"
           icon="checkmark"
           loading={busy === 'confirm'}
