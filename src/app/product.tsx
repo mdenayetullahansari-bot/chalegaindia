@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { Product } from '@/data/products';
 import { useCatalog } from '@/lib/catalog';
+import { getStrings, useT } from '@/lib/i18n';
 import { addToCart, getCart, removeFromCart } from '@/lib/cart';
 import { getFavourites, recordProductView, toggleFavourite } from '@/lib/shopPrefs';
 import { HeartButton, ProductCard, Rail, RailHeader } from '@/components/shop/ShopParts';
@@ -32,6 +33,8 @@ import {
 
 export default function ProductScreen() {
   const router = useRouter();
+  const t = useT();
+  const w = t.product;
 
   const { id } = useLocalSearchParams<{ id?: string }>();
   // Current catalogue, so the page shows today's price and availability.
@@ -67,13 +70,13 @@ export default function ProductScreen() {
 
   if (!product) {
     return (
-      <Screen edges={['top', 'bottom']} header={<ScreenHeader title="Product" fallbackHref="/shop" />}>
+      <Screen edges={['top', 'bottom']} header={<ScreenHeader title={w.title} fallbackHref="/shop" />}>
         <Card>
           <EmptyState
             icon="search"
-            title="Product not found"
-            message="This product is no longer available."
-            actionLabel="Back to Shop"
+            title={w.notFoundTitle}
+            message={w.notFoundBody}
+            actionLabel={w.backToShop}
             onAction={() => router.replace('/shop')}
           />
         </Card>
@@ -94,7 +97,7 @@ export default function ProductScreen() {
       router.replace('/shop');
     } catch (error) {
       console.log('Product cart error:', error);
-      Alert.alert('Could not add to cart', 'Please try again.');
+      Alert.alert(getStrings().shop.addFailed, getStrings().shop.tryAgain);
     } finally {
       setAdding(false);
     }
@@ -110,7 +113,7 @@ export default function ProductScreen() {
     try {
       setCart(await addToCart(target.id, 1));
     } catch {
-      Alert.alert('Could not add to cart', 'Please try again.');
+      Alert.alert(getStrings().shop.addFailed, getStrings().shop.tryAgain);
     }
   };
 
@@ -118,12 +121,13 @@ export default function ProductScreen() {
     try {
       setCart(await removeFromCart(target.id, 1));
     } catch {
-      Alert.alert('Could not update cart', 'Please try again.');
+      Alert.alert(getStrings().shop.updateFailed, getStrings().shop.tryAgain);
     }
   };
 
   const tint = tones[toneFor(product)];
   const aisle = AISLE_META[product.category];
+  const aisleLabel = t.shop.aisles[product.category] ?? aisle.label;
   const inCart = cart[product.id] || 0;
   const baskets = basketsContaining(product.id);
   const moreFromAisle = availableProducts
@@ -137,7 +141,7 @@ export default function ProductScreen() {
       header={
         <ScreenHeader
           title={product.name}
-          subtitle={aisle.label}
+          subtitle={aisleLabel}
           fallbackHref="/shop"
           right={<HeartButton active={favourite} name={product.name} onPress={() => onToggleFavourite(product)} size={22} />}
         />
@@ -155,10 +159,10 @@ export default function ProductScreen() {
           <Button
             label={
               !product.available
-                ? 'Unavailable'
+                ? w.unavailable
                 : inCart > 0
-                  ? `Add ${quantity} more · ${rupees(total)}`
-                  : `Add · ${rupees(total)}`
+                  ? w.addMore(quantity, rupees(total))
+                  : w.addTotal(rupees(total))
             }
             icon="cart"
             loading={adding}
@@ -179,20 +183,20 @@ export default function ProductScreen() {
         <View style={styles.heroAisle}>
           <AppText style={styles.aisleEmoji}>{aisle.emoji}</AppText>
           <AppText variant="caption" style={[styles.bold, { color: tint.fg }]}>
-            {aisle.label}
+            {aisleLabel}
           </AppText>
         </View>
       </View>
 
       <View style={styles.pills}>
         <StatusPill
-          label={product.available ? 'Available' : 'Currently unavailable'}
+          label={product.available ? w.available : w.currentlyUnavailable}
           tone={product.available ? 'success' : 'neutral'}
           icon={product.available ? 'checkmark' : 'close'}
         />
-        {product.seasonal ? <StatusPill label="Seasonal" tone="success" icon="leaf" /> : null}
-        {product.featuredToday ? <StatusPill label="Today’s pick" tone="streak" icon="star" /> : null}
-        {inCart > 0 ? <StatusPill label={`${inCart} in your cart`} tone="primary" icon="bag-handle" /> : null}
+        {product.seasonal ? <StatusPill label={w.seasonal} tone="success" icon="leaf" /> : null}
+        {product.featuredToday ? <StatusPill label={w.todaysPick} tone="streak" icon="star" /> : null}
+        {inCart > 0 ? <StatusPill label={w.inCart(inCart)} tone="primary" icon="bag-handle" /> : null}
       </View>
 
       <AppText variant="title" style={styles.mt12} accessibilityRole="header">
@@ -212,18 +216,18 @@ export default function ProductScreen() {
 
       {/* Ready baskets that include this item */}
       {baskets.map((b) => (
-        <Card key={b.id} style={styles.mt16} onPress={() => router.replace('/shop')} accessibilityLabel={`Part of the ${b.title} basket. Open the Bazaar`}>
+        <Card key={b.id} style={styles.mt16} onPress={() => router.replace('/shop')} accessibilityLabel={w.basketLabel(b.title)}>
           <View style={styles.infoRow}>
             <View style={[styles.basketIcon, { backgroundColor: tones[b.tone].bg }]}>
               <AppText style={styles.basketEmoji}>{b.emoji}</AppText>
             </View>
             <View style={styles.flex}>
               <AppText variant="caption" tone="muted">
-                Part of a ready basket
+                {w.partOfBasket}
               </AppText>
               <AppText variant="bodyStrong">{b.title}</AppText>
               <AppText variant="caption" tone="muted">
-                {b.lines.length} items · {rupees(b.total)} in the Bazaar
+                {w.basketLine(b.lines.length, rupees(b.total))}
               </AppText>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
@@ -236,9 +240,9 @@ export default function ProductScreen() {
         <View style={styles.infoRow}>
           <Ionicons name="bicycle" size={20} color={colors.primary} />
           <View style={styles.flex}>
-            <AppText variant="bodyStrong">Chalega 24-hour delivery</AppText>
+            <AppText variant="bodyStrong">{w.deliveryTitle}</AppText>
             <AppText variant="caption" tone="muted">
-              The fee depends on your cart total.
+              {w.deliveryBody}
             </AppText>
           </View>
         </View>
@@ -246,10 +250,14 @@ export default function ProductScreen() {
           {DELIVERY_TIERS.map((tier) => (
             <View key={tier.label} style={styles.tier}>
               <AppText variant="caption" tone="muted">
-                {tier.label}
+                {tier.kind === 'under'
+                  ? t.shop.tierUnder(tier.amount)
+                  : tier.kind === 'above'
+                    ? t.shop.tierAbove(tier.amount)
+                    : tier.label}
               </AppText>
               <AppText variant="bodyStrong" tone={tier.fee === 'Free' ? 'success' : 'default'}>
-                {tier.fee}
+                {tier.fee === 'Free' ? t.shop.free : tier.fee}
               </AppText>
             </View>
           ))}
@@ -258,13 +266,13 @@ export default function ProductScreen() {
           <View style={[styles.infoRow, styles.infoDivider]}>
             <Ionicons name="leaf" size={20} color={colors.success} />
             <View style={styles.flex}>
-              <AppText variant="bodyStrong">Track it in My Garden</AppText>
+              <AppText variant="bodyStrong">{w.gardenTitle}</AppText>
               <AppText variant="caption" tone="muted">
-                Add this plant to GardenVerse and log its care.
+                {w.gardenBody}
               </AppText>
             </View>
             <Button
-              label="Add"
+              label={w.add}
               size="sm"
               variant="secondary"
               onPress={() =>
@@ -278,7 +286,7 @@ export default function ProductScreen() {
       {/* More from the aisle */}
       {moreFromAisle.length > 0 ? (
         <>
-          <RailHeader title={`More ${aisle.label.toLowerCase()}`} caption="From the same aisle" />
+          <RailHeader title={w.moreFrom(aisleLabel)} caption={w.sameAisle} />
           <Rail>
             {moreFromAisle.map((p) => (
               <ProductCard
