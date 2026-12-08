@@ -4,6 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { supabase } from '../lib/supabase';
+import { getStrings, useT } from '@/lib/i18n';
 import { AdDailyLimitError, createRewardedAd } from '@/lib/rewardedAds';
 import { withTimeout } from '@/lib/withTimeout';
 import { getLevel } from '@/lib/levels';
@@ -40,7 +41,6 @@ type PointsTransaction = {
   type: string;
   timestamp: string;
 };
-import { formatLocalDateTime } from '../lib/date';
 
 type Reward = {
   id: string;
@@ -53,9 +53,14 @@ type Reward = {
 
 const DEFAULT_REWARDS: Reward[] = [];
 
+/** Text for alerts shown from handlers, read when they show. */
+const rw = () => getStrings().rewards;
+
 
 export default function RewardsScreen() {
   const router = useRouter();
+  const t = useT();
+  const w = t.rewards;
 
   const [points, setPoints] = useState(0);
   const [history, setHistory] = useState<PointsTransaction[]>([]);
@@ -222,21 +227,18 @@ export default function RewardsScreen() {
   const watchAdForCoins = async () => {
     if (!rewardedAd || adBusy) {
       if (Platform.OS === 'web') {
-        Alert.alert(
-          'Watch Ads on Mobile',
-          'Rewarded ads are available in the Chalega mobile app.'
-        );
+        Alert.alert(rw().adWebTitle, rw().adWebBody);
       }
       return;
     }
 
     if (adStatus === 'sign-in') {
       Alert.alert(
-        'Sign in to earn points',
-        'Create an account to watch rewarded ads and have your points saved to your wallet.',
+        rw().signInTitle,
+        rw().signInBody,
         [
-          { text: 'NOT NOW', style: 'cancel' },
-          { text: 'SIGN IN', onPress: () => router.push('/auth') },
+          { text: rw().notNow, style: 'cancel' },
+          { text: rw().signIn, onPress: () => router.push('/auth') },
         ]
       );
       return;
@@ -260,33 +262,27 @@ export default function RewardsScreen() {
       await rewardedAd.show();
       await loadWallet();
 
-      Alert.alert(
-        '🎉 Points added',
-        'Your 25 Chalega Points were verified and added to your wallet.'
-      );
+      Alert.alert(rw().adAddedTitle, rw().adAddedBody);
     } catch (error) {
       console.warn('[REWARDED AD] Error:', error);
 
       if (error instanceof AdDailyLimitError) {
         setAdStatus('error');
-        Alert.alert('Daily limit reached', error.message);
+        Alert.alert(rw().dailyLimit, error.message);
       } else if (error instanceof Error && /sign in/i.test(error.message)) {
         signInRequired = true;
         setAdStatus('sign-in');
         Alert.alert(
-          'Sign in to earn points',
-          'Create an account to watch rewarded ads and have your points saved to your wallet.',
+          rw().signInTitle,
+          rw().signInBody,
           [
-            { text: 'NOT NOW', style: 'cancel' },
-            { text: 'SIGN IN', onPress: () => router.push('/auth') },
+            { text: rw().notNow, style: 'cancel' },
+            { text: rw().signIn, onPress: () => router.push('/auth') },
           ]
         );
       } else {
         setAdStatus('error');
-        Alert.alert(
-          'Reward Verification',
-          'The ad completed, but verification is still pending. Please check your wallet again shortly.'
-        );
+        Alert.alert(rw().verifyTitle, rw().verifyBody);
       }
     } finally {
       setAdBusy(false);
@@ -317,19 +313,14 @@ export default function RewardsScreen() {
 
   const claimReward = async (reward: Reward) => {
     if (claimed.includes(reward.id)) {
-      Alert.alert(
-        'Already Claimed',
-        'This reward has already been claimed.'
-      );
+      Alert.alert(rw().alreadyTitle, rw().alreadyBody);
       return;
     }
 
     if (points < reward.cost) {
       Alert.alert(
-        'Keep Walking 🚶',
-        `You need ${(
-          reward.cost - points
-        ).toLocaleString('en-IN')} more Chalega Points.`
+        rw().keepWalkingTitle,
+        rw().keepWalkingBody((reward.cost - points).toLocaleString('en-IN'))
       );
       return;
     }
@@ -362,16 +353,14 @@ export default function RewardsScreen() {
         await loadWallet();
 
         if (Platform.OS === 'web') {
-          window.alert(
-            `${reward.title} has been redeemed successfully!`
-          );
+          window.alert(rw().redeemedWeb(reward.title));
         } else {
           Alert.alert(
-            '🎉 Reward Redeemed!',
-            `${reward.title} has been added to your Chalega rewards history.`,
+            rw().redeemedTitle,
+            rw().redeemedBody(reward.title),
             [
               {
-                text: 'KEEP GOING',
+                text: rw().keepGoing,
               },
             ]
           );
@@ -383,26 +372,21 @@ export default function RewardsScreen() {
         );
 
         if (Platform.OS === 'web') {
-          window.alert(
-            'We could not complete the redemption.'
-          );
+          window.alert(rw().redeemFailed);
         } else {
-          Alert.alert(
-            'Something went wrong',
-            'We could not complete the redemption.'
-          );
+          Alert.alert(rw().failedTitle, rw().redeemFailed);
         }
       }
     };
 
-    const message =
-      `Use ${reward.cost.toLocaleString(
-        'en-IN'
-      )} Chalega Points for ${reward.title}?`;
+    const message = rw().confirmBody(
+      reward.cost.toLocaleString('en-IN'),
+      reward.title
+    );
 
     if (Platform.OS === 'web') {
       const confirmed = window.confirm(
-        `Redeem Reward?\n\n${message}`
+        `${rw().confirmTitle}\n\n${message}`
       );
 
       if (confirmed) {
@@ -413,15 +397,15 @@ export default function RewardsScreen() {
     }
 
     Alert.alert(
-      'Redeem Reward?',
+      rw().confirmTitle,
       message,
       [
         {
-          text: 'CANCEL',
+          text: rw().cancel,
           style: 'cancel',
         },
         {
-          text: 'REDEEM',
+          text: rw().redeemButton,
           onPress: redeem,
         },
       ]
@@ -437,14 +421,29 @@ export default function RewardsScreen() {
   /* unchanged.                                                       */
   /* ---------------------------------------------------------------- */
 
-  const header = <ScreenHeader title="Rewards" fallbackHref="/more" />;
+  const header = <ScreenHeader title={w.title} fallbackHref="/more" />;
+  const pa = t.pointsActivity;
+  const txTitle = (item: PointsTransaction) =>
+    item.type === 'health_checkin'
+      ? pa.healthCheckin
+      : item.type === 'reward_redemption'
+        ? pa.rewardRedeemed
+        : item.type === 'competition_reward'
+          ? pa.competitionReward
+          : item.title;
+  const when = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return pa.when(d.getDate(), t.dates.monthsShort[d.getMonth()], d.getFullYear(), t.dates.time(d.getHours(), d.getMinutes()));
+  };
+  const shownLevelName = t.walk.levelNames[level - 1] ?? levelName;
   const fmt = (n: number) => n.toLocaleString('en-IN');
   const adsAvailable = Platform.OS !== 'web' && !!rewardedAd;
 
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading your Chalega wallet…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -454,8 +453,8 @@ export default function RewardsScreen() {
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
           <ErrorState
-            title="We couldn’t load your wallet"
-            message="Your points are safe on our server. Check your connection and try again."
+            title={w.loadError}
+            message={w.loadErrorBody}
             onRetry={loadWallet}
           />
         </Card>
@@ -468,7 +467,7 @@ export default function RewardsScreen() {
       {/* Wallet */}
       <Card variant="hero" style={styles.hero}>
         <AppText variant="overline" tone="onDarkMuted">
-          Your Chalega wallet
+          {w.wallet}
         </AppText>
         <View style={styles.balanceRow}>
           <Ionicons name="star" size={26} color={palette.orangeBright} />
@@ -476,16 +475,16 @@ export default function RewardsScreen() {
             {fmt(points)}
           </AppText>
           <AppText tone="onDarkMuted" style={styles.semibold}>
-            points
+            {w.points}
           </AppText>
         </View>
 
         <View style={[styles.rowBetween, styles.mt16]}>
           <AppText variant="caption" tone="onDark" style={styles.bold}>
-            Level {level} · {levelName}
+            {w.level(level, shownLevelName)}
           </AppText>
           <AppText variant="caption" tone="onDarkMuted">
-            {levelInfo.isMax ? 'Top level' : `${fmt(nextLevelPoints)} to level ${level + 1}`}
+            {levelInfo.isMax ? w.topLevel : w.toLevel(fmt(nextLevelPoints), level + 1)}
           </AppText>
         </View>
         <View style={styles.mt8}>
@@ -493,7 +492,7 @@ export default function RewardsScreen() {
             value={progress / 100}
             color={palette.orangeBright}
             track={palette.midnight3}
-            accessibilityLabel="Progress to next level"
+            accessibilityLabel={w.levelProgress}
           />
         </View>
 
@@ -503,34 +502,34 @@ export default function RewardsScreen() {
           style={({ pressed }) => [styles.heroLink, pressed && styles.pressed]}
         >
           <AppText variant="caption" tone="onDarkAccent" style={styles.bold}>
-            Points activity
+            {w.activity}
           </AppText>
           <Ionicons name="chevron-forward" size={14} color={palette.tealBright} />
         </Pressable>
       </Card>
 
       {/* Earn */}
-      <SectionHeader title="Earn more points" />
+      <SectionHeader title={w.earnMore} />
       <View style={styles.earnGrid}>
-        <EarnTile icon="walk" tone="primary" title="Walk" text="Reach your daily goal" onPress={() => router.push('/walking')} />
-        <EarnTile icon="flag" tone="primary" title="Missions" text="Daily healthy actions" onPress={() => router.push('/missions')} />
-        <EarnTile icon="heart" tone="danger" title="Check-in" text="30-second daily check-in" onPress={() => router.push('/daily-health-checkin')} />
+        <EarnTile icon="walk" tone="primary" title={w.walk} text={w.walkText} onPress={() => router.push('/walking')} />
+        <EarnTile icon="flag" tone="primary" title={w.missions} text={w.missionsText} onPress={() => router.push('/missions')} />
+        <EarnTile icon="heart" tone="danger" title={w.checkin} text={w.checkinText} onPress={() => router.push('/daily-health-checkin')} />
         <EarnTile
           icon="play-circle"
           tone="points"
-          title={adBusy ? 'Verifying…' : 'Watch an ad'}
+          title={adBusy ? w.verifying : w.watchAd}
           text={
             !adsAvailable
-              ? 'Available in the mobile app'
+              ? w.adMobileOnly
               : adBusy
-                ? 'Checking your reward'
+                ? w.adChecking
                 : adStatus === 'ready'
-                  ? 'Short ad · +25 points'
+                  ? w.adReady
                   : adStatus === 'sign-in'
-                    ? 'Sign in to watch ads and earn +25 points'
+                    ? w.adSignIn
                     : adStatus === 'error'
-                      ? 'Ad unavailable. Tap to try again.'
-                      : 'Loading an ad…'
+                      ? w.adError
+                      : w.adLoading
           }
           // Same rule as main: tappable when ready, after an error (retries)
           // or when sign-in is needed (prompts); not while loading.
@@ -540,13 +539,13 @@ export default function RewardsScreen() {
       </View>
 
       {/* Catalogue */}
-      <SectionHeader title="Redeem rewards" />
+      <SectionHeader title={w.redeemTitle} />
       {rewards.length === 0 ? (
         <Card>
           <EmptyState
             icon="gift-outline"
-            title="No rewards available right now"
-            message="New rewards are added regularly. Keep earning points so you’re ready."
+            title={w.noRewardsTitle}
+            message={w.noRewardsBody}
           />
         </Card>
       ) : (
@@ -581,12 +580,12 @@ export default function RewardsScreen() {
                     </AppText>
                   </View>
                   {alreadyClaimed ? (
-                    <StatusPill label="Redeemed" tone="success" icon="checkmark" />
+                    <StatusPill label={w.redeemed} tone="success" icon="checkmark" />
                   ) : affordable ? (
-                    <StatusPill label="Ready to redeem" tone="points" />
+                    <StatusPill label={w.readyToRedeem} tone="points" />
                   ) : (
                     <AppText variant="caption" tone="muted">
-                      {fmt(reward.cost - points)} more needed
+                      {w.moreNeeded(fmt(reward.cost - points))}
                     </AppText>
                   )}
                 </View>
@@ -599,7 +598,7 @@ export default function RewardsScreen() {
 
                 {!alreadyClaimed ? (
                   <Button
-                    label={affordable ? 'Redeem' : 'Locked'}
+                    label={affordable ? w.redeem : w.locked}
                     icon={affordable ? 'gift' : 'lock-closed'}
                     variant={affordable ? 'primary' : 'secondary'}
                     disabled={!affordable}
@@ -615,14 +614,14 @@ export default function RewardsScreen() {
       )}
 
       {/* Recent activity */}
-      <SectionHeader title="Recent activity" actionLabel="View all" onAction={showAllHistory} />
+      <SectionHeader title={w.recent} actionLabel={w.viewAll} onAction={showAllHistory} />
       <Card padded={false}>
         {recentHistory.length === 0 ? (
           <EmptyState
             icon="sparkles-outline"
-            title="Your wallet is ready"
-            message="Complete a mission or walk to your goal, and your points will appear here."
-            actionLabel="See missions"
+            title={w.emptyTitle}
+            message={w.emptyBody}
+            actionLabel={w.seeMissions}
             onAction={() => router.push('/missions')}
           />
         ) : (
@@ -639,10 +638,10 @@ export default function RewardsScreen() {
                 </View>
                 <View style={styles.flex}>
                   <AppText variant="bodyStrong" numberOfLines={1}>
-                    {item.title}
+                    {txTitle(item)}
                   </AppText>
                   <AppText variant="caption" tone="muted" numberOfLines={1}>
-                    {formatLocalDateTime(item.timestamp)}
+                    {when(item.timestamp)}
                   </AppText>
                 </View>
                 <AppText
@@ -662,8 +661,8 @@ export default function RewardsScreen() {
         <ListRow
           icon="business"
           tone="info"
-          title="Partner with Chalega"
-          subtitle="Businesses can sponsor community rewards"
+          title={w.partnerTitle}
+          subtitle={w.partnerSub}
           onPress={() => router.push('/partner')}
         />
       </Card>
