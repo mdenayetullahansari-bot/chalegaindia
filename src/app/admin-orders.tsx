@@ -5,10 +5,24 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { AdminOrder, getAdminOrders } from '@/services/adminOrderService';
 import { AdminDeliveryPartner, assignAdminDeliveryJob, getAdminDeliveryPartners } from '@/services/adminDeliveryPartnerService';
 import { notify } from '@/components/admin/adminDialogs';
+import { getStrings, useT } from '@/lib/i18n';
 import { AdminIntro, AdminStatus, Field, SoftEmpty, adminStyles, humanize, money } from '@/components/admin/AdminParts';
 import { AppText, Button, Card, ErrorState, LoadingState, Screen, ScreenHeader, Stat, TextField, colors, radius, space } from '@/ui';
 
+/** Text for messages from handlers, read when they show. */
+const ao = () => getStrings().adminOrders;
+
 export default function AdminOrders() {
+  const t = useT();
+  const w = t.adminOrders;
+  const vehicles = t.courier.vehicles as Record<string, string>;
+  const statusName = (s: string | null | undefined) =>
+    t.adminShared.status[String(s ?? '')] ?? t.deliveryDash.status[String(s ?? '')] ?? humanize(s);
+  const when = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return t.pointsActivity.when(d.getDate(), t.dates.monthsShort[d.getMonth()], d.getFullYear(), t.dates.time(d.getHours(), d.getMinutes()));
+  };
   const [o, setO] = useState<AdminOrder[]>([]);
   const [p, setP] = useState<AdminDeliveryPartner[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,7 +40,7 @@ export default function AdminOrders() {
       setO(orders);
       setP(partners);
     } catch (e: any) {
-      setError(e?.message || 'Could not load orders.');
+      setError(e?.message || ao().loadFailed);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -44,7 +58,7 @@ export default function AdminOrders() {
       setExpanded('');
       await load(true);
     } catch (e: any) {
-      notify(e?.message || 'Could not assign delivery partner.');
+      notify(e?.message || ao().assignFailed);
     } finally {
       setAssigning('');
     }
@@ -58,38 +72,38 @@ export default function AdminOrders() {
   }, [o, query]);
   const needsPartner = o.filter((x) => !!x.delivery_job_id && ['pending', 'offered'].includes(x.delivery_job_status || '')).length;
 
-  const header = <ScreenHeader title="Orders & delivery" subtitle="Admin" fallbackHref="/admin" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/admin" />;
 
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading orders…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
 
   return (
     <Screen edges={['top', 'bottom']} header={header} refreshing={refreshing} onRefresh={() => load(true)}>
-      <AdminIntro eyebrow="Order control" title="All orders" subtitle="Customer, payment and delivery status in one view." />
+      <AdminIntro eyebrow={w.eyebrow} title={w.introTitle} subtitle={w.introSub} />
 
       {error ? (
         <Card>
-          <ErrorState title="Couldn’t load orders" message={error} onRetry={() => load()} />
+          <ErrorState title={w.loadError} message={error} onRetry={() => load()} />
         </Card>
       ) : (
         <>
           <View style={adminStyles.statRow}>
-            <Stat label="Orders" icon="receipt" tone="primary" value={String(o.length)} />
-            <Stat label="Need partner" icon="alert-circle" tone="warning" value={String(needsPartner)} />
-            <Stat label="Partners online" icon="bicycle" tone="success" value={String(online.length)} />
+            <Stat label={w.orders} icon="receipt" tone="primary" value={String(o.length)} />
+            <Stat label={w.needPartner} icon="alert-circle" tone="warning" value={String(needsPartner)} />
+            <Stat label={w.partnersOnline} icon="bicycle" tone="success" value={String(online.length)} />
           </View>
 
           <View style={styles.mt16}>
-            <TextField label="Search" icon="search" value={query} onChangeText={setQuery} placeholder="Order ID, customer, phone, area or PIN" autoCorrect={false} autoCapitalize="none" />
+            <TextField label={w.search} icon="search" value={query} onChangeText={setQuery} placeholder={w.searchPlaceholder} autoCorrect={false} autoCapitalize="none" />
           </View>
 
           {visible.length === 0 ? (
-            <SoftEmpty text={o.length === 0 ? 'No orders yet.' : 'No orders match your search.'} />
+            <SoftEmpty text={o.length === 0 ? w.none : w.noMatch} />
           ) : (
             <View style={adminStyles.list}>
               {visible.map((x) => {
@@ -103,29 +117,29 @@ export default function AdminOrders() {
                           {x.order_id}
                         </AppText>
                         <AppText variant="caption" tone="muted">
-                          {new Date(x.created_at).toLocaleString('en-IN')}
+                          {when(x.created_at)}
                         </AppText>
                       </View>
                       <AdminStatus status={x.order_status} />
                     </View>
                     <View style={adminStyles.divider} />
-                    <Field label="Customer" value={x.customer_name || '—'} />
-                    <Field label="Phone" value={x.customer_phone || '—'} />
-                    <Field label="Area / PIN" value={(x.area || '—') + ' / ' + (x.pin || '—')} />
-                    <Field label="Total" value={money(x.total)} />
-                    <Field label="Payment" value={humanize(x.payment_status) + ' · ' + (x.payment_method || '—')} />
+                    <Field label={w.customer} value={x.customer_name || '—'} />
+                    <Field label={w.phone} value={x.customer_phone || '—'} />
+                    <Field label={w.areaPin} value={(x.area || '—') + ' / ' + (x.pin || '—')} />
+                    <Field label={w.total} value={money(x.total)} />
+                    <Field label={w.payment} value={statusName(x.payment_status) + ' · ' + (x.payment_method || '—')} />
                     {x.order_kind === 'pif_gift' ? (
-                      <Field label="Delivery" value="Pay It Forward gift (delivered via Pay It Forward)" />
+                      <Field label={w.delivery} value={w.pifDelivery} />
                     ) : (
-                      <Field label="Delivery" value={x.delivery_job_status ? humanize(x.delivery_job_status) : 'Not created'} />
+                      <Field label={w.delivery} value={x.delivery_job_status ? statusName(x.delivery_job_status) : w.notCreated} />
                     )}
-                    {x.partner_name ? <Field label="Partner" value={x.partner_name + (x.partner_vehicle ? ' · ' + x.partner_vehicle : '')} /> : null}
-                    {x.partner_earnings > 0 ? <Field label="Partner earns" value={money(x.partner_earnings)} /> : null}
+                    {x.partner_name ? <Field label={w.partner} value={x.partner_name + (x.partner_vehicle ? ' · ' + x.partner_vehicle : '')} /> : null}
+                    {x.partner_earnings > 0 ? <Field label={w.partnerEarns} value={money(x.partner_earnings)} /> : null}
 
                     {canAssign ? (
                       <>
                         <Button
-                          label={isOpen ? 'Close' : 'Assign delivery partner'}
+                          label={isOpen ? w.close : w.assignPartner}
                           icon={isOpen ? 'close' : 'person-add'}
                           variant={isOpen ? 'secondary' : 'primary'}
                           size="sm"
@@ -136,11 +150,11 @@ export default function AdminOrders() {
                         {isOpen ? (
                           <View style={[adminStyles.box, styles.mt8]}>
                             <AppText variant="overline" tone="muted">
-                              Online partners
+                              {w.onlinePartners}
                             </AppText>
                             {online.length === 0 ? (
                               <AppText variant="caption" tone="muted" style={styles.mt8}>
-                                No approved partner is online right now.
+                                {w.noneOnline}
                               </AppText>
                             ) : (
                               online.map((partner) => {
@@ -151,20 +165,20 @@ export default function AdminOrders() {
                                     disabled={!!assigning}
                                     onPress={() => assign(x.delivery_job_id!, partner.id)}
                                     accessibilityRole="button"
-                                    accessibilityLabel={`Assign ${partner.full_name}`}
+                                    accessibilityLabel={w.assignLabel(partner.full_name)}
                                     style={({ pressed }) => [styles.partner, pressed && styles.pressed, !!assigning && !working && styles.dim]}
                                   >
                                     <Ionicons name="bicycle" size={18} color={colors.success} />
                                     <View style={adminStyles.flex}>
                                       <AppText variant="bodyStrong">{partner.full_name}</AppText>
                                       <AppText variant="caption" tone="muted">
-                                        {partner.vehicle_type}
+                                        {vehicles[partner.vehicle_type] ?? partner.vehicle_type}
                                         {partner.vehicle_number ? ' · ' + partner.vehicle_number : ''}
                                         {partner.city_area ? ' · ' + partner.city_area : ''}
                                       </AppText>
                                     </View>
                                     <AppText variant="caption" tone="primary" style={styles.bold}>
-                                      {working ? 'Assigning…' : 'Assign'}
+                                      {working ? w.assigning : w.assign}
                                     </AppText>
                                   </Pressable>
                                 );
