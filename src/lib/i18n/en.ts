@@ -3326,6 +3326,9 @@ export const en = {
     updateFailed: 'Could not update the order status.',
     completedTitle: 'Order Completed',
     completedBody: 'This order has already been completed.',
+    cancelledButton: 'ORDER CANCELLED  ✕',
+    cancelledTitle: 'Order Cancelled',
+    cancelledBody: 'This order was cancelled, so its status can’t be changed.',
     noPhoneTitle: 'No phone number',
     noPhoneBody: 'This order does not have a customer phone number.',
     /** Order status names by their stored English value. */

@@ -3593,6 +3593,9 @@ export const hi: Strings = {
     updateFailed: 'ऑर्डर की स्थिति अपडेट नहीं हो सकी।',
     completedTitle: 'ऑर्डर पूरा',
     completedBody: 'यह ऑर्डर पहले ही पूरा हो चुका है।',
+    cancelledButton: 'ऑर्डर रद्द  ✕',
+    cancelledTitle: 'ऑर्डर रद्द',
+    cancelledBody: 'यह ऑर्डर रद्द हो चुका है, इसलिए इसकी स्थिति नहीं बदली जा सकती।',
     noPhoneTitle: 'फ़ोन नंबर नहीं',
     noPhoneBody: 'इस ऑर्डर में ग्राहक का फ़ोन नंबर नहीं है।',
     statuses: {
@@ -3601,6 +3604,7 @@ export const hi: Strings = {
       'Out for Delivery': 'डिलीवरी के लिए निकला',
       Delivered: 'पहुँच गया',
       Completed: 'पूरा',
+      Cancelled: 'रद्द',
     } as Record<string, string>,
   },
   more: {

@@ -56,7 +56,11 @@ const STATUS = {
   OUT_FOR_DELIVERY: 'Out for Delivery',
   DELIVERED: 'Delivered',
   COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
 };
+
+/** Cancelled orders have no next step. Some older rows use lower case. */
+const isCancelled = (status: string) => status.toLowerCase() === 'cancelled';
 
 /** Text for messages from handlers, read when they show. */
 const so = () => getStrings().staffOrders;
@@ -166,7 +170,7 @@ export default function OrdersScreen() {
       case STATUS.COMPLETED:
         return 5;
       default:
-        return 1;
+        return isCancelled(status) ? 0 : 1;
     }
   };
 
@@ -213,6 +217,11 @@ export default function OrdersScreen() {
     const orderId = getOrderId(order);
     const currentStatus = getStatus(order);
 
+    if (isCancelled(currentStatus)) {
+      Alert.alert(so().cancelledTitle, so().cancelledBody);
+      return;
+    }
+
     if (currentStatus === STATUS.RECEIVED) {
       updateStatus(
         orderId,
@@ -249,6 +258,7 @@ export default function OrdersScreen() {
   };
 
   const getButtonText = (status: string) => {
+    if (isCancelled(status)) return w.cancelledButton;
     switch (status) {
       case STATUS.RECEIVED:
         return w.markPreparing;
@@ -664,12 +674,12 @@ export default function OrdersScreen() {
 
                 <TouchableOpacity
                   style={
-                    status === STATUS.COMPLETED
+                    (status === STATUS.COMPLETED || isCancelled(status))
                       ? styles.disabledButton
                       : styles.actionButton
                   }
                   disabled={
-                    status === STATUS.COMPLETED
+                    (status === STATUS.COMPLETED || isCancelled(status))
                   }
                   onPress={() =>
                     moveToNextStatus(order)
@@ -677,7 +687,7 @@ export default function OrdersScreen() {
                 >
                   <Text
                     style={
-                      status === STATUS.COMPLETED
+                      (status === STATUS.COMPLETED || isCancelled(status))
                         ? styles.disabledButtonText
                         : styles.actionButtonText
                     }
