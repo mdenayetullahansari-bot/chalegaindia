@@ -5,6 +5,7 @@ import { confirmAction, notify, promptText } from '@/components/admin/adminDialo
 import { AdminIntro, AdminStatus, Field, SoftEmpty, adminStyles } from '@/components/admin/AdminParts';
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { FEATURES } from '@/lib/features';
+import { getStrings, useT } from '@/lib/i18n';
 import {
   AdminSkillProvider,
   AdminSkillReport,
@@ -14,7 +15,6 @@ import {
   adminResolveSkillReport,
   adminSetSkillProviderStatus,
   errorMessage,
-  formatPrice,
 } from '@/services/skillsService';
 import {
   AppText,
@@ -33,12 +33,26 @@ import {
 
 type Filter = 'pending' | 'approved' | 'all';
 
+/** Text for messages from handlers, read when they show. */
+const skl = () => getStrings().adminSkills;
+
 export default function AdminSkills() {
-  if (!FEATURES.wardSkills) return <FeatureUnavailable title="Ward Skills admin" fallbackHref="/admin" />;
+  const t = useT();
+  if (!FEATURES.wardSkills) return <FeatureUnavailable title={t.adminSkills.unavailableTitle} fallbackHref="/admin" />;
   return <AdminSkillsPanel />;
 }
 
 function AdminSkillsPanel() {
+  const t = useT();
+  const w = t.adminSkills;
+  const filterName = (f: Filter) => (f === 'pending' ? w.toReview : f === 'approved' ? w.live : w.all);
+  const price = (p: AdminSkillProvider) =>
+    p.price_from == null ? t.skills.priceOnRequest : t.skills.priceFrom(p.price_from.toLocaleString('en-IN'), p.price_unit);
+  const when = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return t.pointsActivity.when(d.getDate(), t.dates.monthsShort[d.getMonth()], d.getFullYear(), t.dates.time(d.getHours(), d.getMinutes()));
+  };
   const [providers, setProviders] = useState<AdminSkillProvider[]>([]);
   const [reports, setReports] = useState<AdminSkillReport[]>([]);
   const [filter, setFilter] = useState<Filter>('pending');
@@ -59,7 +73,7 @@ function AdminSkillsPanel() {
         setProviders(p);
         setReports(r);
       } catch (e) {
-        setError(errorMessage(e, 'Could not load Ward Skills.'));
+        setError(errorMessage(e, skl().loadFailed));
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -76,13 +90,11 @@ function AdminSkillsPanel() {
     let note = '';
     if (status === 'rejected' || status === 'suspended') {
       const answer = await promptText(
-        status === 'rejected'
-          ? `What should ${p.display_name} change? (shown to them)`
-          : `Why is ${p.display_name} being suspended? (shown to them)`,
+        status === 'rejected' ? skl().rejectPrompt(p.display_name) : skl().suspendPrompt(p.display_name),
       );
       if (answer === null) return;
       note = answer || (status === 'rejected' ? 'Please check your details and try again.' : 'Suspended after review.');
-    } else if (!(await confirmAction(`Set ${p.display_name} to ${status}?`))) {
+    } else if (!(await confirmAction(skl().setConfirm(p.display_name, getStrings().adminShared.status[status] ?? status)))) {
       return;
     }
 
@@ -91,31 +103,31 @@ function AdminSkillsPanel() {
       await adminSetSkillProviderStatus(p.id, status, note);
       await load(true);
     } catch (e) {
-      notify(errorMessage(e, 'Could not update the provider.'));
+      notify(errorMessage(e, skl().updateFailed));
     } finally {
       setWorking('');
     }
   };
 
   const resolve = async (r: AdminSkillReport) => {
-    if (!(await confirmAction('Mark this report as resolved?'))) return;
+    if (!(await confirmAction(skl().resolveConfirm))) return;
     try {
       setWorking(r.id);
       await adminResolveSkillReport(r.id);
       await load(true);
     } catch (e) {
-      notify(errorMessage(e, 'Could not resolve the report.'));
+      notify(errorMessage(e, skl().resolveFailed));
     } finally {
       setWorking('');
     }
   };
 
-  const header = <ScreenHeader title="Ward Skills" subtitle="Admin" fallbackHref="/admin" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/admin" />;
 
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading Ward Skills…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -123,20 +135,20 @@ function AdminSkillsPanel() {
   return (
     <Screen edges={['top', 'bottom']} header={header} refreshing={refreshing} onRefresh={() => load(true)}>
       <AdminIntro
-        eyebrow="Marketplace"
-        title="Skill providers"
-        subtitle="Check identity and details before approving. Home-visit skills need extra care."
+        eyebrow={w.eyebrow}
+        title={w.introTitle}
+        subtitle={w.introSub}
       />
 
       {error ? (
         <Card>
-          <ErrorState title="Couldn’t load Ward Skills" message={error} onRetry={() => load()} />
+          <ErrorState title={w.loadError} message={error} onRetry={() => load()} />
         </Card>
       ) : (
         <>
           <View style={adminStyles.statRow}>
-            <Stat label="Open reports" icon="flag" tone={reports.length ? 'danger' : 'neutral'} value={String(reports.length)} />
-            <Stat label={filter === 'all' ? 'Providers' : `Shown (${filter})`} icon="people" tone="info" value={String(providers.length)} />
+            <Stat label={w.openReports} icon="flag" tone={reports.length ? 'danger' : 'neutral'} value={String(reports.length)} />
+            <Stat label={filter === 'all' ? w.providers : w.shown(filterName(filter))} icon="people" tone="info" value={String(providers.length)} />
           </View>
 
           <View style={[styles.segment, styles.mt16]}>
@@ -149,7 +161,7 @@ function AdminSkillsPanel() {
                 style={[styles.segmentItem, filter === f && styles.segmentActive]}
               >
                 <AppText variant="bodyStrong" tone={filter === f ? 'default' : 'muted'}>
-                  {f === 'pending' ? 'To review' : f === 'approved' ? 'Live' : 'All'}
+                  {filterName(f)}
                 </AppText>
               </Pressable>
             ))}
@@ -157,7 +169,7 @@ function AdminSkillsPanel() {
 
           <View style={[adminStyles.list, styles.mt16]}>
             {providers.length === 0 ? (
-              <SoftEmpty text={filter === 'pending' ? 'Nothing waiting for review.' : 'No providers.'} />
+              <SoftEmpty text={filter === 'pending' ? w.noneWaiting : w.noProviders} />
             ) : (
               providers.map((p) => (
                 <Card key={p.id}>
@@ -165,18 +177,18 @@ function AdminSkillsPanel() {
                     <View style={adminStyles.flex}>
                       <AppText variant="subheading">{p.display_name}</AppText>
                       <AppText variant="caption" tone="muted">
-                        {p.category_id} · {formatPrice(p)}
+                        {p.category_id} · {price(p)}
                       </AppText>
                     </View>
                     <AdminStatus status={p.status} />
                   </View>
                   <View style={adminStyles.divider} />
-                  <Field label="Phone" value={p.phone} />
-                  <Field label="Ward" value={p.ward_id ? String(p.ward_id) : 'Not set'} />
-                  <Field label="Area" value={p.area || 'Not set'} />
-                  <Field label="Available" value={p.availability || 'Not set'} />
-                  <Field label="Jobs / rating" value={`${p.jobs_done} jobs · ${p.rating_count ? `${p.rating_avg.toFixed(1)}★ (${p.rating_count})` : 'no ratings'}`} />
-                  {p.open_reports > 0 ? <Field label="Open reports" value={String(p.open_reports)} /> : null}
+                  <Field label={w.phone} value={p.phone} />
+                  <Field label={w.ward} value={p.ward_id ? String(p.ward_id) : w.notSet} />
+                  <Field label={w.area} value={p.area || w.notSet} />
+                  <Field label={w.available} value={p.availability || w.notSet} />
+                  <Field label={w.jobsRating} value={w.jobsLine(p.jobs_done, p.rating_count ? `${p.rating_avg.toFixed(1)}★ (${p.rating_count})` : w.noRatings)} />
+                  {p.open_reports > 0 ? <Field label={w.openReports} value={String(p.open_reports)} /> : null}
                   {p.bio ? (
                     <View style={[adminStyles.box, styles.mt8]}>
                       <AppText variant="caption">{p.bio}</AppText>
@@ -184,18 +196,18 @@ function AdminSkillsPanel() {
                   ) : null}
                   {p.admin_note ? (
                     <AppText variant="caption" tone="muted" style={styles.mt8}>
-                      Note: {p.admin_note}
+                      {w.note(p.admin_note)}
                     </AppText>
                   ) : null}
                   <View style={adminStyles.actions}>
                     {p.status !== 'approved' ? (
-                      <Button label="Approve" size="sm" icon="checkmark" disabled={!!working} loading={working === p.id + 'approved'} onPress={() => setStatus(p, 'approved')} />
+                      <Button label={w.approve} size="sm" icon="checkmark" disabled={!!working} loading={working === p.id + 'approved'} onPress={() => setStatus(p, 'approved')} />
                     ) : null}
                     {p.status === 'pending' ? (
-                      <Button label="Reject" size="sm" variant="secondary" disabled={!!working} loading={working === p.id + 'rejected'} onPress={() => setStatus(p, 'rejected')} />
+                      <Button label={w.reject} size="sm" variant="secondary" disabled={!!working} loading={working === p.id + 'rejected'} onPress={() => setStatus(p, 'rejected')} />
                     ) : null}
                     {p.status !== 'suspended' ? (
-                      <Button label="Suspend" size="sm" variant="danger" disabled={!!working} loading={working === p.id + 'suspended'} onPress={() => setStatus(p, 'suspended')} />
+                      <Button label={w.suspend} size="sm" variant="danger" disabled={!!working} loading={working === p.id + 'suspended'} onPress={() => setStatus(p, 'suspended')} />
                     ) : null}
                   </View>
                 </Card>
@@ -203,10 +215,10 @@ function AdminSkillsPanel() {
             )}
           </View>
 
-          <SectionHeader title="Open reports" />
+          <SectionHeader title={w.openReports} />
           <View style={adminStyles.list}>
             {reports.length === 0 ? (
-              <SoftEmpty text="No open reports." />
+              <SoftEmpty text={w.noReports} />
             ) : (
               reports.map((r) => (
                 <Card key={r.id}>
@@ -214,7 +226,7 @@ function AdminSkillsPanel() {
                     <View style={adminStyles.flex}>
                       <AppText variant="subheading">{r.provider_name}</AppText>
                       <AppText variant="caption" tone="muted">
-                        {new Date(r.created_at).toLocaleString('en-IN')}
+                        {when(r.created_at)}
                       </AppText>
                     </View>
                     <AdminStatus status={r.status} />
@@ -223,7 +235,7 @@ function AdminSkillsPanel() {
                     <AppText variant="caption">{r.reason}</AppText>
                   </View>
                   <View style={adminStyles.actions}>
-                    <Button label="Mark resolved" size="sm" variant="secondary" icon="checkmark" disabled={!!working} loading={working === r.id} onPress={() => resolve(r)} />
+                    <Button label={w.markResolved} size="sm" variant="secondary" icon="checkmark" disabled={!!working} loading={working === r.id} onPress={() => resolve(r)} />
                   </View>
                 </Card>
               ))
