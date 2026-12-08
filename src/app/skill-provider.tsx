@@ -147,7 +147,11 @@ function SkillProviderDetail() {
   };
 
   // Same rule as the Ward Skills list: Bengali names when the app is in Bengali.
-  const categoryName = category ? (lang === 'bn' ? category.name_bn || category.name_en : category.name_en) : undefined;
+  const categoryName = category
+    ? lang === 'bn'
+      ? category.name_bn || category.name_en
+      : (t.skills.categoryNames[category.name_en] ?? category.name_en)
+    : undefined;
 
   const header = (
     <ScreenHeader
