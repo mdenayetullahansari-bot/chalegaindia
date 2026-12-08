@@ -10,7 +10,7 @@ export const en = {
   language: {
     title: 'Language',
     rowSubtitle: 'English',
-    intro: 'Choose the language for Chalega Kolkata. Some screens are still in English while we translate them.',
+    intro: 'Choose the language for Chalega Kolkata. Names, product details and some messages from our servers may still appear in English.',
     english: 'English',
     bengali: 'বাংলা (Bengali)',
     hindi: 'हिन्दी (Hindi)',

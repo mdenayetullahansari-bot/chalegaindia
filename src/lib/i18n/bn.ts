@@ -23,7 +23,7 @@ export const bn: Strings = {
   language: {
     title: 'ভাষা',
     rowSubtitle: 'বাংলা',
-    intro: 'Chalega Kolkata কোন ভাষায় দেখবেন, বেছে নিন। অনুবাদ চলছে, তাই কিছু পাতা এখনও ইংরেজিতে আছে।',
+    intro: 'Chalega Kolkata কোন ভাষায় দেখবেন, বেছে নিন। নাম, জিনিসের বিবরণ আর আমাদের সার্ভারের কিছু বার্তা এখনও ইংরেজিতে দেখা যেতে পারে।',
     english: 'English (ইংরেজি)',
     bengali: 'বাংলা',
     hindi: 'हिन्दी (হিন্দি)',
