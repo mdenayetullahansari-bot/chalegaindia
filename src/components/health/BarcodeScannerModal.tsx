@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 
+import { useT } from '@/lib/i18n';
 import { AppText, Button, colors, radius, space, touch } from '@/ui';
 
 export type BarcodeScannerModalProps = {
@@ -39,6 +40,7 @@ export function BarcodeScannerModal({ visible, onClose, onScanned }: BarcodeScan
 function ScannerBody({ onClose, onScanned }: Omit<BarcodeScannerModalProps, 'visible'>) {
   const [permission, requestPermission] = useCameraPermissions();
   const [torch, setTorch] = useState(false);
+  const w = useT().barcodeScanner;
   const done = useRef(false);
 
   const handleScan = ({ data }: BarcodeScanningResult) => {
@@ -51,25 +53,25 @@ function ScannerBody({ onClose, onScanned }: Omit<BarcodeScannerModalProps, 'vis
 
   let body: React.ReactNode;
   if (!permission) {
-    body = <Message text="Checking camera permission…" />;
+    body = <Message text={w.checking} />;
   } else if (!permission.granted) {
     body = (
       <View style={styles.center}>
         <Ionicons name="camera-outline" size={40} color={colors.textOnDark} />
         <AppText variant="subheading" tone="onDark" style={styles.centerText}>
-          Allow the camera to scan barcodes
+          {w.allowTitle}
         </AppText>
         <AppText variant="caption" tone="onDarkMuted" style={styles.centerText}>
-          The camera is used only on this screen to read the barcode. No photos are taken or uploaded.
+          {w.allowBody}
         </AppText>
         {permission.canAskAgain ? (
-          <Button label="Allow camera" variant="onDark" onPress={requestPermission} style={styles.mt16} />
+          <Button label={w.allow} variant="onDark" onPress={requestPermission} style={styles.mt16} />
         ) : (
           <>
             <AppText variant="caption" tone="onDarkMuted" style={styles.centerText}>
-              Camera access is turned off for this app. You can turn it on in Settings, or type the digits instead.
+              {w.blocked}
             </AppText>
-            <Button label="Open Settings" variant="onDark" onPress={() => Linking.openSettings()} style={styles.mt16} />
+            <Button label={w.openSettings} variant="onDark" onPress={() => Linking.openSettings()} style={styles.mt16} />
           </>
         )}
       </View>
@@ -87,7 +89,7 @@ function ScannerBody({ onClose, onScanned }: Omit<BarcodeScannerModalProps, 'vis
         <View style={styles.overlay} pointerEvents="none">
           <View style={styles.frame} />
           <AppText variant="bodyStrong" tone="onDark" style={styles.centerText}>
-            Point at the barcode on the pack
+            {w.point}
           </AppText>
         </View>
       </View>
@@ -98,14 +100,14 @@ function ScannerBody({ onClose, onScanned }: Omit<BarcodeScannerModalProps, 'vis
     <View style={styles.root}>
       {body}
       <SafeAreaView style={styles.topBar} edges={['top']} pointerEvents="box-none">
-        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close scanner" hitSlop={8} style={styles.roundButton}>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={w.close} hitSlop={8} style={styles.roundButton}>
           <Ionicons name="close" size={24} color={colors.textOnDark} />
         </Pressable>
         {permission?.granted ? (
           <Pressable
             onPress={() => setTorch((t) => !t)}
             accessibilityRole="button"
-            accessibilityLabel={torch ? 'Turn torch off' : 'Turn torch on'}
+            accessibilityLabel={torch ? w.torchOff : w.torchOn}
             hitSlop={8}
             style={styles.roundButton}>
             <Ionicons name={torch ? 'flashlight' : 'flashlight-outline'} size={22} color={colors.textOnDark} />

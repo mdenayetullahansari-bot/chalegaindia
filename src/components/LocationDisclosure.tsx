@@ -2,6 +2,7 @@ import React from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { useT } from '@/lib/i18n';
 import { AppText, Button, Card, colors, space } from '@/ui';
 
 /**
@@ -19,6 +20,7 @@ export function LocationDisclosure({
   onContinue: () => void;
   onNotNow: () => void;
 }) {
+  const w = useT().locationDisclosure;
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onNotNow}>
       <View style={styles.backdrop}>
@@ -27,28 +29,26 @@ export function LocationDisclosure({
             <Ionicons name="location" size={32} color={colors.primary} />
           </View>
           <AppText variant="heading" align="center" accessibilityRole="header">
-            Your location while you deliver
+            {w.title}
           </AppText>
           <AppText variant="body" style={styles.mt12}>
-            Chalega Kolkata collects your location to offer you nearby delivery jobs, even when the app is closed or
-            not in use, while you are online as a delivery partner.
+            {w.body}
           </AppText>
           <AppText variant="body" tone="muted" style={styles.mt8}>
-            • It starts when you go online and stops when you go offline.
+            {w.startsStops}
           </AppText>
           <AppText variant="body" tone="muted" style={styles.mt4}>
-            • It is used only to match and manage deliveries, never for ads.
+            {w.useOnly}
           </AppText>
           <AppText variant="body" tone="muted" style={styles.mt4}>
-            • A notification shows while it is on.
+            {w.notification}
           </AppText>
           <AppText variant="caption" tone="subtle" style={styles.mt12}>
-            Next, your phone will ask for location access. Choose “Allow all the time” so jobs keep arriving when
-            your screen is off.
+            {w.next}
           </AppText>
           <View style={styles.buttons}>
-            <Button label="Continue" fullWidth onPress={onContinue} />
-            <Button label="Not now" variant="ghost" fullWidth onPress={onNotNow} />
+            <Button label={w.continue} fullWidth onPress={onContinue} />
+            <Button label={w.notNow} variant="ghost" fullWidth onPress={onNotNow} />
           </View>
         </Card>
       </View>
