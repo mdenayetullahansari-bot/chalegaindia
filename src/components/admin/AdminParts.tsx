@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { useT } from '@/lib/i18n';
 import { AppText, Card, StatusPill, colors, radius, space } from '@/ui';
 import type { IconName, Tone } from '@/ui';
 
@@ -23,7 +24,8 @@ export function statusTone(status: string | null | undefined): Tone {
 }
 
 export function AdminStatus({ status }: { status: string | null | undefined }) {
-  return <StatusPill label={humanize(status)} tone={statusTone(status)} />;
+  const names = useT().adminShared.status;
+  return <StatusPill label={names[String(status ?? '')] ?? humanize(status)} tone={statusTone(status)} />;
 }
 
 export function AdminIntro({ eyebrow, title, subtitle }: { eyebrow: string; title: string; subtitle?: string }) {

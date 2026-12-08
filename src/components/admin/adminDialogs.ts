@@ -1,5 +1,7 @@
 import { Alert, Platform } from 'react-native';
 
+import { getStrings } from '@/lib/i18n';
+
 /**
  * Admin confirmations, prompts and notices that work on web *and* native.
  *
@@ -10,11 +12,14 @@ import { Alert, Platform } from 'react-native';
 
 const isWeb = Platform.OS === 'web' && typeof window !== 'undefined';
 
-export function confirmAction(message: string, confirmLabel = 'Confirm'): Promise<boolean> {
+/** Button and title text, read when a dialog shows. */
+const ad = () => getStrings().adminShared;
+
+export function confirmAction(message: string, confirmLabel = ad().confirm): Promise<boolean> {
   if (isWeb) return Promise.resolve(window.confirm(message));
   return new Promise((resolve) => {
-    Alert.alert('Please confirm', message, [
-      { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+    Alert.alert(ad().pleaseConfirm, message, [
+      { text: ad().cancel, style: 'cancel', onPress: () => resolve(false) },
       { text: confirmLabel, onPress: () => resolve(true) },
     ], { cancelable: true, onDismiss: () => resolve(false) });
   });
@@ -30,17 +35,17 @@ export function promptText(message: string): Promise<string | null> {
   if (Platform.OS === 'ios') {
     return new Promise((resolve) => {
       Alert.prompt(message, undefined, [
-        { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
-        { text: 'Submit', onPress: (value?: string) => resolve(value ?? '') },
+        { text: ad().cancel, style: 'cancel', onPress: () => resolve(null) },
+        { text: ad().submit, onPress: (value?: string) => resolve(value ?? '') },
       ]);
     });
   }
-  return confirmAction(`${message}\n\nA standard reason will be recorded.`, 'Continue').then((ok) =>
+  return confirmAction(ad().standardReason(message), ad().continue).then((ok) =>
     ok ? '' : null,
   );
 }
 
-export function notify(message: string, title = 'Admin') {
+export function notify(message: string, title = ad().noticeTitle) {
   if (isWeb) {
     window.alert(message);
     return;
