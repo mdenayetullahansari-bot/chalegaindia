@@ -15,6 +15,7 @@ import {
 } from 'expo-router';
 
 import { supabase } from '../lib/supabase';
+import { getStrings, useT } from '@/lib/i18n';
 import { LOAD_TIMEOUT_MS } from '@/lib/withTimeout';
 import {
   AppText,
@@ -81,6 +82,9 @@ type Mission = {
   completed: boolean;
 };
 
+/** Text for alerts, read when they show. */
+const ms = () => getStrings().missions;
+
 const DEFAULT_MISSIONS: Mission[] = [
   {
     id: 'walk',
@@ -127,6 +131,7 @@ const DEFAULT_MISSIONS: Mission[] = [
 
 export default function MissionsScreen() {
   const router = useRouter();
+  const w = useT().missions;
 
   const [missions, setMissions] =
     useState<Mission[]>(
@@ -536,10 +541,7 @@ const saveMissionState = useCallback(
               "[MISSIONS] Could not read today's Health Check-in:",
               healthCheckInError
             );
-            Alert.alert(
-              'Health Check-in Required',
-              "Please complete today's Health Check-in before claiming the water mission."
-            );
+            Alert.alert(ms().checkinTitle, ms().checkinBody);
             return;
           }
 
@@ -630,22 +632,17 @@ const saveMissionState = useCallback(
           if (
             !result.awarded
           ) {
-            Alert.alert(
-              'Already Completed',
-              `You've already earned today's +${mission.points} Chalega Points for this mission.`
-            );
+            Alert.alert(ms().alreadyTitle, ms().alreadyBody(mission.points));
 
             return;
           }
 
           Alert.alert(
-            'Mission Complete!',
-            `+${mission.points} Chalega Points\n\nYour total is now ${result.balance.toLocaleString(
-              'en-IN'
-            )} Chalega Points.`,
+            ms().completeTitle,
+            ms().completeBody(mission.points, result.balance.toLocaleString('en-IN')),
             [
               {
-                text: 'CONTINUE',
+                text: ms().continue,
               },
             ]
           );
@@ -655,10 +652,7 @@ const saveMissionState = useCallback(
             error
           );
 
-          Alert.alert(
-            'Something went wrong',
-            'We could not record this mission. Please try again.'
-          );
+          Alert.alert(ms().failedTitle, ms().failedBody);
         } finally {
           setCompletingMission(
             null
@@ -807,7 +801,7 @@ const saveMissionState = useCallback(
   /* above is unchanged.                                              */
   /* ---------------------------------------------------------------- */
 
-  const header = <ScreenHeader title="Daily missions" fallbackHref="/" />;
+  const header = <ScreenHeader title={w.title} fallbackHref="/" />;
 
   const waterReady = todayWater !== null && todayWater >= 6;
   // The streak mission can only be claimed once today's walking mission is done.
@@ -816,28 +810,25 @@ const saveMissionState = useCallback(
   const actionLabel = (mission: Mission) => {
     switch (mission.id) {
       case '4':
-        return 'Open Walk';
+        return w.openWalk;
       case '5':
-        return waterReady ? 'Claim points' : 'Log water in check-in';
+        return waterReady ? w.claimPoints : w.logWater;
       case '6':
-        return 'Open check-in';
+        return w.openCheckin;
       case '7':
-        return streakReady ? 'Claim streak' : 'Walk first';
+        return streakReady ? w.claimStreak : w.walkFirst;
       default:
-        return mission.action
-          .toLowerCase()
-          .replace(/^\w/, (c) => c.toUpperCase());
+        // Other missions use the "MARK DONE" action.
+        return w.markDone;
     }
   };
 
   const requirement = (mission: Mission) => {
     switch (mission.id) {
       case '5':
-        return waterReady
-          ? `${todayWater} glasses logged today. Nice work.`
-          : `${todayWater ?? 0} of 6 glasses logged in today’s check-in`;
+        return waterReady ? w.waterLogged(todayWater ?? 0) : w.waterProgress(todayWater ?? 0);
       case '7':
-        return streakReady ? null : 'Unlocks after the walking mission';
+        return streakReady ? null : w.streakLocked;
       default:
         return null;
     }
@@ -846,7 +837,7 @@ const saveMissionState = useCallback(
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Getting today’s missions ready…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -856,8 +847,8 @@ const saveMissionState = useCallback(
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
           <ErrorState
-            title="We couldn’t load today’s missions"
-            message="Your progress is saved on our server. Check your connection and try again."
+            title={w.loadError}
+            message={w.loadErrorBody}
             onRetry={loadMissions}
           />
         </Card>
@@ -871,12 +862,12 @@ const saveMissionState = useCallback(
       <Card variant="hero" style={styles.hero}>
         <View style={styles.rowBetween}>
           <AppText variant="overline" tone="onDarkMuted">
-            {allComplete ? 'Day complete' : 'Today'}
+            {allComplete ? w.dayComplete : w.today}
           </AppText>
           <View style={styles.balance}>
             <Ionicons name="star" size={13} color={palette.orangeBright} />
             <AppText variant="caption" tone="onDark" style={styles.bold}>
-              {points.toLocaleString('en-IN')} pts
+              {w.pts(points.toLocaleString('en-IN'))}
             </AppText>
           </View>
         </View>
@@ -886,7 +877,7 @@ const saveMissionState = useCallback(
             {completedCount}
           </AppText>
           <AppText tone="onDarkMuted" style={styles.semibold}>
-            / {missions.length} missions done
+            {w.missionsDone(missions.length)}
           </AppText>
         </View>
 
@@ -895,15 +886,15 @@ const saveMissionState = useCallback(
           color={allComplete ? palette.limeBright : palette.tealBright}
           track={palette.midnight3}
           height={10}
-          accessibilityLabel="Daily mission points progress"
+          accessibilityLabel={w.progressLabel}
         />
 
         <View style={[styles.rowBetween, styles.mt12]}>
           <AppText tone="onDarkMuted">
-            +{earnedToday} earned today
+            {w.earnedToday(earnedToday)}
           </AppText>
           <AppText variant="caption" tone="onDarkAccent" style={styles.bold}>
-            {allComplete ? 'All rewards unlocked' : `${remainingPoints} pts left`}
+            {allComplete ? w.allUnlocked : w.ptsLeft(remainingPoints)}
           </AppText>
         </View>
       </Card>
@@ -911,9 +902,9 @@ const saveMissionState = useCallback(
       {/* Missions */}
       <View style={styles.sectionRow}>
         <AppText variant="heading" accessibilityRole="header">
-          Your missions
+          {w.yourMissions}
         </AppText>
-        <StatusPill tone="points" icon="star" label={`Up to +${totalPossible}`} />
+        <StatusPill tone="points" icon="star" label={w.upTo(totalPossible)} />
       </View>
 
       <View style={styles.list}>
@@ -929,9 +920,9 @@ const saveMissionState = useCallback(
                   tone={mission.completed ? 'success' : 'primary'}
                 />
                 <View style={styles.flex}>
-                  <AppText variant="subheading">{mission.title}</AppText>
+                  <AppText variant="subheading">{w.text[mission.id]?.title ?? mission.title}</AppText>
                   <AppText variant="caption" tone="muted">
-                    {mission.description}
+                    {w.text[mission.id]?.description ?? mission.description}
                   </AppText>
                 </View>
                 <StatusPill
@@ -944,7 +935,7 @@ const saveMissionState = useCallback(
                 <View style={[styles.row, styles.mt12]}>
                   <Ionicons name="checkmark-circle" size={18} color={colors.success} />
                   <AppText variant="caption" tone="success" style={styles.bold}>
-                    Completed today
+                    {w.completedToday}
                   </AppText>
                 </View>
               ) : (
@@ -955,7 +946,7 @@ const saveMissionState = useCallback(
                     </AppText>
                   ) : null}
                   <Button
-                    label={isCompleting ? 'Saving…' : actionLabel(mission)}
+                    label={isCompleting ? w.saving : actionLabel(mission)}
                     icon="arrow-forward"
                     iconPosition="right"
                     variant={
@@ -984,14 +975,14 @@ const saveMissionState = useCallback(
           <View style={styles.row}>
             <IconBadge name="trophy" tone="streak" size="lg" />
             <View style={styles.flex}>
-              <AppText variant="subheading">Every mission done today</AppText>
+              <AppText variant="subheading">{w.allDoneTitle}</AppText>
               <AppText variant="caption" tone="muted">
-                You earned all {totalPossible} available points.
+                {w.allDoneBody(totalPossible)}
               </AppText>
             </View>
           </View>
           <Button
-            label="View my rewards"
+            label={w.viewRewards}
             variant="secondary"
             icon="gift"
             fullWidth
@@ -1005,8 +996,8 @@ const saveMissionState = useCallback(
         <ListRow
           icon="megaphone"
           tone="info"
-          title="Sponsor a healthy mission"
-          subtitle="Local businesses can power community challenges"
+          title={w.sponsorTitle}
+          subtitle={w.sponsorSub}
           onPress={() => router.push('/partner')}
         />
       </Card>
