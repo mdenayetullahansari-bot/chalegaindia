@@ -5,6 +5,7 @@ import { notify } from '@/components/admin/adminDialogs';
 import { AdminIntro, SoftEmpty } from '@/components/admin/AdminParts';
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { FEATURES } from '@/lib/features';
+import { getStrings, useT } from '@/lib/i18n';
 import { AdminProduct, adminListProducts, adminUpdateProduct } from '@/services/catalogAdminService';
 import { errorMessage } from '@/services/skillsService';
 import {
@@ -27,21 +28,29 @@ import {
 const FILTERS = ['Fish & Meat', 'Vegetables', 'Fruits', 'Breakfast & Dairy', 'Seasonal', 'All'] as const;
 type Filter = (typeof FILTERS)[number];
 
+/** Text for messages from handlers, read when they show. */
+const apr = () => getStrings().adminPrices;
+
 const changedLabel = (iso: string) => {
   const d = new Date(iso);
   const today = new Date();
   const sameDay = d.toDateString() === today.toDateString();
+  const { dates, adminPrices: w } = getStrings();
   return sameDay
-    ? `Updated today, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`
-    : `Updated ${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
+    ? w.updatedTodayAt(dates.time(d.getHours(), d.getMinutes()))
+    : w.updatedOn(`${d.getDate()} ${dates.monthsShort[d.getMonth()]}`);
 };
 
 export default function AdminPrices() {
-  if (!FEATURES.remoteCatalog) return <FeatureUnavailable title="Today’s prices" fallbackHref="/admin" />;
+  const t = useT();
+  if (!FEATURES.remoteCatalog) return <FeatureUnavailable title={t.adminPrices.title} fallbackHref="/admin" />;
   return <AdminPricesPanel />;
 }
 
 function AdminPricesPanel() {
+  const t = useT();
+  const w = t.adminPrices;
+  const aisles = t.shop.aisles as Record<string, string>;
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [filter, setFilter] = useState<Filter>('Fish & Meat');
   const [loading, setLoading] = useState(true);
@@ -54,7 +63,7 @@ function AdminPricesPanel() {
       setError('');
       setProducts(await adminListProducts());
     } catch (e) {
-      setError(errorMessage(e, 'Could not load products.'));
+      setError(errorMessage(e, apr().loadFailed));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -71,12 +80,12 @@ function AdminPricesPanel() {
   );
   const updatedToday = products.filter((p) => new Date(p.updated_at).toDateString() === new Date().toDateString()).length;
 
-  const header = <ScreenHeader title="Today’s prices" subtitle="Admin" fallbackHref="/admin" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/admin" />;
 
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading products…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -84,20 +93,20 @@ function AdminPricesPanel() {
   return (
     <Screen edges={['top', 'bottom']} header={header} refreshing={refreshing} onRefresh={() => load(true)}>
       <AdminIntro
-        eyebrow="Catalogue"
-        title="Today’s prices"
-        subtitle="Change a price or switch an item off. Customers see it the next time they open the Bazaar."
+        eyebrow={w.eyebrow}
+        title={w.title}
+        subtitle={w.introSub}
       />
 
       {error ? (
         <Card>
-          <ErrorState title="Couldn’t load products" message={error} onRetry={() => load()} />
+          <ErrorState title={w.loadError} message={error} onRetry={() => load()} />
         </Card>
       ) : (
         <>
           <AppText variant="caption" tone="muted">
-            {updatedToday > 0 ? `${updatedToday} updated today` : 'No prices updated yet today'} ·{' '}
-            {products.filter((p) => p.active && !p.available).length} switched off
+            {updatedToday > 0 ? w.updatedCount(updatedToday) : w.noneToday} ·{' '}
+            {w.switchedOff(products.filter((p) => p.active && !p.available).length)}
           </AppText>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -110,15 +119,15 @@ function AdminPricesPanel() {
                 style={[styles.chip, filter === f && styles.chipActive]}
               >
                 <AppText variant="caption" style={[styles.chipText, filter === f && styles.chipTextActive]}>
-                  {f === 'Fish & Meat' ? 'Fish today' : f}
+                  {f === 'Fish & Meat' ? w.fishToday : (aisles[f] ?? f)}
                 </AppText>
               </Pressable>
             ))}
           </ScrollView>
 
-          <SectionHeader title={filter === 'Fish & Meat' ? 'Fish and meat' : filter === 'All' ? 'All products' : filter} />
+          <SectionHeader title={filter === 'Fish & Meat' ? w.fishTitle : filter === 'All' ? w.allTitle : (aisles[filter] ?? filter)} />
           {shown.length === 0 ? (
-            <SoftEmpty text="No products in this aisle." />
+            <SoftEmpty text={w.emptyAisle} />
           ) : (
             <Card padded={false}>
               {shown.map((p, index) => (
@@ -133,6 +142,8 @@ function AdminPricesPanel() {
 }
 
 function PriceRow({ product: p, divider, onSaved }: { product: AdminProduct; divider: boolean; onSaved: () => void }) {
+  const t = useT();
+  const w = t.adminPrices;
   const [price, setPrice] = useState(String(p.price));
   const [available, setAvailable] = useState(p.available);
   const [saving, setSaving] = useState(false);
@@ -150,7 +161,7 @@ function PriceRow({ product: p, divider, onSaved }: { product: AdminProduct; div
 
   const save = async () => {
     if (!valid) {
-      setError('Enter a price above zero.');
+      setError(apr().priceAboveZero);
       return;
     }
     setSaving(true);
@@ -159,9 +170,9 @@ function PriceRow({ product: p, divider, onSaved }: { product: AdminProduct; div
       await adminUpdateProduct(p.id, value, available);
       onSaved();
     } catch (e) {
-      const message = errorMessage(e, 'Could not save.');
+      const message = errorMessage(e, apr().saveFailed);
       setError(message);
-      notify(message, 'Price not saved');
+      notify(message, apr().notSavedTitle);
     } finally {
       setSaving(false);
     }
@@ -174,7 +185,7 @@ function PriceRow({ product: p, divider, onSaved }: { product: AdminProduct; div
         <View style={styles.flex}>
           <AppText variant="bodyStrong">{p.name}</AppText>
           <AppText variant="caption" tone="muted">
-            per {p.unit} · {changedLabel(p.updated_at)}
+            {t.shop.perUnit(p.unit)} · {changedLabel(p.updated_at)}
           </AppText>
         </View>
         <View style={styles.switchCol}>
@@ -182,17 +193,17 @@ function PriceRow({ product: p, divider, onSaved }: { product: AdminProduct; div
             value={available}
             onValueChange={setAvailable}
             trackColor={{ true: colors.primary, false: colors.borderStrong }}
-            accessibilityLabel={`${p.name} available today`}
+            accessibilityLabel={w.availableLabel(p.name)}
           />
           <AppText variant="caption" tone={available ? 'success' : 'muted'}>
-            {available ? 'On sale' : 'Off'}
+            {available ? w.onSale : w.off}
           </AppText>
         </View>
       </View>
       <View style={styles.editRow}>
         <View style={styles.flex}>
           <TextField
-            label="Price (₹)"
+            label={w.priceLabel}
             value={price}
             onChangeText={setPrice}
             keyboardType="decimal-pad"
@@ -200,7 +211,7 @@ function PriceRow({ product: p, divider, onSaved }: { product: AdminProduct; div
             error={error}
           />
         </View>
-        <Button label="Save" size="sm" disabled={!changed} loading={saving} onPress={save} style={styles.saveButton} />
+        <Button label={w.save} size="sm" disabled={!changed} loading={saving} onPress={save} style={styles.saveButton} />
       </View>
     </View>
   );
