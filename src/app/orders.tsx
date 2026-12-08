@@ -15,6 +15,7 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { isPifGiftOrder } from '@/services/pifGiftService';
+import { getStrings, useT } from '@/lib/i18n';
 
 type OrderProduct = {
   id: string;
@@ -57,8 +58,15 @@ const STATUS = {
   COMPLETED: 'Completed',
 };
 
+/** Text for messages from handlers, read when they show. */
+const so = () => getStrings().staffOrders;
+
 export default function OrdersScreen() {
   const router = useRouter();
+  const t = useT();
+  const w = t.staffOrders;
+  /** Statuses are stored in English; show them in the app's language. */
+  const statusName = (status: string) => w.statuses[status] ?? status;
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -139,7 +147,7 @@ export default function OrdersScreen() {
     order.orderId || order.id || 'Unknown Order';
 
   const getCustomerName = (order: Order) =>
-    order.customer?.name || 'Customer';
+    order.customer?.name || w.customerFallback;
 
   const getPhone = (order: Order) =>
     order.customer?.phone || '';
@@ -175,10 +183,7 @@ export default function OrdersScreen() {
       if (userError) throw userError;
 
       if (!user) {
-        Alert.alert(
-          'Sign in required',
-          'Please sign in to manage this order.'
-        );
+        Alert.alert(so().signInTitle, so().signInBody);
         return;
       }
 
@@ -195,16 +200,13 @@ export default function OrdersScreen() {
       await loadOrders();
 
       Alert.alert(
-        'Order Updated',
-        `${orderId} is now "${newStatus}".`
+        so().updatedTitle,
+        so().updatedBody(orderId, so().statuses[newStatus] ?? newStatus)
       );
     } catch (error) {
       console.log('Could not update order:', error);
 
-      Alert.alert(
-        'Error',
-        'Could not update the order status.'
-      );
+      Alert.alert(so().errorTitle, so().updateFailed);
     }
   };
   const moveToNextStatus = (order: Order) => {
@@ -243,50 +245,42 @@ export default function OrdersScreen() {
       return;
     }
 
-    Alert.alert(
-      'Order Completed',
-      'This order has already been completed.'
-    );
+    Alert.alert(so().completedTitle, so().completedBody);
   };
 
   const getButtonText = (status: string) => {
     switch (status) {
       case STATUS.RECEIVED:
-        return 'MARK AS PREPARING  →';
+        return w.markPreparing;
 
       case STATUS.PREPARING:
-        return 'MARK AS OUT FOR DELIVERY  →';
+        return w.markOut;
 
       case STATUS.OUT_FOR_DELIVERY:
-        return 'MARK AS DELIVERED  →';
+        return w.markDelivered;
 
       case STATUS.DELIVERED:
-        return 'MARK AS COMPLETED  →';
+        return w.markCompleted;
 
       case STATUS.COMPLETED:
-        return 'ORDER COMPLETED  ✓';
+        return w.orderCompletedButton;
 
       default:
-        return 'MARK AS PREPARING  →';
+        return w.markPreparing;
     }
   };
 
   const formatDate = (value?: string) => {
     if (!value) return '';
 
-    try {
-      return new Date(value).toLocaleString('en-IN');
-    } catch {
-      return value;
-    }
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return value;
+    return t.pointsActivity.when(d.getDate(), t.dates.monthsShort[d.getMonth()], d.getFullYear(), t.dates.time(d.getHours(), d.getMinutes()));
   };
 
   const callCustomer = (phone: string) => {
     if (!phone) {
-      Alert.alert(
-        'No phone number',
-        'This order does not have a customer phone number.'
-      );
+      Alert.alert(so().noPhoneTitle, so().noPhoneBody);
       return;
     }
 
@@ -295,10 +289,7 @@ export default function OrdersScreen() {
 
   const openWhatsApp = (phone: string) => {
     if (!phone) {
-      Alert.alert(
-        'No phone number',
-        'This order does not have a customer phone number.'
-      );
+      Alert.alert(so().noPhoneTitle, so().noPhoneBody);
       return;
     }
 
@@ -339,7 +330,7 @@ export default function OrdersScreen() {
             </Text>
 
             <Text style={styles.title}>
-              Orders
+              {w.title}
             </Text>
           </View>
         </View>
@@ -353,12 +344,11 @@ export default function OrdersScreen() {
 
           <View style={styles.bannerInfo}>
             <Text style={styles.bannerTitle}>
-              Order Management
+              {w.bannerTitle}
             </Text>
 
             <Text style={styles.bannerText}>
-              Manage packing, customer details
-              and delivery status.
+              {w.bannerText}
             </Text>
           </View>
         </View>
@@ -373,7 +363,7 @@ export default function OrdersScreen() {
             />
 
             <Text style={styles.loadingText}>
-              Loading orders...
+              {w.loading}
             </Text>
           </View>
 
@@ -385,12 +375,11 @@ export default function OrdersScreen() {
             </Text>
 
             <Text style={styles.emptyTitle}>
-              No orders yet
+              {w.emptyTitle}
             </Text>
 
             <Text style={styles.emptyText}>
-              Orders placed through the shop
-              will appear here.
+              {w.emptyText}
             </Text>
           </View>
 
@@ -416,7 +405,7 @@ export default function OrdersScreen() {
                 <View style={styles.orderHeader}>
                   <View style={styles.orderHeaderLeft}>
                     <Text style={styles.orderLabel}>
-                      ORDER NUMBER
+                      {w.orderNumber}
                     </Text>
 
                     <Text style={styles.orderNumber}>
@@ -432,7 +421,7 @@ export default function OrdersScreen() {
 
                   <View style={styles.statusBadge}>
                     <Text style={styles.statusBadgeText}>
-                      {status}
+                      {statusName(status)}
                     </Text>
                   </View>
                 </View>
@@ -442,7 +431,7 @@ export default function OrdersScreen() {
                 {/* CUSTOMER */}
 
                 <Text style={styles.sectionLabel}>
-                  CUSTOMER
+                  {w.customer}
                 </Text>
 
                 <Text style={styles.customerName}>
@@ -464,7 +453,7 @@ export default function OrdersScreen() {
                     }
                   >
                     <Text style={styles.callButtonText}>
-                      📞 CALL CUSTOMER
+                      {w.call}
                     </Text>
                   </TouchableOpacity>
 
@@ -475,7 +464,7 @@ export default function OrdersScreen() {
                     }
                   >
                     <Text style={styles.whatsappButtonText}>
-                      WHATSAPP
+                      {w.whatsapp}
                     </Text>
                   </TouchableOpacity>
 
@@ -484,7 +473,7 @@ export default function OrdersScreen() {
                 {/* PRODUCTS */}
 
                 <Text style={styles.sectionLabel}>
-                  PRODUCTS TO PACK
+                  {w.productsToPack}
                 </Text>
 
                 <View style={styles.productsCard}>
@@ -512,11 +501,11 @@ export default function OrdersScreen() {
                             </Text>
 
                             <Text style={styles.productQuantity}>
-                              Quantity: {product.quantity}
+                              {w.quantity(product.quantity)}
                             </Text>
 
                             <Text style={styles.productPrice}>
-                              ₹{Number(product.price || 0).toLocaleString('en-IN')} each
+                              {w.each(Number(product.price || 0).toLocaleString('en-IN'))}
                             </Text>
 
                           </View>
@@ -533,8 +522,7 @@ export default function OrdersScreen() {
 
                     <View style={styles.noProducts}>
                       <Text style={styles.noProductsText}>
-                        Product details are not
-                        available for this order.
+                        {w.noProducts}
                       </Text>
                     </View>
 
@@ -548,14 +536,11 @@ export default function OrdersScreen() {
 
                   <View>
                     <Text style={styles.totalItems}>
-                      {order.items || 0} item
-                      {(order.items || 0) === 1
-                        ? ''
-                        : 's'}
+                      {w.items(order.items || 0)}
                     </Text>
 
                     <Text style={styles.totalLabel}>
-                      TOTAL TO COLLECT
+                      {w.totalToCollect}
                     </Text>
                   </View>
 
@@ -571,7 +556,7 @@ export default function OrdersScreen() {
                 {/* ADDRESS */}
 
                 <Text style={styles.sectionLabel}>
-                  DELIVERY ADDRESS
+                  {w.deliveryAddress}
                 </Text>
 
                 <View style={styles.addressCard}>
@@ -591,7 +576,7 @@ export default function OrdersScreen() {
                     </Text>
 
                     <Text style={styles.pinText}>
-                      PIN: {order.address?.pin || ''}
+                      {w.pin(order.address?.pin || '')}
                     </Text>
 
                   </View>
@@ -601,7 +586,7 @@ export default function OrdersScreen() {
                 {/* DELIVERY */}
 
                 <Text style={styles.sectionLabel}>
-                  DELIVERY METHOD
+                  {w.deliveryMethod}
                 </Text>
 
                 <View style={styles.deliveryCard}>
@@ -612,11 +597,11 @@ export default function OrdersScreen() {
 
                   <View>
                     <Text style={styles.deliveryTitle}>
-                      {order.delivery || 'Standard'}
+                      {order.delivery || w.standard}
                     </Text>
 
                     <Text style={styles.deliveryText}>
-                      Delivery for this order
+                      {w.deliveryFor}
                     </Text>
                   </View>
 
@@ -625,14 +610,14 @@ export default function OrdersScreen() {
                 {/* STATUS TIMELINE */}
 
                 <Text style={styles.sectionLabel}>
-                  ORDER STATUS
+                  {w.orderStatus}
                 </Text>
 
                 <View style={styles.timeline}>
 
                   <TimelineStep
                     number={1}
-                    label="Order Received"
+                    label={statusName(STATUS.RECEIVED)}
                     active={statusNumber >= 1}
                     completed={statusNumber > 1}
                   />
@@ -641,7 +626,7 @@ export default function OrdersScreen() {
 
                   <TimelineStep
                     number={2}
-                    label="Preparing"
+                    label={statusName(STATUS.PREPARING)}
                     active={statusNumber >= 2}
                     completed={statusNumber > 2}
                   />
@@ -650,7 +635,7 @@ export default function OrdersScreen() {
 
                   <TimelineStep
                     number={3}
-                    label="Out for Delivery"
+                    label={statusName(STATUS.OUT_FOR_DELIVERY)}
                     active={statusNumber >= 3}
                     completed={statusNumber > 3}
                   />
@@ -659,7 +644,7 @@ export default function OrdersScreen() {
 
                   <TimelineStep
                     number={4}
-                    label="Delivered"
+                    label={statusName(STATUS.DELIVERED)}
                     active={statusNumber >= 4}
                     completed={statusNumber > 4}
                   />
@@ -668,7 +653,7 @@ export default function OrdersScreen() {
 
                   <TimelineStep
                     number={5}
-                    label="Completed"
+                    label={statusName(STATUS.COMPLETED)}
                     active={statusNumber >= 5}
                     completed={false}
                   />
@@ -711,7 +696,7 @@ export default function OrdersScreen() {
         </Text>
 
         <Text style={styles.footerSmall}>
-          Order Management
+          {w.bannerTitle}
         </Text>
 
       </ScrollView>
