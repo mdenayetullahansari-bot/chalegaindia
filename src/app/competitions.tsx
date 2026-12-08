@@ -24,6 +24,10 @@ import {
   tones,
 } from '@/ui';
 import { supabase } from '@/lib/supabase';
+import { getStrings, useT } from '@/lib/i18n';
+
+/** Text for alerts shown from handlers, read when they show. */
+const cp = () => getStrings().competitions;
 
 type Profile = {
   id: string;
@@ -113,6 +117,8 @@ function getIndiaDateKey(date = new Date()): string {
 
 export default function CompetitionsScreen() {
   const params = useLocalSearchParams();
+  const t = useT();
+  const w = t.competitions;
   const from = typeof params.from === "string" ? params.from : undefined;
   const [steps, setSteps] = useState(0);
   const [goal, setGoal] = useState(4000);
@@ -440,13 +446,14 @@ export default function CompetitionsScreen() {
   const formattedEndTime = useMemo(() => {
     if (!competition?.ends_at) return '';
 
-    return new Date(competition.ends_at).toLocaleString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
-  }, [competition]);
+    const d = new Date(competition.ends_at);
+    if (Number.isNaN(d.getTime())) return '';
+    return t.dates.shortDayTime(
+      d.getDate(),
+      t.dates.monthsShort[d.getMonth()],
+      t.dates.time(d.getHours(), d.getMinutes())
+    );
+  }, [competition, t]);
 
   const handleJoin = async () => {
     if (!competition) return;
@@ -462,10 +469,7 @@ export default function CompetitionsScreen() {
       if (userError) throw userError;
 
       if (!user) {
-        Alert.alert(
-          'Sign in required',
-          'Please sign in to join a Chalega competition.'
-        );
+        Alert.alert(cp().signInTitle, cp().signInJoin);
         return;
       }
 
@@ -488,17 +492,14 @@ export default function CompetitionsScreen() {
       setJoined(true);
 
       Alert.alert(
-        'You are in! 🏆',
+        cp().joinedTitle,
         isWardCompetition
-          ? `You have joined ${competition.name}. Keep walking — verified activity will contribute to your ward's ranking.`
-          : `You have joined ${competition.name}. Keep walking — verified steps will determine the podium.`
+          ? cp().joinedWard(competition.name)
+          : cp().joinedPodium(competition.name)
       );
     } catch (error) {
       console.log('[COMPETITIONS] Join error:', error);
-      Alert.alert(
-        'Could not join',
-        'We could not join you to this competition right now. Please try again.'
-      );
+      Alert.alert(cp().joinFailedTitle, cp().joinFailedBody);
     } finally {
       setJoining(false);
     }
@@ -522,10 +523,7 @@ export default function CompetitionsScreen() {
       }
 
       if (!user) {
-        Alert.alert(
-          'Sign in required',
-          'Please sign in before submitting your walking result.'
-        );
+        Alert.alert(cp().signInTitle, cp().signInSubmit);
         return;
       }
 
@@ -554,22 +552,19 @@ export default function CompetitionsScreen() {
       }
 
       Alert.alert(
-        data.already_submitted ? 'Already submitted' : 'Result submitted',
+        data.already_submitted ? cp().alreadySubmitted : cp().resultSubmitted,
         data.message ||
-          'Your walking result has been submitted for verification.'
+          cp().submittedBody
       );
     } catch (error) {
       console.log('[COMPETITIONS] Result submit error:', error);
-      Alert.alert(
-        'Could not submit result',
-        'We could not submit your walking result right now. Please try again.'
-      );
+      Alert.alert(cp().submitFailedTitle, cp().submitFailedBody);
     } finally {
       setSubmittingResult(false);
     }
   };
 
-  const displayCategory = category?.label || 'Competition category';
+  const displayCategory = category?.label || w.categoryFallback;
   const isWardCompetition =
     competition?.category_id === null && competition?.scope === 'global';
 
@@ -583,15 +578,14 @@ export default function CompetitionsScreen() {
     router.replace(from === 'more' ? '/more' : from === 'walk' ? '/walking' : '/');
 
   const fmt = (n: number) => n.toLocaleString('en-IN');
-  const placeLabel = (rank: number) =>
-    rank === 1 ? '1st place' : rank === 2 ? '2nd place' : '3rd place';
-  const statusLabel = competition ? 'Live' : loading ? 'Checking' : 'Not live';
+  const placeLabel = w.place;
+  const statusLabel = competition ? w.live : loading ? w.checking : w.notLive;
 
   const prizes = competition
     ? [
-        { place: '1st', points: competition.first_place_points },
-        { place: '2nd', points: competition.second_place_points },
-        { place: '3rd', points: competition.third_place_points },
+        { place: w.places[0], points: competition.first_place_points },
+        { place: w.places[1], points: competition.second_place_points },
+        { place: w.places[2], points: competition.third_place_points },
       ]
     : [];
 
@@ -600,8 +594,8 @@ export default function CompetitionsScreen() {
       edges={['top', 'bottom']}
       header={
         <ScreenHeader
-          title="Competitions"
-          subtitle="Walk. Compete. Win."
+          title={w.title}
+          subtitle={w.tagline}
           onBack={goBack}
         />
       }
@@ -611,8 +605,8 @@ export default function CompetitionsScreen() {
         <View style={styles.rowBetween}>
           <AppText variant="overline" tone="onDarkMuted">
             {competition?.competition_type === 'daily'
-              ? 'Daily walking competition'
-              : 'Walking competition'}
+              ? w.daily
+              : w.walking}
           </AppText>
           <View style={styles.livePill}>
             <View
@@ -628,14 +622,14 @@ export default function CompetitionsScreen() {
         </View>
 
         <AppText variant="title" tone="onDark" style={styles.mt8}>
-          {competition ? competition.name : 'Walk. Compete. Win.'}
+          {competition ? competition.name : w.tagline}
         </AppText>
         <AppText tone="onDarkMuted" style={styles.mt8}>
           {competition
             ? isWardCompetition
-              ? 'Active across participating wards. Verified walking activity decides each ward’s position.'
-              : `Active for the ${displayCategory} category. Your verified walking decides your position.`
-            : 'Chalega competitions turn your verified walking into real rankings and rewards.'}
+              ? w.wardBody
+              : w.categoryBody(displayCategory)
+            : w.introBody}
         </AppText>
 
         {competition ? (
@@ -649,20 +643,20 @@ export default function CompetitionsScreen() {
                   {fmt(prize.points)}
                 </AppText>
                 <AppText variant="caption" tone="onDarkMuted">
-                  points
+                  {w.points}
                 </AppText>
               </View>
             ))}
           </View>
         ) : (
           <AppText variant="caption" tone="onDarkMuted" style={styles.mt12}>
-            Top 3 earn Chalega Points you can redeem for rewards.
+            {w.top3}
           </AppText>
         )}
 
         {competition ? (
           <AppText variant="caption" tone="onDarkMuted" style={styles.mt12}>
-            Ends {formattedEndTime}
+            {w.ends(formattedEndTime)}
           </AppText>
         ) : null}
       </Card>
@@ -670,7 +664,7 @@ export default function CompetitionsScreen() {
       {/* Competition state */}
       {loading ? (
         <Card style={styles.mt12}>
-          <LoadingState label="Loading your competition…" />
+          <LoadingState label={w.loading} />
         </Card>
       ) : competition ? (
         <>
@@ -681,14 +675,14 @@ export default function CompetitionsScreen() {
               title={
                 isWardCompetition
                   ? profile?.ward_id
-                    ? `Ward ${profile.ward_id}`
-                    : 'Ward not assigned'
+                    ? w.ward(profile.ward_id)
+                    : w.noWard
                   : displayCategory
               }
               subtitle={
                 isWardCompetition
-                  ? 'Your ward. Rankings use verified activity.'
-                  : 'Your category, based on your saved age and gender.'
+                  ? w.yourWard
+                  : w.yourCategory
               }
               trailing={
                 <Ionicons name="checkmark-circle" size={22} color={colors.success} />
@@ -698,7 +692,7 @@ export default function CompetitionsScreen() {
 
           <Card style={styles.mt12}>
             <Button
-              label={joined ? 'Joined. Keep walking' : 'Join competition'}
+              label={joined ? w.joined : w.join}
               icon={joined ? 'checkmark-circle' : 'trophy'}
               variant={joined ? 'secondary' : 'primary'}
               loading={joining}
@@ -709,7 +703,7 @@ export default function CompetitionsScreen() {
 
             {joined && !submittedResult ? (
               <Button
-                label="Submit today’s walking result"
+                label={w.submit}
                 icon="cloud-upload-outline"
                 variant="secondary"
                 loading={submittingResult}
@@ -734,22 +728,22 @@ export default function CompetitionsScreen() {
                 <View style={styles.flex}>
                   <AppText variant="bodyStrong">
                     {submittedResult.status === 'qualified'
-                      ? 'Verified result'
+                      ? w.verifiedResult
                       : submittedResult.status === 'disqualified'
-                        ? 'Result disqualified'
-                        : 'Result submitted'}
+                        ? w.disqualified
+                        : w.submitted}
                   </AppText>
                   <AppText variant="caption" tone="muted">
-                    {fmt(submittedResult.verified_steps)} steps ·{' '}
-                    {submittedResult.status === 'qualified'
-                      ? 'eligible for ranking'
-                      : 'awaiting verification'}
+                    {w.resultSteps(
+                      fmt(submittedResult.verified_steps),
+                      submittedResult.status === 'qualified'
+                    )}
                   </AppText>
                 </View>
               </View>
             ) : (
               <AppText variant="caption" tone="muted" style={styles.mt12}>
-                Join, keep walking, then submit your result before the competition ends.
+                {w.joinHint}
               </AppText>
             )}
           </Card>
@@ -758,9 +752,9 @@ export default function CompetitionsScreen() {
         <Card style={styles.mt12}>
           <EmptyState
             icon="person-outline"
-            title="Add your age and gender"
-            message="Competitions are grouped by age and gender. We couldn’t find a category for your saved details."
-            actionLabel="Open profile settings"
+            title={w.noCategoryTitle}
+            message={w.noCategoryBody}
+            actionLabel={w.openSettings}
             onAction={() => router.push('/profile-settings')}
           />
         </Card>
@@ -768,14 +762,14 @@ export default function CompetitionsScreen() {
         <Card style={styles.mt12}>
           <EmptyState
             icon="trophy-outline"
-            title="No active competition yet"
-            message="Your category is ready. The competition will appear here when one starts."
+            title={w.noneTitle}
+            message={w.noneBody}
           />
         </Card>
       )}
 
       {/* Performance */}
-      <SectionHeader title="Your performance today" />
+      <SectionHeader title={w.performance} />
       <Card>
         {loading ? (
           <>
@@ -787,13 +781,13 @@ export default function CompetitionsScreen() {
             <View style={styles.rowBetween}>
               <View>
                 <AppText variant="caption" tone="muted">
-                  Your steps
+                  {w.yourSteps}
                 </AppText>
                 <AppText variant="metricSm" style={styles.tabular}>
                   {fmt(steps)}
                 </AppText>
                 <AppText variant="caption" tone="muted">
-                  Daily goal {fmt(goal)}
+                  {w.dailyGoal(fmt(goal))}
                 </AppText>
               </View>
               <View style={styles.streak}>
@@ -802,7 +796,7 @@ export default function CompetitionsScreen() {
                   {streak}
                 </AppText>
                 <AppText variant="caption" tone="muted">
-                  day streak
+                  {w.dayStreak}
                 </AppText>
               </View>
             </View>
@@ -810,26 +804,26 @@ export default function CompetitionsScreen() {
               <ProgressBar
                 value={progress / 100}
                 color={progress >= 100 ? colors.success : colors.primary}
-                accessibilityLabel="Daily walking goal progress"
+                accessibilityLabel={w.goalProgress}
               />
             </View>
             <AppText variant="caption" tone="muted" style={styles.mt8}>
-              {progress}% of today’s walking goal
+              {w.percentOfGoal(progress)}
             </AppText>
           </>
         )}
       </Card>
 
       {/* Leaderboard */}
-      <SectionHeader title={isWardCompetition ? 'Ward leaderboard' : 'Today’s podium'} />
+      <SectionHeader title={isWardCompetition ? w.wardBoard : w.podium} />
       <Card padded={false}>
         <View style={styles.cardIntro}>
           <AppText variant="caption" tone="muted">
             {competition
               ? isWardCompetition
-                ? 'Most active wards, ranked by verified steps and active participants.'
-                : 'Top 3, ranked by today’s verified walking results.'
-              : 'Verified results appear here once a competition is running.'}
+                ? w.wardBoardIntro
+                : w.podiumIntro
+              : w.boardIdle}
           </AppText>
         </View>
 
@@ -843,8 +837,8 @@ export default function CompetitionsScreen() {
             <View style={styles.cardBody}>
               <EmptyState
                 icon="podium-outline"
-                title="No ward results yet"
-                message="Ward results appear as verified activity is counted."
+                title={w.noWardResultsTitle}
+                message={w.noWardResultsBody}
               />
             </View>
           ) : (
@@ -864,11 +858,11 @@ export default function CompetitionsScreen() {
                 </View>
                 <View style={styles.flex}>
                   <AppText variant="bodyStrong" numberOfLines={1}>
-                    Ward {row.ward_id}
-                    {row.ward_id.toString() === profile?.ward_id ? ' (yours)' : ''}
+                    {w.ward(row.ward_id)}
+                    {row.ward_id.toString() === profile?.ward_id ? w.yours : ''}
                   </AppText>
                   <AppText variant="caption" tone="muted">
-                    {fmt(row.active_participants)} active participants
+                    {w.activeParticipants(fmt(row.active_participants))}
                   </AppText>
                 </View>
                 <View style={styles.rankSteps}>
@@ -876,7 +870,7 @@ export default function CompetitionsScreen() {
                     {fmt(row.verified_steps)}
                   </AppText>
                   <AppText variant="caption" tone="muted">
-                    verified steps
+                    {w.verifiedSteps}
                   </AppText>
                 </View>
               </View>
@@ -886,11 +880,11 @@ export default function CompetitionsScreen() {
           <View style={styles.cardBody}>
             <EmptyState
               icon="podium-outline"
-              title="No verified results yet"
+              title={w.noResultsTitle}
               message={
                 competition
-                  ? 'Submit today’s walking result to enter the leaderboard.'
-                  : 'The podium fills up once a competition starts.'
+                  ? w.noResultsSubmit
+                  : w.noResultsIdle
               }
             />
           </View>
@@ -912,7 +906,7 @@ export default function CompetitionsScreen() {
                 </View>
                 <View style={styles.flex}>
                   <AppText variant="bodyStrong" numberOfLines={1}>
-                    {row.user_id === profile?.id ? 'You' : row.full_name || 'Chalega walker'}
+                    {row.user_id === profile?.id ? w.you : row.full_name || w.walker}
                   </AppText>
                   <AppText variant="caption" tone="muted">
                     {placeLabel(row.rank)}
@@ -923,7 +917,7 @@ export default function CompetitionsScreen() {
                     {fmt(row.verified_steps)}
                   </AppText>
                   <AppText variant="caption" tone="muted">
-                    verified steps
+                    {w.verifiedSteps}
                   </AppText>
                 </View>
               </View>
@@ -933,10 +927,10 @@ export default function CompetitionsScreen() {
               <View style={[styles.rankRow, styles.divider, styles.yourRank]}>
                 <View style={styles.flex}>
                   <AppText variant="overline" tone="primary">
-                    Your rank
+                    {w.yourRank}
                   </AppText>
                   <AppText variant="metricSm">
-                    {submittedResult.rank ? `#${submittedResult.rank}` : 'Pending'}
+                    {submittedResult.rank ? `#${submittedResult.rank}` : w.pending}
                   </AppText>
                 </View>
                 <View style={styles.rankSteps}>
@@ -944,7 +938,7 @@ export default function CompetitionsScreen() {
                     {fmt(submittedResult.verified_steps)}
                   </AppText>
                   <AppText variant="caption" tone="muted">
-                    verified steps
+                    {w.verifiedSteps}
                   </AppText>
                 </View>
               </View>
@@ -956,17 +950,9 @@ export default function CompetitionsScreen() {
       {/* Ward championship guide and prize share */}
       {isWardCompetition ? (
         <>
-          <SectionHeader title="How the ward championship works" />
+          <SectionHeader title={w.howTitle} />
           <Card>
-            {[
-              { n: '1', title: 'Walk regularly', copy: 'Your walking builds your contribution to your ward.' },
-              { n: '2', title: 'Submit verified results', copy: 'Unverified claims never decide the ward ranking.' },
-              {
-                n: '3',
-                title: 'Prizes follow the final result',
-                copy: 'If your ward wins a prize, your share appears here once it is calculated.',
-              },
-            ].map((step, index) => (
+            {w.how.map((item, i) => ({ n: String(i + 1), ...item })).map((step, index) => (
               <View key={step.n} style={[styles.row, index > 0 && styles.mt12]}>
                 <View style={styles.stepNumber}>
                   <AppText variant="caption" tone="primary" style={styles.bold}>
@@ -991,17 +977,17 @@ export default function CompetitionsScreen() {
             <IconBadge name="gift" tone="points" />
             <View style={styles.flex}>
               <AppText variant="overline" tone="points">
-                Your ward prize share
+                {w.prizeShare}
               </AppText>
               <AppText variant="subheading">
-                {fmt(wardPrizeDistribution.points_amount)} Chalega Points
+                {w.prizePoints(fmt(wardPrizeDistribution.points_amount))}
               </AppText>
               <AppText variant="caption" tone="muted">
                 {wardPrizeDistribution.status === 'issued'
-                  ? 'Added to your Chalega Points wallet.'
+                  ? w.prizeIssued
                   : wardPrizeDistribution.status === 'pending'
-                    ? 'Your ward qualified for a prize. Your share is being processed.'
-                    : 'This ward prize distribution was cancelled.'}
+                    ? w.prizePending
+                    : w.prizeCancelled}
               </AppText>
             </View>
           </View>
@@ -1013,16 +999,16 @@ export default function CompetitionsScreen() {
         <ListRow
           icon="gift"
           tone="points"
-          title="Win Chalega Points"
-          subtitle="Winners earn points to redeem for eligible rewards"
+          title={w.winTitle}
+          subtitle={w.winSub}
           onPress={() => router.push('/rewards')}
         />
         <ListRow
           divider
           icon="shield-checkmark"
           tone="primary"
-          title="Verified walking comes first"
-          subtitle="Rankings use verified results and published rules, never unverified claims"
+          title={w.fairTitle}
+          subtitle={w.fairSub}
         />
       </Card>
     </Screen>
