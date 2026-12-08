@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import { getStrings, useT } from '@/lib/i18n';
 import {
   AppText,
   Button,
@@ -16,10 +17,14 @@ import {
   tones,
 } from '@/ui';
 
+/** Text for messages set from the recovery flow, read when they show. */
+const rp = () => getStrings().resetPassword;
+
 // --- Recovery logic below is unchanged. ---
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
+  const w = useT().resetPassword;
   const [newPassword, setNewPassword] = useState('');
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
@@ -31,7 +36,7 @@ export default function ResetPasswordScreen() {
     setError(isError);
 
     if (Platform.OS !== 'web') {
-      Alert.alert(isError ? 'Password Reset' : 'Chalega', text);
+      Alert.alert(isError ? rp().errorTitle : 'Chalega', text);
     }
   }
 
@@ -90,22 +95,20 @@ export default function ResetPasswordScreen() {
       const { data } = await supabase.auth.getSession();
 
       if (!data.session) {
-        throw new Error(
-          'The reset link was opened, but the recovery session was not created. Please request a fresh reset email.'
-        );
+        throw new Error(rp().noSession);
       }
 
       setReady(true);
-      showMessage('Your reset link is verified. Choose a new password.');
+      showMessage(rp().verified);
     } catch (err: any) {
       console.error('RESET PASSWORD ERROR:', err);
       const message =
         err?.message ||
-        'This reset link could not be completed. Please request a new one.';
+        rp().linkFailed;
 
       showMessage(
         message.includes('expired') || message.includes('invalid')
-          ? 'This reset link has already been used or expired. Please request a fresh password-reset email and use the newest email only.'
+          ? rp().expired
           : message,
         true
       );
@@ -138,7 +141,7 @@ export default function ResetPasswordScreen() {
       if (event === 'PASSWORD_RECOVERY' && session) {
         setReady(true);
         setLoading(false);
-        showMessage('Your reset link is verified. Choose a new password.');
+        showMessage(rp().verified);
       }
     });
 
@@ -153,7 +156,7 @@ export default function ResetPasswordScreen() {
     setError(false);
 
     if (newPassword.length < 6) {
-      showMessage('Your new password must contain at least 6 characters.', true);
+      showMessage(rp().tooShort, true);
       return;
     }
 
@@ -171,7 +174,7 @@ export default function ResetPasswordScreen() {
 
       setNewPassword('');
       setReady(false);
-      showMessage('Password changed successfully. You can now log in.');
+      showMessage(rp().changed);
 
       setTimeout(() => {
         router.replace('/auth');
@@ -180,7 +183,7 @@ export default function ResetPasswordScreen() {
       console.error('UPDATE PASSWORD ERROR:', err);
       showMessage(
         err?.message ||
-          'Unable to change the password. Please request a fresh reset email.',
+          rp().changeFailed,
         true
       );
     } finally {
@@ -206,24 +209,22 @@ export default function ResetPasswordScreen() {
             Chalega Kolkata
           </AppText>
           <AppText variant="title" align="center" accessibilityRole="header" style={styles.mt4}>
-            Reset your password
+            {w.title}
           </AppText>
           <AppText tone="muted" align="center" style={styles.mt4}>
-            {ready
-              ? 'Your reset link is verified. Choose a new password below.'
-              : 'We’re checking the link from your password-reset email.'}
+            {ready ? w.verifiedSub : w.checkingSub}
           </AppText>
         </View>
 
         <Card>
-          {loading ? <LoadingState label="Verifying reset link…" /> : null}
+          {loading ? <LoadingState label={w.verifying} /> : null}
 
           {!loading && ready ? (
             <TextField
-              label="New password"
+              label={w.newPassword}
               value={newPassword}
               onChangeText={setNewPassword}
-              placeholder="At least 6 characters"
+              placeholder={w.placeholder}
               password
               autoCapitalize="none"
               autoCorrect={false}
@@ -249,12 +250,12 @@ export default function ResetPasswordScreen() {
           ) : null}
 
           {!loading && ready ? (
-            <Button label="Change password" fullWidth onPress={handleUpdatePassword} />
+            <Button label={w.change} fullWidth onPress={handleUpdatePassword} />
           ) : null}
 
           {!loading && !ready ? (
             <Button
-              label="Back to sign in"
+              label={w.back}
               variant="secondary"
               icon="arrow-back"
               fullWidth
