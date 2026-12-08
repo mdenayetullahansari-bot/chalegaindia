@@ -18,6 +18,7 @@ import {
 } from 'expo-router';
 
 import { supabase } from '@/lib/supabase';
+import { getStrings, useT } from '@/lib/i18n';
 import { startGuestSession } from '@/lib/guest-session';
 import {
   applyPendingReferral,
@@ -36,10 +37,15 @@ import {
   tones,
 } from '@/ui';
 
+/** Text for messages set from the auth flow, read when they show. */
+const au = () => getStrings().auth;
+
 // --- Auth logic below (state → handleUpdatePassword) is unchanged. ---
 
 export default function AuthScreen() {
   const router = useRouter();
+  const t = useT();
+  const w = t.auth;
   const [isLogin, setIsLogin] = useState(false);
   const [isRecovery, setIsRecovery] = useState(false);
 
@@ -71,7 +77,7 @@ export default function AuthScreen() {
 
     if (Platform.OS !== 'web') {
       Alert.alert(
-        type === 'success' ? 'Chalega' : 'Error',
+        type === 'success' ? 'Chalega' : au().errorTitle,
         text
       );
     }
@@ -84,7 +90,7 @@ export default function AuthScreen() {
       router.replace('/');
     } catch {
       showMessage(
-        'We could not start guest mode. Please try again.',
+        au().guestFailed,
         'error'
       );
     } finally {
@@ -180,12 +186,12 @@ export default function AuthScreen() {
           setIsRecovery(true);
           setIsLogin(false);
           showMessage(
-            'Email verified. Please choose a new password.',
+            au().emailVerified,
             'success'
           );
         } else {
           showMessage(
-            'Email confirmed successfully. Welcome to Chalega!',
+            au().emailConfirmed,
             'success'
           );
         }
@@ -217,12 +223,12 @@ export default function AuthScreen() {
             setIsRecovery(true);
             setIsLogin(false);
             showMessage(
-              'Email verified. Please choose a new password.',
+              au().emailVerified,
               'success'
             );
           } else {
             showMessage(
-              'Email confirmed successfully. Welcome to Chalega!',
+              au().emailConfirmed,
               'success'
             );
           }
@@ -233,7 +239,7 @@ export default function AuthScreen() {
 
       showMessage(
         error?.message ||
-          'This email link could not be completed. Please try again.',
+          au().linkFailed,
         'error'
       );
     } finally {
@@ -308,7 +314,7 @@ export default function AuthScreen() {
 
     if (!cleanEmail || !password) {
       showMessage(
-        'Please enter your email and password.',
+        au().enterBoth,
         'error'
       );
       return;
@@ -316,7 +322,7 @@ export default function AuthScreen() {
 
     if (!isLogin && !cleanName) {
       showMessage(
-        'Please enter your name.',
+        au().enterName,
         'error'
       );
       return;
@@ -324,7 +330,7 @@ export default function AuthScreen() {
 
     if (password.length < 6) {
       showMessage(
-        'Your password must contain at least 6 characters.',
+        au().passwordShort,
         'error'
       );
       return;
@@ -359,7 +365,7 @@ export default function AuthScreen() {
             setConfirmEmail(cleanEmail);
             setCode('');
             setMessage(
-              'Please confirm your email first. Enter the code from our email, or tap “Send a new code”.'
+              au().confirmFirst
             );
             setMessageType('error');
             return;
@@ -368,7 +374,7 @@ export default function AuthScreen() {
         }
 
         showMessage(
-          'Login successful. Welcome back to Chalega!',
+          au().loginOk,
           'success'
         );
 
@@ -411,14 +417,14 @@ export default function AuthScreen() {
 
       if (data.session) {
         showMessage(
-          'Account created successfully! You are now logged in.',
+          au().accountCreated,
           'success'
         );
       } else {
         setConfirmEmail(cleanEmail);
         setCode('');
         setMessage(
-          `We sent a code to ${cleanEmail}. Enter it below to confirm your account.`
+          au().codeSent(cleanEmail)
         );
         setMessageType('success');
       }
@@ -430,7 +436,7 @@ export default function AuthScreen() {
 
       showMessage(
         error?.message ||
-          'Something went wrong. Please try again.',
+          au().somethingWrong,
         'error'
       );
     } finally {
@@ -446,7 +452,7 @@ export default function AuthScreen() {
 
     if (!cleanEmail) {
       showMessage(
-        'Enter your email address first.',
+        au().enterEmailFirst,
         'error'
       );
       return;
@@ -475,7 +481,7 @@ export default function AuthScreen() {
       }
 
       showMessage(
-        'Password reset email sent. Open the newest Chalega email and use that link. Older reset links are single-use and may no longer work.',
+        au().resetSent,
         'success'
       );
     } catch (error: any) {
@@ -486,7 +492,7 @@ export default function AuthScreen() {
 
       showMessage(
         error?.message ||
-          'Unable to send the password reset email right now.',
+          au().resetFailed,
         'error'
       );
     } finally {
@@ -500,7 +506,7 @@ export default function AuthScreen() {
 
     if (newPassword.length < 6) {
       showMessage(
-        'Your new password must contain at least 6 characters.',
+        au().newPasswordShort,
         'error'
       );
       return;
@@ -524,7 +530,7 @@ export default function AuthScreen() {
       setIsLogin(true);
 
       showMessage(
-        'Password changed successfully. You can now log in with your new password.',
+        au().passwordChanged,
         'success'
       );
     } catch (error: any) {
@@ -535,7 +541,7 @@ export default function AuthScreen() {
 
       showMessage(
         error?.message ||
-          'Unable to change your password. Please open the reset email again.',
+          au().changeFailed,
         'error'
       );
     } finally {
@@ -547,7 +553,7 @@ export default function AuthScreen() {
     const token = code.replace(/\D/g, '');
     if (!confirmEmail) return;
     if (token.length < 6) {
-      setMessage('Enter the code from the email.');
+      setMessage(au().enterCode);
       setMessageType('error');
       return;
     }
@@ -563,7 +569,7 @@ export default function AuthScreen() {
       if (error) {
         setMessage(
           /expired|invalid/i.test(error.message)
-            ? 'That code is wrong or has expired. Check it, or send a new code.'
+            ? au().codeWrong
             : error.message
         );
         setMessageType('error');
@@ -573,7 +579,7 @@ export default function AuthScreen() {
       setConfirmEmail(null);
       setCode('');
     } catch {
-      setMessage('We couldn’t check the code. Check your connection and try again.');
+      setMessage(au().codeCheckFailed);
       setMessageType('error');
     } finally {
       setLoading(false);
@@ -592,16 +598,16 @@ export default function AuthScreen() {
       if (error) {
         setMessage(
           /rate|seconds|too many/i.test(error.message)
-            ? 'Please wait a minute before asking for another code.'
+            ? au().waitMinute
             : error.message
         );
         setMessageType('error');
         return;
       }
-      setMessage(`We sent a new code to ${confirmEmail}.`);
+      setMessage(au().newCodeSent(confirmEmail));
       setMessageType('success');
     } catch {
-      setMessage('We couldn’t send a new code. Check your connection and try again.');
+      setMessage(au().newCodeFailed);
       setMessageType('error');
     } finally {
       setLoading(false);
@@ -662,13 +668,13 @@ export default function AuthScreen() {
     return (
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Screen edges={['top', 'bottom']} contentStyle={styles.content}>
-          {brandBlock('Set a new password', 'Choose a new password for your Chalega account.')}
+          {brandBlock(w.newTitle, w.newSub)}
           <Card>
             <TextField
-              label="New password"
+              label={w.newPassword}
               value={newPassword}
               onChangeText={setNewPassword}
-              placeholder="At least 6 characters"
+              placeholder={w.atLeast6}
               password
               autoCapitalize="none"
               autoCorrect={false}
@@ -677,7 +683,7 @@ export default function AuthScreen() {
             />
             {banner}
             <Button
-              label={loading ? 'Please wait…' : 'Change password'}
+              label={loading ? w.pleaseWait : w.changePassword}
               loading={loading}
               disabled={loading}
               fullWidth
@@ -693,10 +699,10 @@ export default function AuthScreen() {
     return (
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Screen edges={['top', 'bottom']} contentStyle={styles.content}>
-          {brandBlock('Confirm your email', 'Enter the code we emailed you.')}
+          {brandBlock(w.confirmTitle, w.confirmSub)}
           <Card>
             <TextField
-              label="Code from the email"
+              label={w.codeLabel}
               value={code}
               onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 10))}
               placeholder="123456"
@@ -708,7 +714,7 @@ export default function AuthScreen() {
             />
             {banner}
             <Button
-              label={loading ? 'Please wait…' : 'Confirm'}
+              label={loading ? w.pleaseWait : w.confirm}
               loading={loading}
               disabled={loading}
               fullWidth
@@ -716,7 +722,7 @@ export default function AuthScreen() {
             />
             <View style={styles.mt12}>
               <Button
-                label="Send a new code"
+                label={w.sendNewCode}
                 variant="secondary"
                 fullWidth
                 disabled={loading}
@@ -725,7 +731,7 @@ export default function AuthScreen() {
             </View>
             <View style={styles.mt8}>
               <Button
-                label="Use a different email"
+                label={w.differentEmail}
                 variant="ghost"
                 fullWidth
                 disabled={loading}
@@ -739,7 +745,7 @@ export default function AuthScreen() {
             </View>
           </Card>
           <AppText variant="caption" tone="subtle" align="center" style={styles.footer}>
-            Can’t find it? Check your spam folder. Tapping the link in the email also works.
+            {w.spamNote}
           </AppText>
         </Screen>
       </KeyboardAvoidingView>
@@ -750,17 +756,17 @@ export default function AuthScreen() {
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen edges={['top', 'bottom']} contentStyle={styles.content}>
         {brandBlock(
-          isLogin ? 'Welcome back' : 'Join Chalega',
+          isLogin ? w.welcomeBack : w.join,
           isLogin
-            ? 'Sign in and continue your healthy journey.'
-            : 'Walk more. Live better. Grow together in Kolkata.',
+            ? w.welcomeBackSub
+            : w.joinSub,
         )}
 
         {/* Mode switch */}
         <View style={styles.segment} accessibilityRole="tablist">
           {[
-            { key: false, label: 'Create account' },
-            { key: true, label: 'Sign in' },
+            { key: false, label: w.createAccount },
+            { key: true, label: w.signIn },
           ].map((tab) => {
             const selected = isLogin === tab.key;
             return (
@@ -792,10 +798,10 @@ export default function AuthScreen() {
         <Card>
           {!isLogin ? (
             <TextField
-              label="Your name"
+              label={w.yourName}
               value={name}
               onChangeText={setName}
-              placeholder="Full name"
+              placeholder={w.fullName}
               autoCapitalize="words"
               autoComplete="name"
               textContentType="name"
@@ -803,7 +809,7 @@ export default function AuthScreen() {
           ) : null}
 
           <TextField
-            label="Email"
+            label={w.email}
             value={email}
             onChangeText={setEmail}
             placeholder="you@example.com"
@@ -815,10 +821,10 @@ export default function AuthScreen() {
           />
 
           <TextField
-            label="Password"
+            label={w.password}
             value={password}
             onChangeText={setPassword}
-            placeholder="At least 6 characters"
+            placeholder={w.atLeast6}
             password
             autoCapitalize="none"
             autoCorrect={false}
@@ -828,10 +834,10 @@ export default function AuthScreen() {
 
           {!isLogin ? (
             <TextField
-              label="Referral code (optional)"
+              label={w.referral}
               value={referralCode}
               onChangeText={setReferralCode}
-              placeholder="e.g. CHALEGA123"
+              placeholder={w.referralPlaceholder}
               autoCapitalize="characters"
               autoCorrect={false}
             />
@@ -846,7 +852,7 @@ export default function AuthScreen() {
               style={styles.forgot}
             >
               <AppText variant="caption" tone="primary" style={styles.bold}>
-                Forgot password?
+                {w.forgot}
               </AppText>
             </Pressable>
           ) : null}
@@ -854,7 +860,7 @@ export default function AuthScreen() {
           {banner}
 
           <Button
-            label={loading ? 'Please wait…' : isLogin ? 'Sign in' : 'Create account'}
+            label={loading ? w.pleaseWait : isLogin ? w.signIn : w.createAccount}
             loading={loading}
             disabled={loading}
             fullWidth
@@ -863,15 +869,15 @@ export default function AuthScreen() {
 
           {!isLogin ? (
             <AppText variant="caption" tone="subtle" align="center" style={styles.mt12}>
-              By creating an account, you agree to our{' '}
+              {w.agreePrefix}{' '}
               <AppText variant="caption" tone="primary" style={styles.bold} accessibilityRole="link" onPress={() => router.push('/terms')}>
-                Terms of use
+                {t.legal.termsTitle}
               </AppText>{' '}
-              and{' '}
+              {w.and}{' '}
               <AppText variant="caption" tone="primary" style={styles.bold} accessibilityRole="link" onPress={() => router.push('/privacy')}>
-                Privacy policy
+                {t.legal.privacyTitle}
               </AppText>
-              .
+              {w.agreeSuffix}
             </AppText>
           ) : null}
         </Card>
@@ -881,12 +887,12 @@ export default function AuthScreen() {
             <View style={styles.orRow}>
               <View style={styles.orLine} />
               <AppText variant="caption" tone="subtle">
-                or
+                {w.or}
               </AppText>
               <View style={styles.orLine} />
             </View>
             <Button
-              label="Explore the app first"
+              label={w.explore}
               variant="secondary"
               icon="compass-outline"
               fullWidth
@@ -894,13 +900,13 @@ export default function AuthScreen() {
               onPress={handleGuestSession}
             />
             <AppText variant="caption" tone="subtle" align="center" style={styles.mt8}>
-              No account needed. You can create one later.
+              {w.noAccountNeeded}
             </AppText>
           </>
         ) : null}
 
         <AppText variant="caption" tone="subtle" align="center" style={styles.footer}>
-          Your profile, steps, points and achievements stay connected to your account.
+          {w.footer}
         </AppText>
       </Screen>
     </KeyboardAvoidingView>
