@@ -3581,6 +3581,9 @@ export const bn: Strings = {
     updateFailed: 'অর্ডারের অবস্থা আপডেট করা গেল না।',
     completedTitle: 'অর্ডার শেষ',
     completedBody: 'এই অর্ডার আগেই শেষ হয়ে গেছে।',
+    cancelledButton: 'অর্ডার বাতিল  ✕',
+    cancelledTitle: 'অর্ডার বাতিল',
+    cancelledBody: 'এই অর্ডার বাতিল হয়েছে, তাই এর অবস্থা বদলানো যাবে না।',
     noPhoneTitle: 'ফোন নম্বর নেই',
     noPhoneBody: 'এই অর্ডারে গ্রাহকের ফোন নম্বর নেই।',
     statuses: {
@@ -3589,6 +3592,7 @@ export const bn: Strings = {
       'Out for Delivery': 'ডেলিভারির পথে',
       Delivered: 'পৌঁছেছে',
       Completed: 'শেষ',
+      Cancelled: 'বাতিল',
     } as Record<string, string>,
   },
   more: {
