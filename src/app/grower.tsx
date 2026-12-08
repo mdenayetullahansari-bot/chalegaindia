@@ -1,8 +1,10 @@
 import { supabase } from '@/lib/supabase';
 import { getCatalog } from '@/lib/catalog';
+import { confirmDestructive } from '@/lib/confirm';
+import { getStrings, useT } from '@/lib/i18n';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   AppText,
@@ -68,17 +70,27 @@ type GrowerEarning = {
   created_at: string;
 };
 
+/** Stored value and emoji. Labels come from t.grower.spaces. */
 const SPACE_TYPES = [
-  ['balcony', '🏡 Balcony'],
-  ['terrace', '🌤️ Terrace'],
-  ['rooftop', '🌿 Rooftop'],
-  ['courtyard', '🌱 Courtyard'],
-  ['garden', '🌳 Garden'],
-  ['community_space', '🤝 Community space'],
+  ['balcony', '🏡'],
+  ['terrace', '🌤️'],
+  ['rooftop', '🌿'],
+  ['courtyard', '🌱'],
+  ['garden', '🌳'],
+  ['community_space', '🤝'],
 ];
+
+/** Alert text in the current language (read at the time of the alert). */
+const alerts = () => getStrings().grower.alerts;
 
 export default function GrowerScreen() {
   const router = useRouter();
+  const w = useT().grower;
+  const spaceLabel = (value: string) => {
+    const emoji = SPACE_TYPES.find((s) => s[0] === value)?.[1];
+    const name = w.spaces[value] ?? value.replace(/_/g, ' ');
+    return emoji ? `${emoji} ${name}` : name;
+  };
   const [userId, setUserId] = useState<string | null>(null);
   const [profile, setProfile] = useState<GrowerProfile | null>(null);
   const [listings, setListings] = useState<GrowerListing[]>([]);
@@ -182,11 +194,11 @@ export default function GrowerScreen() {
 
   const saveGrower = async () => {
     if (!userId) {
-      Alert.alert('Sign in required', 'Please sign in to become a community grower.');
+      Alert.alert(alerts().signInTitle, alerts().signInBody);
       return;
     }
     if (!displayName.trim()) {
-      Alert.alert('Add your name', 'Tell customers what name you want to show as your grower name.');
+      Alert.alert(alerts().nameTitle, alerts().nameBody);
       return;
     }
 
@@ -209,12 +221,12 @@ export default function GrowerScreen() {
 
     if (error) {
       console.log('Grower profile error:', error);
-      Alert.alert('Could not join', error.message);
+      Alert.alert(alerts().joinFailed, error.message);
       return;
     }
 
     await load();
-    Alert.alert('Welcome to GardenVerse', 'You are now a CHALEGA Community Grower. You can start listing what you grow.');
+    Alert.alert(alerts().welcomeTitle, alerts().welcomeBody);
   };
 
   const grossSales = earnings.reduce((sum, item) => sum + Number(item.gross_sale || 0), 0);
@@ -225,14 +237,14 @@ export default function GrowerScreen() {
   const addListing = async () => {
     if (!profile || !userId) return;
     if (!title.trim() || !price || !quantity) {
-      Alert.alert('Complete the listing', 'Add a product name, price and available quantity.');
+      Alert.alert(alerts().completeTitle, alerts().completeBody);
       return;
     }
 
     const numericPrice = Number(price);
     const numericQuantity = Number(quantity);
     if (!Number.isFinite(numericPrice) || numericPrice < 0 || !Number.isInteger(numericQuantity) || numericQuantity < 1) {
-      Alert.alert('Check the numbers', 'Price must be valid and quantity must be a whole number above zero.');
+      Alert.alert(alerts().numbersTitle, alerts().numbersBody);
       return;
     }
 
@@ -259,7 +271,7 @@ export default function GrowerScreen() {
 
     if (error) {
       console.log('Grower listing error:', error);
-      Alert.alert('Could not list', error.message);
+      Alert.alert(alerts().listFailed, error.message);
       return;
     }
 
@@ -269,7 +281,7 @@ export default function GrowerScreen() {
     setNotes('');
     setSelectedProductId(null);
     await load();
-    Alert.alert('Listing submitted', 'CHALEGA will review the listing and then make it available in the Community Market.');
+    Alert.alert(alerts().submittedTitle, alerts().submittedBody);
   };
 
   const restockListing = async (listing: GrowerListing) => {
@@ -282,10 +294,7 @@ export default function GrowerScreen() {
       numericQuantity < 1 ||
       numericQuantity > 10000
     ) {
-      Alert.alert(
-        'Check stock quantity',
-        'Enter the total quantity now available, from 1 to 10000.'
-      );
+      Alert.alert(alerts().stockTitle, alerts().stockBody);
       return;
     }
 
@@ -301,7 +310,7 @@ export default function GrowerScreen() {
       );
 
       if (error) {
-        Alert.alert('Could not update stock', error.message);
+        Alert.alert(alerts().stockFailed, error.message);
         return;
       }
 
@@ -312,17 +321,14 @@ export default function GrowerScreen() {
 
       await load();
 
-      Alert.alert(
-        'Stock updated',
-        'Your stock quantity has been saved. This listing remains sold out until CHALEGA reviews and republishes it.'
-      );
+      Alert.alert(alerts().stockSavedTitle, alerts().stockSavedBody);
     } catch (error) {
       const message =
         error instanceof Error
           ? error.message
-          : 'An unexpected error occurred.';
+          : alerts().unexpected;
 
-      Alert.alert('Could not update stock', message);
+      Alert.alert(alerts().stockFailed, message);
     } finally {
       setRestockingListingId(null);
     }
@@ -330,18 +336,12 @@ export default function GrowerScreen() {
 
   const pauseListing = async (listing: GrowerListing) => {
     if (listing.status === 'sold_out') {
-      Alert.alert(
-        'Listing sold out',
-        'This listing has no available stock. Add stock through the approved CHALEGA workflow before it can be published again.'
-      );
+      Alert.alert(alerts().soldOutTitle, alerts().soldOutBody);
       return;
     }
 
     if (!['approved', 'pending', 'paused'].includes(listing.status)) {
-      Alert.alert(
-        'Listing cannot be changed',
-        'This listing status cannot be changed here. Please contact CHALEGA support if you need help.'
-      );
+      Alert.alert(alerts().cantChangeTitle, alerts().cantChangeBody);
       return;
     }
 
@@ -353,17 +353,14 @@ export default function GrowerScreen() {
       .eq('user_id', userId);
 
     if (error) {
-      Alert.alert('Could not update', error.message);
+      Alert.alert(alerts().updateFailed, error.message);
       return;
     }
 
     await load();
 
     if (nextStatus === 'pending') {
-      Alert.alert(
-        'Submitted for review',
-        'Your listing is pending CHALEGA approval before it can appear in the Community Market.'
-      );
+      Alert.alert(alerts().reviewTitle, alerts().reviewBody);
     }
   };
 
@@ -375,7 +372,7 @@ export default function GrowerScreen() {
       .eq('user_id', userId);
 
     if (error) {
-      Alert.alert('Could not remove', error.message);
+      Alert.alert(alerts().removeFailed, error.message);
       return;
     }
     await load();
@@ -386,42 +383,39 @@ export default function GrowerScreen() {
   /* ---------------------------------------------------------------- */
 
   // Removing a listing is permanent, so ask first (the delete itself is unchanged).
+  // confirmDestructive uses the browser's confirm on web.
   const confirmDelete = (listing: GrowerListing) => {
-    const text = `Remove “${listing.title}”? This can’t be undone.`;
-    if (Platform.OS === 'web') {
-      if (window.confirm(text)) void deleteListing(listing);
-      return;
-    }
-    Alert.alert('Remove listing?', text, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => void deleteListing(listing) },
-    ]);
+    const a = alerts();
+    confirmDestructive({
+      title: a.removeTitle,
+      message: a.removeBody(listing.title),
+      confirmLabel: getStrings().grower.remove,
+      onConfirm: () => void deleteListing(listing),
+    });
   };
 
   const statusInfo = (status: string): { label: string; tone: Tone } => {
+    const label = w.status[status] ?? status.replace(/_/g, ' ');
     switch (status) {
       case 'approved':
-        return { label: 'Live in Community Market', tone: 'success' };
+        return { label, tone: 'success' };
       case 'pending':
-        return { label: 'In review', tone: 'warning' };
-      case 'paused':
-        return { label: 'Paused', tone: 'neutral' };
+        return { label, tone: 'warning' };
       case 'sold_out':
-        return { label: 'Sold out', tone: 'danger' };
       case 'rejected':
-        return { label: 'Not approved', tone: 'danger' };
+        return { label, tone: 'danger' };
       default:
-        return { label: status.replace(/_/g, ' '), tone: 'neutral' };
+        return { label, tone: 'neutral' };
     }
   };
 
   const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
-  const header = <ScreenHeader title="Grow & earn" subtitle="GardenVerse community growers" fallbackHref="/garden" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/garden" />;
 
   if (loading && !profile && !loadError) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading your grower space…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -431,8 +425,8 @@ export default function GrowerScreen() {
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
           <ErrorState
-            title="We couldn’t load your grower space"
-            message="Your listings are safe. Check your connection and try again."
+            title={w.loadError}
+            message={w.loadErrorBody}
             onRetry={load}
           />
         </Card>
@@ -446,9 +440,9 @@ export default function GrowerScreen() {
         <Card>
           <EmptyState
             icon="leaf-outline"
-            title="Grow with Chalega"
-            message="Sign in to turn your balcony, terrace or garden into part of Kolkata’s community marketplace."
-            actionLabel="Sign in or create account"
+            title={w.signInTitle}
+            message={w.signInBody}
+            actionLabel={w.signInAction}
             onAction={() => router.replace('/auth')}
           />
         </Card>
@@ -461,19 +455,18 @@ export default function GrowerScreen() {
       {/* How it works */}
       <Card variant="hero" style={styles.hero}>
         <AppText variant="subheading" tone="onDark">
-          Every home can grow
+          {w.heroTitle}
         </AppText>
         <AppText variant="caption" tone="onDarkMuted" style={styles.mt4}>
-          Grow plants, seedlings, flowers or greens at home. Chalega brings customers, collection and
-          delivery.
+          {w.heroBody}
         </AppText>
         <View style={styles.loop}>
           {[
-            ['leaf', 'You grow'],
-            ['pricetag', 'You list'],
-            ['cart', 'They order'],
-            ['bicycle', 'We collect'],
-            ['cash', 'You earn'],
+            ['leaf', w.loop.grow],
+            ['pricetag', w.loop.list],
+            ['cart', w.loop.order],
+            ['bicycle', w.loop.collect],
+            ['cash', w.loop.earn],
           ].map(([icon, label], i) => (
             <View key={label} style={styles.loopStep}>
               <View style={styles.loopIcon}>
@@ -491,28 +484,28 @@ export default function GrowerScreen() {
       {!profile ? (
         /* ---------------- Join ---------------- */
         <>
-          <SectionHeader title="Become a community grower" />
+          <SectionHeader title={w.joinSection} />
           <Card>
             <AppText variant="caption" tone="muted" style={styles.mb16}>
-              Joining is free. Start small and grow only what your space and time allow.
+              {w.joinNote}
             </AppText>
-            <TextField label="Grower name" value={displayName} onChangeText={setDisplayName} placeholder="e.g. Ayesha’s Rooftop Garden" />
-            <TextField label="Locality" value={locality} onChangeText={setLocality} placeholder="e.g. Entally" />
-            <TextField label="Pickup address" value={pickupAddress} onChangeText={setPickupAddress} placeholder="Where should Chalega collect from?" />
+            <TextField label={w.growerName} value={displayName} onChangeText={setDisplayName} placeholder={w.growerNamePh} />
+            <TextField label={w.locality} value={locality} onChangeText={setLocality} placeholder={w.localityPh} />
+            <TextField label={w.pickupAddress} value={pickupAddress} onChangeText={setPickupAddress} placeholder={w.pickupAddressPh} />
             <View style={styles.twoCol}>
               <View style={styles.flex}>
-                <TextField label="Pickup area" value={pickupArea} onChangeText={setPickupArea} placeholder="e.g. Entally" />
+                <TextField label={w.pickupArea} value={pickupArea} onChangeText={setPickupArea} placeholder={w.localityPh} />
               </View>
               <View style={styles.pinCol}>
-                <TextField label="PIN" value={pickupPin} onChangeText={setPickupPin} keyboardType="number-pad" maxLength={6} placeholder="700014" />
+                <TextField label={w.pin} value={pickupPin} onChangeText={setPickupPin} keyboardType="number-pad" maxLength={6} placeholder="700014" />
               </View>
             </View>
 
             <AppText variant="caption" style={styles.label}>
-              Your growing space
+              {w.spaceLabel}
             </AppText>
             <View style={styles.chips}>
-              {SPACE_TYPES.map(([value, label]) => {
+              {SPACE_TYPES.map(([value]) => {
                 const selected = spaceType === value;
                 return (
                   <Pressable
@@ -524,15 +517,15 @@ export default function GrowerScreen() {
                     style={[styles.chip, selected && styles.chipSelected]}
                   >
                     <AppText variant="caption" style={[styles.bold, { color: selected ? colors.primary : colors.text }]}>
-                      {label}
+                      {spaceLabel(value)}
                     </AppText>
                   </Pressable>
                 );
               })}
             </View>
 
-            <TextField label="Your story (optional)" value={bio} onChangeText={setBio} placeholder="What do you love growing?" multiline />
-            <Button label={saving ? 'Joining…' : 'Join the green network'} icon="leaf" loading={saving} disabled={saving} fullWidth onPress={saveGrower} />
+            <TextField label={w.story} value={bio} onChangeText={setBio} placeholder={w.storyPh} multiline />
+            <Button label={saving ? w.joining : w.join} icon="leaf" loading={saving} disabled={saving} fullWidth onPress={saveGrower} />
           </Card>
         </>
       ) : (
@@ -546,30 +539,30 @@ export default function GrowerScreen() {
               <View style={styles.flex}>
                 <AppText variant="subheading">{profile.display_name}</AppText>
                 <AppText variant="caption" tone="muted">
-                  {profile.locality || 'Kolkata'} · {SPACE_TYPES.find((s) => s[0] === profile.space_type)?.[1] ?? profile.space_type}
+                  {profile.locality || w.kolkata} · {spaceLabel(profile.space_type)}
                 </AppText>
               </View>
-              <StatusPill label={profile.status.replace(/_/g, ' ')} tone={profile.status === 'approved' || profile.status === 'active' ? 'success' : 'neutral'} />
+              <StatusPill label={w.profileStatus[profile.status] ?? profile.status.replace(/_/g, ' ')} tone={profile.status === 'approved' || profile.status === 'active' ? 'success' : 'neutral'} />
             </View>
           </Card>
 
           {/* Earnings */}
-          <SectionHeader title="Sales & earnings" />
+          <SectionHeader title={w.salesSection} />
           <View style={styles.statGrid}>
-            <Money label="Gross sales" value={rupees(grossSales)} />
-            <Money label="Paid to you" value={rupees(paidEarnings)} tone="success" />
-            <Money label="Ready to pay" value={rupees(eligibleEarnings)} tone="points" />
-            <Money label="Units sold" value={String(unitsSold)} />
+            <Money label={w.gross} value={rupees(grossSales)} />
+            <Money label={w.paid} value={rupees(paidEarnings)} tone="success" />
+            <Money label={w.ready} value={rupees(eligibleEarnings)} tone="points" />
+            <Money label={w.units} value={String(unitsSold)} />
           </View>
 
           {/* Listings */}
-          <SectionHeader title="Your listings" />
+          <SectionHeader title={w.listingsSection} />
           {listings.length === 0 ? (
             <Card>
               <EmptyState
                 icon="flower-outline"
-                title="Your first listing is waiting"
-                message="Start with 5–10 plants and let demand grow with you. Add one below."
+                title={w.firstTitle}
+                message={w.firstBody}
               />
             </Card>
           ) : (
@@ -588,7 +581,7 @@ export default function GrowerScreen() {
                           {listing.title}
                         </AppText>
                         <AppText variant="caption" tone="muted">
-                          {rupees(Number(listing.price))} / {listing.unit} · {listing.quantity_available} available
+                          {w.priceLine(rupees(Number(listing.price)), listing.unit, listing.quantity_available)}
                         </AppText>
                       </View>
                     </View>
@@ -599,22 +592,22 @@ export default function GrowerScreen() {
                     {listing.status === 'sold_out' ? (
                       <View style={styles.restock}>
                         <TextField
-                          label="Restock: new total available"
+                          label={w.restockLabel}
                           value={restockQuantities[listing.id] ?? ''}
                           onChangeText={(value) => setRestockQuantities((current) => ({ ...current, [listing.id]: value }))}
                           keyboardType="number-pad"
-                          placeholder="e.g. 10"
+                          placeholder={w.restockPh}
                           editable={!busy}
-                          hint="Updating stock won’t publish the listing. Chalega approval is still required."
+                          hint={w.restockHint}
                         />
-                        <Button label={busy ? 'Saving…' : 'Update stock'} size="sm" loading={busy} disabled={busy} onPress={() => restockListing(listing)} />
+                        <Button label={busy ? w.saving : w.updateStock} size="sm" loading={busy} disabled={busy} onPress={() => restockListing(listing)} />
                       </View>
                     ) : null}
 
                     <View style={styles.actions}>
                       {['approved', 'pending', 'paused'].includes(listing.status) ? (
                         <Button
-                          label={listing.status === 'paused' ? 'Resume for review' : 'Pause'}
+                          label={listing.status === 'paused' ? w.resume : w.pause}
                           size="sm"
                           variant="secondary"
                           icon={listing.status === 'paused' ? 'play' : 'pause'}
@@ -623,7 +616,7 @@ export default function GrowerScreen() {
                       ) : (
                         <View />
                       )}
-                      <Button label="Remove" size="sm" variant="ghost" icon="trash-outline" onPress={() => confirmDelete(listing)} />
+                      <Button label={w.remove} size="sm" variant="ghost" icon="trash-outline" onPress={() => confirmDelete(listing)} />
                     </View>
                   </Card>
                 );
@@ -632,13 +625,13 @@ export default function GrowerScreen() {
           )}
 
           {/* New listing */}
-          <SectionHeader title="List something you grow" />
+          <SectionHeader title={w.newSection} />
           <Card>
             <AppText variant="caption" tone="muted" style={styles.mb16}>
-              Every new listing is reviewed before customers can see it.
+              {w.newNote}
             </AppText>
             <AppText variant="caption" style={styles.label}>
-              Quick start from the Chalega nursery
+              {w.quickStart}
             </AppText>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.hScroll} contentContainerStyle={styles.hContent}>
               {nurseryChoices.map((product) => {
@@ -664,42 +657,42 @@ export default function GrowerScreen() {
                 );
               })}
             </ScrollView>
-            <TextField label="What are you selling?" value={title} onChangeText={setTitle} placeholder="e.g. Home-grown tomato seedling" />
+            <TextField label={w.whatLabel} value={title} onChangeText={setTitle} placeholder={w.whatPh} />
             <View style={styles.twoCol}>
               <View style={styles.flex}>
-                <TextField label="Price (₹)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="89" />
+                <TextField label={w.priceLabel} value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="89" />
               </View>
               <View style={styles.flex}>
-                <TextField label="Quantity" value={quantity} onChangeText={setQuantity} keyboardType="number-pad" placeholder="10" />
+                <TextField label={w.quantity} value={quantity} onChangeText={setQuantity} keyboardType="number-pad" placeholder="10" />
               </View>
             </View>
-            <TextField label="Unit" value={unit} onChangeText={setUnit} placeholder="piece / pack / kg" />
-            <TextField label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Variety, care method, ready date…" multiline />
-            <Button label={saving ? 'Submitting…' : 'Submit for review'} icon="send" loading={saving} disabled={saving} fullWidth onPress={addListing} />
+            <TextField label={w.unit} value={unit} onChangeText={setUnit} placeholder={w.unitPh} />
+            <TextField label={w.notes} value={notes} onChangeText={setNotes} placeholder={w.notesPh} multiline />
+            <Button label={saving ? w.submitting : w.submit} icon="send" loading={saving} disabled={saving} fullWidth onPress={addListing} />
           </Card>
 
           {/* Pickup */}
-          <SectionHeader title="Pickup point" />
+          <SectionHeader title={w.pickupSection} />
           <Card>
             <AppText variant="caption" tone="muted" style={styles.mb16}>
-              Where our delivery partner collects from you. Area and PIN help us match partners.
+              {w.pickupNote}
             </AppText>
-            <TextField label="Pickup address" value={pickupAddress} onChangeText={setPickupAddress} placeholder="Full collection address" />
+            <TextField label={w.pickupAddress} value={pickupAddress} onChangeText={setPickupAddress} placeholder={w.pickupFullPh} />
             <View style={styles.twoCol}>
               <View style={styles.flex}>
-                <TextField label="Area / locality" value={pickupArea} onChangeText={setPickupArea} placeholder="Entally" />
+                <TextField label={w.areaLocality} value={pickupArea} onChangeText={setPickupArea} placeholder={w.areaPh} />
               </View>
               <View style={styles.pinCol}>
-                <TextField label="PIN" value={pickupPin} onChangeText={setPickupPin} keyboardType="number-pad" maxLength={6} placeholder="700014" />
+                <TextField label={w.pin} value={pickupPin} onChangeText={setPickupPin} keyboardType="number-pad" maxLength={6} placeholder="700014" />
               </View>
             </View>
-            <Button label={saving ? 'Saving…' : 'Save pickup details'} variant="secondary" loading={saving} disabled={saving} fullWidth onPress={saveGrower} />
+            <Button label={saving ? w.saving : w.savePickup} variant="secondary" loading={saving} disabled={saving} fullWidth onPress={saveGrower} />
           </Card>
         </>
       )}
 
       <Card padded={false} style={styles.mt16}>
-        <ListRow icon="basket" tone="success" title="Community Market" subtitle="See what Kolkata residents are selling" onPress={() => router.push('/community-market')} />
+        <ListRow icon="basket" tone="success" title={w.marketRow} subtitle={w.marketRowSub} onPress={() => router.push('/community-market')} />
       </Card>
     </Screen>
   );
