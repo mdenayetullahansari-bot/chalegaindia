@@ -3607,6 +3607,15 @@ export const hi: Strings = {
       Cancelled: 'रद्द',
     } as Record<string, string>,
   },
+  appShell: {
+    crashTitle: 'कुछ गड़बड़ हो गई',
+    crashBody: 'यह स्क्रीन दिखाई नहीं जा सकी। आपका डेटा सुरक्षित है। कृपया फिर कोशिश करें।',
+    tryAgain: 'फिर कोशिश करें',
+    goHome: 'होम पर जाएँ',
+    comingSoonTitle: 'जल्द आ रहा है',
+    comingSoonBody: 'Chalega का यह हिस्सा अभी खुला नहीं है। कुछ दिन बाद फिर देखें।',
+    goBack: 'वापस जाएँ',
+  },
   more: {
     title: 'और',
     guestTitle: 'आप मेहमान के रूप में देख रहे हैं',

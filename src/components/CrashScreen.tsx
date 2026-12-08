@@ -4,6 +4,7 @@ import type { ErrorBoundaryProps } from 'expo-router';
 import { router } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { useT } from '@/lib/i18n';
 import { AppText, Button, colors, space } from '@/ui';
 
 /**
@@ -12,16 +13,17 @@ import { AppText, Button, colors, space } from '@/ui';
  * it. The error stays on the phone: nothing is sent anywhere.
  */
 export function CrashScreen({ error, retry }: ErrorBoundaryProps) {
+  const w = useT().appShell;
   if (__DEV__) console.error('Screen crashed:', error);
 
   return (
     <View style={styles.page} accessibilityRole="alert">
       <Ionicons name="alert-circle-outline" size={56} color={colors.danger} />
       <AppText variant="heading" align="center" style={styles.mt16}>
-        Something went wrong
+        {w.crashTitle}
       </AppText>
       <AppText variant="body" tone="muted" align="center" style={styles.mt8}>
-        This screen couldn’t be shown. Your data is safe. Please try again.
+        {w.crashBody}
       </AppText>
       {__DEV__ ? (
         <AppText variant="caption" tone="danger" align="center" style={styles.mt8}>
@@ -29,9 +31,9 @@ export function CrashScreen({ error, retry }: ErrorBoundaryProps) {
         </AppText>
       ) : null}
       <View style={styles.buttons}>
-        <Button label="Try again" icon="refresh" fullWidth onPress={() => void retry()} />
+        <Button label={w.tryAgain} icon="refresh" fullWidth onPress={() => void retry()} />
         <Button
-          label="Go to Home"
+          label={w.goHome}
           variant="ghost"
           fullWidth
           onPress={() => {
