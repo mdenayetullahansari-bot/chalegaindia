@@ -4,6 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { FEATURES } from '@/lib/features';
+import { getStrings, useLanguage, useT } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import {
   MySkillProvider,
@@ -31,36 +32,25 @@ import {
   space,
 } from '@/ui';
 
-const STATUS_COPY: Record<MySkillProvider['status'], { label: string; tone: 'warning' | 'success' | 'danger' | 'neutral'; text: string }> = {
-  pending: {
-    label: 'Under review',
-    tone: 'warning',
-    text: 'The Chalega team checks every profile before it appears to neighbours. This usually takes 1–2 days.',
-  },
-  approved: {
-    label: 'Live',
-    tone: 'success',
-    text: 'Neighbours can find and book you. Changing your skill category sends the profile back for review.',
-  },
-  rejected: {
-    label: 'Needs changes',
-    tone: 'danger',
-    text: 'Please update your profile using the note below, then save to send it for review again.',
-  },
-  suspended: {
-    label: 'Suspended',
-    tone: 'neutral',
-    text: 'Your profile is hidden. Please contact Chalega support.',
-  },
+/** Pill colour per status. Label and text come from t.skillRegister.status. */
+const STATUS_TONE: Record<MySkillProvider['status'], 'warning' | 'success' | 'danger' | 'neutral'> = {
+  pending: 'warning',
+  approved: 'success',
+  rejected: 'danger',
+  suspended: 'neutral',
 };
 
 export default function SkillRegisterScreen() {
-  if (!FEATURES.wardSkills) return <FeatureUnavailable title="Offer your skills" fallbackHref="/skills" />;
+  const t = useT();
+  if (!FEATURES.wardSkills) return <FeatureUnavailable title={t.skillRegister.offerTitle} fallbackHref="/skills" />;
   return <SkillRegisterForm />;
 }
 
 function SkillRegisterForm() {
   const router = useRouter();
+  const t = useT();
+  const w = t.skillRegister;
+  const lang = useLanguage();
   const [categories, setCategories] = useState<SkillCategory[]>([]);
   const [existing, setExisting] = useState<MySkillProvider | null>(null);
   const [isGuest, setIsGuest] = useState(false);
@@ -126,11 +116,11 @@ function SkillRegisterForm() {
   const price = priceText.trim() ? Number(priceText.trim()) : null;
 
   const errors = {
-    displayName: displayName.trim().length < 2 ? 'Please enter your name or business name' : null,
-    category: !categoryId ? 'Please choose your skill' : null,
-    ward: wardId !== null && (!Number.isInteger(wardId) || wardId < 1 || wardId > 209) ? 'Ward must be a number from 1 to 209' : null,
-    price: price !== null && (!Number.isInteger(price) || price < 0) ? 'Enter a whole amount in rupees' : null,
-    phone: !/^[0-9+ ]{10,15}$/.test(phone.trim()) ? 'Please enter a valid phone number' : null,
+    displayName: displayName.trim().length < 2 ? w.nameError : null,
+    category: !categoryId ? w.categoryError : null,
+    ward: wardId !== null && (!Number.isInteger(wardId) || wardId < 1 || wardId > 209) ? w.wardError : null,
+    price: price !== null && (!Number.isInteger(price) || price < 0) ? w.priceError : null,
+    phone: !/^[0-9+ ]{10,15}$/.test(phone.trim()) ? w.phoneError : null,
   };
   const valid = Object.values(errors).every((e) => e === null);
   const show = (e: string | null) => (attempted ? e : null);
@@ -154,7 +144,7 @@ function SkillRegisterForm() {
       });
       setSaved(true);
     } catch (error) {
-      setSaveError(errorMessage(error, 'We couldn’t save your profile. Please try again.'));
+      setSaveError(errorMessage(error, getStrings().skillRegister.saveFailed));
     } finally {
       setSaving(false);
     }
@@ -162,7 +152,7 @@ function SkillRegisterForm() {
 
   const header = (
     <ScreenHeader
-      title={existing ? 'Your skill profile' : 'Offer your skills'}
+      title={existing ? w.profileTitle : w.offerTitle}
       subtitle="Ward Skills"
       fallbackHref="/skills"
     />
@@ -180,7 +170,7 @@ function SkillRegisterForm() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <ErrorState title="We couldn’t load your profile" onRetry={() => { setState('loading'); load(); }} />
+          <ErrorState title={w.loadError} onRetry={() => { setState('loading'); load(); }} />
         </Card>
       </Screen>
     );
@@ -192,9 +182,9 @@ function SkillRegisterForm() {
         <Card>
           <EmptyState
             icon="person-add"
-            title="Create an account first"
-            message="To offer your skills, neighbours need to know who you are. Create a free account, then come back."
-            actionLabel="Create account"
+            title={w.guestTitle}
+            message={w.guestBody}
+            actionLabel={w.createAccount}
             onAction={() => router.push('/auth')}
           />
         </Card>
@@ -208,13 +198,11 @@ function SkillRegisterForm() {
         <Card>
           <EmptyState
             icon="checkmark-circle"
-            title="Profile saved"
+            title={w.savedTitle}
             message={
-              existing?.status === 'approved' && existing.category_id === categoryId
-                ? 'Your changes are live.'
-                : 'Thank you. The Chalega team will review your profile before it appears to neighbours.'
+              existing?.status === 'approved' && existing.category_id === categoryId ? w.savedLive : w.savedReview
             }
-            actionLabel="Back to Ward Skills"
+            actionLabel={w.backToSkills}
             onAction={() => router.replace('/skills')}
           />
         </Card>
@@ -222,7 +210,18 @@ function SkillRegisterForm() {
     );
   }
 
-  const status = existing ? STATUS_COPY[existing.status] : null;
+  const statusText: Record<MySkillProvider['status'], string> = {
+    pending: w.status.pendingText,
+    approved: w.status.approvedText,
+    rejected: w.status.rejectedText,
+    suspended: w.status.suspendedText,
+  };
+  const status = existing
+    ? { label: w.status[existing.status], tone: STATUS_TONE[existing.status], text: statusText[existing.status] }
+    : null;
+  // Same rule as the Ward Skills list; the other name is shown underneath.
+  const catTitle = (c: SkillCategory) =>
+    lang === 'bn' ? c.name_bn || c.name_en : (t.skills.categoryNames[c.name_en] ?? c.name_en);
 
   return (
     <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -232,7 +231,7 @@ function SkillRegisterForm() {
         footer={
           <View style={styles.footer}>
             <Button
-              label={existing ? 'Save changes' : 'Send for review'}
+              label={existing ? w.saveChanges : w.sendForReview}
               icon="checkmark"
               loading={saving}
               fullWidth
@@ -245,7 +244,7 @@ function SkillRegisterForm() {
         {status ? (
           <Card>
             <View style={styles.rowBetween}>
-              <AppText variant="subheading">Profile status</AppText>
+              <AppText variant="subheading">{w.profileStatus}</AppText>
               <StatusPill label={status.label} tone={status.tone} />
             </View>
             <AppText variant="caption" tone="muted" style={styles.mt8}>
@@ -253,58 +252,57 @@ function SkillRegisterForm() {
             </AppText>
             {existing?.admin_note ? (
               <AppText variant="caption" style={styles.mt8}>
-                Note from Chalega: {existing.admin_note}
+                {w.adminNote(existing.admin_note)}
               </AppText>
             ) : null}
           </Card>
         ) : (
           <Card variant="hero">
             <AppText variant="title" tone="onDark">
-              Earn by helping neighbours
+              {w.heroTitle}
             </AppText>
             <AppText tone="onDarkMuted" style={styles.mt8}>
-              List your skill once. Neighbours send you requests; you accept, decline or send a
-              quote. Customers pay you directly. Chalega takes no commission in this first version.
+              {w.heroBody}
             </AppText>
           </Card>
         )}
 
-        <SectionHeader title="About you" />
+        <SectionHeader title={w.aboutYou} />
         <Card>
           <TextField
-            label="Your name or business name *"
+            label={w.nameLabel}
             value={displayName}
             onChangeText={setDisplayName}
             autoCapitalize="words"
             error={show(errors.displayName)}
           />
           <TextField
-            label="Phone number *"
+            label={w.phoneLabel}
             value={phone}
             onChangeText={setPhone}
             keyboardType="phone-pad"
             icon="call-outline"
-            hint="Shown to a customer only after you accept their request."
+            hint={w.phoneHint}
             error={show(errors.phone)}
           />
           <TextField
-            label="About your work"
+            label={w.bioLabel}
             value={bio}
             onChangeText={setBio}
             multiline
             textAlignVertical="top"
-            placeholder="e.g. 15 years cooking biryani for weddings and pujos"
+            placeholder={w.bioPlaceholder}
             maxLength={600}
           />
         </Card>
 
-        <SectionHeader title="Your skill *" />
+        <SectionHeader title={w.yourSkill} />
         <View style={styles.options}>
           {categories.map((c) => (
             <RadioOption
               key={c.id}
-              title={c.name_en}
-              description={c.name_bn}
+              title={catTitle(c)}
+              description={catTitle(c) === c.name_en ? c.name_bn : c.name_en}
               selected={categoryId === c.id}
               onPress={() => setCategoryId(c.id)}
             />
@@ -316,47 +314,47 @@ function SkillRegisterForm() {
           </AppText>
         ) : null}
 
-        <SectionHeader title="Where and when" />
+        <SectionHeader title={w.whereWhen} />
         <Card>
           <TextField
-            label="KMC ward number"
+            label={w.wardLabel}
             value={wardText}
             onChangeText={setWardText}
             keyboardType="number-pad"
-            hint="Neighbours in your ward see you first."
+            hint={w.wardHint}
             error={show(errors.ward)}
           />
           <TextField
-            label="Area or neighbourhood"
+            label={w.areaLabel}
             value={area}
             onChangeText={setArea}
             icon="location-outline"
-            placeholder="e.g. Entally, near Padmapukur"
+            placeholder={w.areaPlaceholder}
           />
           <TextField
-            label="Usually available"
+            label={w.availabilityLabel}
             value={availability}
             onChangeText={setAvailability}
-            placeholder="e.g. Weekdays after 5 pm, all day Sunday"
+            placeholder={w.availabilityPlaceholder}
           />
         </Card>
 
-        <SectionHeader title="Price guide" />
+        <SectionHeader title={w.priceGuide} />
         <Card>
           <TextField
-            label="Starting price (₹)"
+            label={w.priceLabel}
             value={priceText}
             onChangeText={setPriceText}
             keyboardType="number-pad"
             prefix="₹"
-            hint="Leave empty for “Price on request”."
+            hint={w.priceHint}
             error={show(errors.price)}
           />
           <TextField
-            label="Per"
+            label={w.unitLabel}
             value={priceUnit}
             onChangeText={setPriceUnit}
-            placeholder="e.g. per room, per visit, per kg biryani"
+            placeholder={w.unitPlaceholder}
           />
         </Card>
 
@@ -367,14 +365,13 @@ function SkillRegisterForm() {
         ) : null}
         {attempted && !valid ? (
           <AppText variant="caption" tone="danger" style={styles.mt12}>
-            Please fix the fields marked above.
+            {w.fixFields}
           </AppText>
         ) : null}
 
         <Card variant="muted" style={styles.mt24}>
           <AppText variant="caption" tone="muted">
-            Photos of your work are coming in a later update. By offering your skills you confirm
-            the details are true and that you work for yourself, not for Chalega.
+            {w.disclaimer}
           </AppText>
         </Card>
       </Screen>

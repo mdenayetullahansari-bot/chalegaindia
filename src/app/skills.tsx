@@ -85,8 +85,14 @@ function SkillsBrowse() {
   );
 
   const categoryName = useMemo(
-    () => Object.fromEntries(categories.map((c) => [c.id, lang === 'bn' ? c.name_bn || c.name_en : c.name_en])),
-    [categories, lang],
+    () =>
+      Object.fromEntries(
+        categories.map((c) => [
+          c.id,
+          lang === 'bn' ? c.name_bn || c.name_en : (w.categoryNames[c.name_en] ?? c.name_en),
+        ]),
+      ),
+    [categories, lang, w],
   );
 
   const pickCategory = (id: string | null) => {
