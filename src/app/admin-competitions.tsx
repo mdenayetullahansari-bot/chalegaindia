@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { supabase } from '@/lib/supabase';
 import { isChalegaAdmin } from '@/services/adminService';
 import { notify } from '@/components/admin/adminDialogs';
+import { getStrings, useT } from '@/lib/i18n';
 import { AdminIntro, AdminStatus, SoftEmpty, adminStyles } from '@/components/admin/AdminParts';
 import { AppText, Button, Card, EmptyState, ErrorState, LoadingState, Screen, ScreenHeader, SectionHeader, Stat, colors, radius, space, tones } from '@/ui';
 
@@ -12,7 +13,12 @@ type Competition = { id: string; name: string; status: string; starts_at: string
 type WardRow = { rank: number; ward_id: number; active_participants: number; verified_steps: number; average_verified_steps: number; activity_score: number };
 type Distribution = { points_amount: number; status: string; issued_at: string | null };
 
+/** Text for messages from handlers, read when they show. */
+const ac = () => getStrings().adminCompetitions;
+
 export default function AdminCompetitions() {
+  const t = useT();
+  const w = t.adminCompetitions;
   const [admin, setAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -64,22 +70,22 @@ export default function AdminCompetitions() {
       setWorking(a);
       const { error } = await supabase.rpc('admin_manage_competition', { p_competition_id: c.id, p_action: a, p_rank: null });
       if (error) throw error;
-      notify('The protected admin action completed.', 'Competition updated');
+      notify(ac().doneBody, ac().doneTitle);
       await load();
     } catch (e) {
       console.log('[ADMIN COMPETITIONS ACTION]', e);
-      notify('The protected admin action could not be completed.', 'Action failed');
+      notify(ac().failBody, ac().failTitle);
     } finally {
       setWorking('');
     }
   };
 
-  const header = <ScreenHeader title="Competition control" subtitle="Admin" fallbackHref="/admin" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/admin" />;
 
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading competition control…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -87,7 +93,7 @@ export default function AdminCompetitions() {
   if (loadError) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <ErrorState title="Couldn’t load the competition" message="Please check your connection and try again." onRetry={load} />
+        <ErrorState title={w.loadError} message={w.loadErrorBody} onRetry={load} />
       </Screen>
     );
   }
@@ -95,7 +101,7 @@ export default function AdminCompetitions() {
   if (!admin) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <EmptyState icon="lock-closed" title="Admin access required" message="This area is only available to Chalega administrators." />
+        <EmptyState icon="lock-closed" title={w.accessTitle} message={w.accessBody} />
       </Screen>
     );
   }
@@ -103,18 +109,18 @@ export default function AdminCompetitions() {
   const issued = dists.filter((x) => x.status === 'issued').length;
   const pending = dists.filter((x) => x.status !== 'issued').length;
   const steps = [
-    { key: 'prepare', label: 'Prepare for review', icon: 'analytics-outline' as const, when: 'active' },
-    { key: 'confirm', label: 'Confirm Ward winners', icon: 'trophy-outline' as const, when: 'under_review' },
-    { key: 'distribute', label: 'Distribute Ward prizes', icon: 'gift-outline' as const, when: 'confirmed' },
+    { key: 'prepare', label: w.prepare, icon: 'analytics-outline' as const, when: 'active' },
+    { key: 'confirm', label: w.confirm, icon: 'trophy-outline' as const, when: 'under_review' },
+    { key: 'distribute', label: w.distribute, icon: 'gift-outline' as const, when: 'confirmed' },
   ];
 
   return (
     <Screen edges={['top', 'bottom']} header={header} refreshing={false} onRefresh={load}>
-      <AdminIntro eyebrow="Administration" title="Ward Championship" subtitle="Finalise results and distribute prizes through the protected competition workflow." />
+      <AdminIntro eyebrow={w.eyebrow} title={w.introTitle} subtitle={w.introSub} />
 
       {!c ? (
         <Card>
-          <EmptyState icon="trophy-outline" title="No Ward Championship found" message="Once a championship is created it will appear here." />
+          <EmptyState icon="trophy-outline" title={w.noneTitle} message={w.noneBody} />
         </Card>
       ) : (
         <>
@@ -122,7 +128,7 @@ export default function AdminCompetitions() {
             <View style={adminStyles.head}>
               <View style={adminStyles.flex}>
                 <AppText variant="overline" tone="onDarkMuted">
-                  Current competition
+                  {w.current}
                 </AppText>
                 <AppText variant="heading" tone="onDark">
                   {c.name}
@@ -134,17 +140,17 @@ export default function AdminCompetitions() {
               {[c.first_place_points, c.second_place_points, c.third_place_points].map((p, idx) => (
                 <View key={idx} style={styles.prize}>
                   <AppText variant="caption" tone="onDarkMuted">
-                    {['1st', '2nd', '3rd'][idx]}
+                    {t.competitions.places[idx]}
                   </AppText>
                   <AppText variant="bodyStrong" tone="onDark">
-                    {Number(p).toLocaleString('en-IN')} pts
+                    {w.pts(Number(p).toLocaleString('en-IN'))}
                   </AppText>
                 </View>
               ))}
             </View>
           </Card>
 
-          <SectionHeader title="Finalisation" />
+          <SectionHeader title={w.finalisation} />
           <Card>
             {steps.map((s, idx) => {
               const ready = c.status === s.when;
@@ -173,14 +179,14 @@ export default function AdminCompetitions() {
             <View style={[styles.note, { backgroundColor: tones.info.bg }]}>
               <Ionicons name="shield-checkmark" size={16} color={tones.info.fg} />
               <AppText variant="caption" style={adminStyles.flex}>
-                These controls call protected admin-only database functions. Residents cannot run them.
+                {w.note}
               </AppText>
             </View>
           </Card>
 
-          <SectionHeader title="Ward podium" />
+          <SectionHeader title={w.podium} />
           {wards.length === 0 ? (
-            <SoftEmpty text="No calculated ward results yet." />
+            <SoftEmpty text={w.noResults} />
           ) : (
             <Card padded={false}>
               {wards.slice(0, 3).map((r, idx) => (
@@ -191,9 +197,9 @@ export default function AdminCompetitions() {
                     </AppText>
                   </View>
                   <View style={adminStyles.flex}>
-                    <AppText variant="bodyStrong">Ward {r.ward_id}</AppText>
+                    <AppText variant="bodyStrong">{t.competitions.ward(r.ward_id)}</AppText>
                     <AppText variant="caption" tone="muted">
-                      {r.active_participants} participants · {Number(r.verified_steps).toLocaleString('en-IN')} verified steps
+                      {w.wardLine(r.active_participants, Number(r.verified_steps).toLocaleString('en-IN'))}
                     </AppText>
                   </View>
                 </View>
@@ -201,14 +207,14 @@ export default function AdminCompetitions() {
             </Card>
           )}
 
-          <SectionHeader title="Prize distribution" />
+          <SectionHeader title={w.prizeTitle} />
           {dists.length ? (
             <View style={adminStyles.statRow}>
-              <Stat label="Issued" icon="checkmark-done" tone="success" value={String(issued)} />
-              <Stat label="Pending" icon="time" tone="warning" value={String(pending)} />
+              <Stat label={w.issued} icon="checkmark-done" tone="success" value={String(issued)} />
+              <Stat label={w.pending} icon="time" tone="warning" value={String(pending)} />
             </View>
           ) : (
-            <SoftEmpty text="No resident distributions created yet." />
+            <SoftEmpty text={w.noDists} />
           )}
         </>
       )}
