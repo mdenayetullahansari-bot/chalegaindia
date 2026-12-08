@@ -3334,6 +3334,15 @@ export const en = {
     /** Order status names by their stored English value. */
     statuses: {} as Record<string, string>,
   },
+  appShell: {
+    crashTitle: 'Something went wrong',
+    crashBody: 'This screen couldn’t be shown. Your data is safe. Please try again.',
+    tryAgain: 'Try again',
+    goHome: 'Go to Home',
+    comingSoonTitle: 'Coming soon',
+    comingSoonBody: 'This part of Chalega isn’t open yet. Check back soon.',
+    goBack: 'Go back',
+  },
   more: {
     title: 'More',
     guestTitle: 'You’re exploring as a guest',

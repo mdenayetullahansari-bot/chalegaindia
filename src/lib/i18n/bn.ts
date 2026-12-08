@@ -3595,6 +3595,15 @@ export const bn: Strings = {
       Cancelled: 'বাতিল',
     } as Record<string, string>,
   },
+  appShell: {
+    crashTitle: 'কিছু একটা গোলমাল হয়েছে',
+    crashBody: 'এই পাতাটা দেখানো গেল না। আপনার তথ্য নিরাপদ আছে। আবার চেষ্টা করুন।',
+    tryAgain: 'আবার চেষ্টা করুন',
+    goHome: 'হোমে যান',
+    comingSoonTitle: 'শিগগিরই আসছে',
+    comingSoonBody: 'Chalega-র এই অংশ এখনও খোলেনি। কিছুদিন পরে আবার দেখুন।',
+    goBack: 'ফিরে যান',
+  },
   more: {
     title: 'আরও',
     guestTitle: 'আপনি অতিথি হিসেবে দেখছেন',

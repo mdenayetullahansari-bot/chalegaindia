@@ -2,6 +2,7 @@ import React from 'react';
 import { useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 
+import { useT } from '@/lib/i18n';
 import { Card, EmptyState, Screen, ScreenHeader } from '@/ui';
 
 /**
@@ -16,6 +17,7 @@ export function FeatureUnavailable({
   fallbackHref?: Href;
 }) {
   const router = useRouter();
+  const w = useT().appShell;
 
   return (
     <Screen
@@ -25,9 +27,9 @@ export function FeatureUnavailable({
       <Card>
         <EmptyState
           icon="time-outline"
-          title="Coming soon"
-          message="This part of Chalega isn’t open yet. Check back soon."
-          actionLabel="Go back"
+          title={w.comingSoonTitle}
+          message={w.comingSoonBody}
+          actionLabel={w.goBack}
           onAction={() => (router.canGoBack() ? router.back() : router.replace(fallbackHref))}
         />
       </Card>
