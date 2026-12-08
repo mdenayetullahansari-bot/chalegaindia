@@ -23,7 +23,8 @@ import {
 
 export default function HomeKitchens() {
   const router = useRouter();
-  const w = useT().kitchens;
+  const t = useT();
+  const w = t.kitchens;
   const word = (map: Record<string, string>, value: string) => map[value] ?? value.replace(/_/g, ' ');
   const [kitchens, setKitchens] = useState<HomeKitchen[]>([]);
   const [loading, setLoading] = useState(true);
@@ -138,7 +139,7 @@ export default function HomeKitchens() {
                     {k.kitchen_name}
                   </AppText>
                   <AppText variant="caption" tone="muted" numberOfLines={1}>
-                    {k.locality || w.kolkata} · {k.cuisine_types?.slice(0, 3).join(' · ') || w.homeFood}
+                    {k.locality || w.kolkata} · {k.cuisine_types?.slice(0, 3).map((c: string) => t.kitchenSell.cuisines[c] ?? c).join(' · ') || w.homeFood}
                   </AppText>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
