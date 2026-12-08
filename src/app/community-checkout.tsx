@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { getStrings, useT } from '@/lib/i18n';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
@@ -23,23 +24,26 @@ import {
 // --- Order logic below (types → placeOrder) is unchanged from the previous screen. ---
 type Listing = { id:string; title:string; emoji:string; category:string; unit:string; price:number; quantity_available:number; grower_display_name:string; locality:string|null; notes:string|null; };
 const fee = (subtotal:number) => subtotal >= 499 ? 0 : subtotal >= 299 ? 29 : 49;
+/** Text for alerts and errors, read when they happen. */
+const cs = () => getStrings().communityCheckout;
 const makeOrderId = () => 'CI-' + new Date().getFullYear() + '-' + String(Date.now()).slice(-8) + String(Math.floor(Math.random()*90+10));
 
 export default function CommunityCheckoutScreen() {
   const router = useRouter();
+  const w = useT().communityCheckout;
   const { listingId } = useLocalSearchParams<{ listingId?: string }>();
   const orderIdRef = useRef<string | null>(null); const submittingRef = useRef(false);
   const [listing,setListing]=useState<Listing|null>(null); const [quantity,setQuantity]=useState('1');
   const [name,setName]=useState(''); const [phone,setPhone]=useState(''); const [address,setAddress]=useState(''); const [area,setArea]=useState(''); const [pin,setPin]=useState('');
   const [locating,setLocating]=useState(false); const [saving,setSaving]=useState(false); const [orderError,setOrderError]=useState(''); const [deliveryLocation,setDeliveryLocation]=useState<{latitude:number;longitude:number;accuracy:number|null} | null>(null);
-  useEffect(()=>{ (async()=>{ if(!listingId) return; const {data,error}=await supabase.from('chalega_grower_listings').select('id,title,emoji,category,unit,price,quantity_available,grower_display_name,locality,notes').eq('id',listingId).eq('status','approved').gt('quantity_available',0).maybeSingle(); if(error||!data){Alert.alert('Community Market','This listing is no longer available.'); router.back(); return;} setListing(data as Listing); })(); },[listingId]);
+  useEffect(()=>{ (async()=>{ if(!listingId) return; const {data,error}=await supabase.from('chalega_grower_listings').select('id,title,emoji,category,unit,price,quantity_available,grower_display_name,locality,notes').eq('id',listingId).eq('status','approved').gt('quantity_available',0).maybeSingle(); if(error||!data){Alert.alert(cs().goneTitle,cs().goneBody); router.back(); return;} setListing(data as Listing); })(); },[listingId]);
   const parsedQuantity=Number(quantity.trim()); const qty=Number.isInteger(parsedQuantity) && parsedQuantity>=1 && parsedQuantity<=100 ? parsedQuantity : 0; const subtotal=listing ? Number(listing.price)*qty : 0; const delivery=fee(subtotal); const total=subtotal+delivery;
-  const pinLocation=async()=>{try{setLocating(true);const p=await Location.requestForegroundPermissionsAsync();if(!p.granted)throw new Error('Location permission is required.');const current=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.High,mayShowUserSettingsDialog:true});setDeliveryLocation({latitude:current.coords.latitude,longitude:current.coords.longitude,accuracy:current.coords.accuracy||null});Alert.alert('Location pinned','GPS captured (±'+Math.round(current.coords.accuracy||0)+'m).');}catch(e:any){Alert.alert('Could not get location',e?.message||'Please enable Location Services.');}finally{setLocating(false);}};
-  const placeOrder=async()=>{if(submittingRef.current)return;setOrderError('');if(!listing)return;if(!Number.isInteger(qty)||qty<1||qty>100){setOrderError('Enter a whole quantity from 1 to 100.');return;}if(!name.trim()||!phone.trim()||!address.trim()){setOrderError('Name, phone and address are required.');return;}if(qty>listing.quantity_available){setOrderError('Only '+listing.quantity_available+' are available.');return;}submittingRef.current=true;setSaving(true);try{if(!orderIdRef.current)orderIdRef.current=makeOrderId();const {data,error}=await supabase.rpc('create_chalega_community_order',{p_order_id:orderIdRef.current,p_listing_id:listing.id,p_quantity:qty,p_customer_name:name.trim(),p_customer_phone:phone.trim(),p_address:address.trim(),p_area:area.trim(),p_pin:pin.trim(),p_latitude:deliveryLocation?.latitude ?? null,p_longitude:deliveryLocation?.longitude ?? null});if(error||!data?.[0]){setOrderError(error?.message||'The order could not be placed. Please try again.');return;}const o=data[0];router.replace({pathname:'/order-confirmed',params:{orderId:o.order_id,name:name.trim(),total:String(o.total),deliveryDeadline:o.delivery_deadline}});}catch(e:any){setOrderError(e?.message||'The order could not be placed. Please try again.');}finally{submittingRef.current=false;setSaving(false);}};
+  const pinLocation=async()=>{try{setLocating(true);const p=await Location.requestForegroundPermissionsAsync();if(!p.granted)throw new Error(cs().locationNeeded);const current=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.High,mayShowUserSettingsDialog:true});setDeliveryLocation({latitude:current.coords.latitude,longitude:current.coords.longitude,accuracy:current.coords.accuracy||null});Alert.alert(cs().pinnedTitle,cs().pinnedBody(Math.round(current.coords.accuracy||0)));}catch(e:any){Alert.alert(cs().locationFailed,e?.message||cs().enableLocation);}finally{setLocating(false);}};
+  const placeOrder=async()=>{if(submittingRef.current)return;setOrderError('');if(!listing)return;if(!Number.isInteger(qty)||qty<1||qty>100){setOrderError(cs().qtyError);return;}if(!name.trim()||!phone.trim()||!address.trim()){setOrderError(cs().requiredError);return;}if(qty>listing.quantity_available){setOrderError(cs().onlyAvailable(listing.quantity_available));return;}submittingRef.current=true;setSaving(true);try{if(!orderIdRef.current)orderIdRef.current=makeOrderId();const {data,error}=await supabase.rpc('create_chalega_community_order',{p_order_id:orderIdRef.current,p_listing_id:listing.id,p_quantity:qty,p_customer_name:name.trim(),p_customer_phone:phone.trim(),p_address:address.trim(),p_area:area.trim(),p_pin:pin.trim(),p_latitude:deliveryLocation?.latitude ?? null,p_longitude:deliveryLocation?.longitude ?? null});if(error||!data?.[0]){setOrderError(error?.message||cs().orderFailed);return;}const o=data[0];router.replace({pathname:'/order-confirmed',params:{orderId:o.order_id,name:name.trim(),total:String(o.total),deliveryDeadline:o.delivery_deadline}});}catch(e:any){setOrderError(e?.message||cs().orderFailed);}finally{submittingRef.current=false;setSaving(false);}};
 
   // --- UI below is presentation only. ---
 
-  const header = <ScreenHeader title="Community checkout" subtitle="Cash on delivery" fallbackHref="/community-market" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/community-market" />;
   const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
   if (!listingId) {
@@ -48,9 +52,9 @@ export default function CommunityCheckoutScreen() {
         <Card>
           <EmptyState
             icon="basket-outline"
-            title="No listing selected"
-            message="Choose something from the Community Market to order."
-            actionLabel="Open Community Market"
+            title={w.noListingTitle}
+            message={w.noListingBody}
+            actionLabel={w.openMarket}
             onAction={() => router.replace('/community-market')}
           />
         </Card>
@@ -61,7 +65,7 @@ export default function CommunityCheckoutScreen() {
   if (!listing) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading community listing…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -78,14 +82,14 @@ export default function CommunityCheckoutScreen() {
           <View style={styles.footerBar}>
             <View style={styles.flex}>
               <AppText variant="caption" tone="muted">
-                Pay on delivery
+                {w.payOnDelivery}
               </AppText>
               <AppText variant="heading" style={styles.tabular}>
                 {rupees(total)}
               </AppText>
             </View>
             <Button
-              label={saving ? 'Placing order…' : 'Place order'}
+              label={saving ? w.placing : w.place}
               icon="checkmark"
               loading={saving}
               disabled={saving}
@@ -123,9 +127,9 @@ export default function CommunityCheckoutScreen() {
 
           <View style={styles.qtyRow}>
             <View style={styles.flex}>
-              <AppText variant="bodyStrong">Quantity</AppText>
+              <AppText variant="bodyStrong">{w.quantity}</AppText>
               <AppText variant="caption" tone="muted">
-                {listing.quantity_available} available
+                {w.available(listing.quantity_available)}
               </AppText>
             </View>
             <QuantityStepper
@@ -141,33 +145,33 @@ export default function CommunityCheckoutScreen() {
 
         {/* Delivery details */}
         <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-          Delivery details
+          {w.deliverySection}
         </AppText>
         <Card>
           <TextField
-            label="Full name"
+            label={w.fullName}
             value={name}
             onChangeText={setName}
-            placeholder="Your full name"
+            placeholder={w.fullNamePh}
             autoCapitalize="words"
             autoComplete="name"
             editable={!saving}
           />
           <TextField
-            label="Phone number"
+            label={w.phone}
             value={phone}
             onChangeText={setPhone}
-            placeholder="10-digit mobile number"
+            placeholder={w.phonePh}
             keyboardType="phone-pad"
             autoComplete="tel"
-            hint="The delivery partner may call this number."
+            hint={w.phoneHint}
             editable={!saving}
           />
           <TextField
-            label="Delivery address"
+            label={w.address}
             value={address}
             onChangeText={setAddress}
-            placeholder="House / flat / street"
+            placeholder={w.addressPh}
             multiline
             autoComplete="street-address"
             editable={!saving}
@@ -175,20 +179,20 @@ export default function CommunityCheckoutScreen() {
           <View style={styles.twoCol}>
             <View style={styles.flex}>
               <TextField
-                label="Area / locality"
+                label={w.area}
                 value={area}
                 onChangeText={setArea}
-                placeholder="Area"
+                placeholder={w.areaPh}
                 autoCapitalize="words"
                 editable={!saving}
               />
             </View>
             <View style={styles.pinCol}>
               <TextField
-                label="PIN code"
+                label={w.pin}
                 value={pin}
                 onChangeText={setPin}
-                placeholder="6 digits"
+                placeholder={w.pinPh}
                 keyboardType="number-pad"
                 maxLength={6}
                 editable={!saving}
@@ -196,7 +200,7 @@ export default function CommunityCheckoutScreen() {
             </View>
           </View>
           <Button
-            label={locating ? 'Pinning location…' : deliveryLocation ? 'Location pinned · update' : 'Use my current location'}
+            label={locating ? w.pinning : deliveryLocation ? w.pinnedUpdate : w.useLocation}
             icon={deliveryLocation ? 'checkmark-circle' : 'locate'}
             variant="secondary"
             fullWidth
@@ -205,50 +209,49 @@ export default function CommunityCheckoutScreen() {
             onPress={pinLocation}
           />
           <AppText variant="caption" tone="subtle" style={styles.mt8}>
-            Optional. GPS helps match your order with nearby delivery partners.
+            {w.gpsNote}
           </AppText>
         </Card>
 
         {/* Summary */}
         <AppText variant="heading" accessibilityRole="header" style={styles.section}>
-          Summary
+          {w.summary}
         </AppText>
         <Card>
           <View style={styles.sumRow}>
             <AppText tone="muted">
-              Items ({currentQty} × {rupees(Number(listing.price))})
+              {w.items(currentQty, rupees(Number(listing.price)))}
             </AppText>
             <AppText variant="bodyStrong" style={styles.tabular}>
               {rupees(subtotal)}
             </AppText>
           </View>
           <View style={styles.sumRow}>
-            <AppText tone="muted">Chalega delivery</AppText>
+            <AppText tone="muted">{w.delivery}</AppText>
             <AppText variant="bodyStrong" tone={delivery === 0 ? 'success' : 'default'} style={styles.tabular}>
-              {delivery === 0 ? 'Free' : rupees(delivery)}
+              {delivery === 0 ? w.free : rupees(delivery)}
             </AppText>
           </View>
           <View style={styles.divider} />
           <View style={styles.sumRow}>
-            <AppText variant="subheading">Total · cash on delivery</AppText>
+            <AppText variant="subheading">{w.total}</AppText>
             <AppText variant="heading" style={styles.tabular}>
               {rupees(total)}
             </AppText>
           </View>
           <AppText variant="caption" tone="subtle" style={styles.mt8}>
-            The final amount is confirmed by our server when your order is created.
+            {w.serverNote}
           </AppText>
         </Card>
 
         {orderError ? (
           <View style={styles.mt16}>
-            <ErrorState compact title="Order not placed" message={orderError} />
+            <ErrorState compact title={w.notPlaced} message={orderError} />
           </View>
         ) : null}
 
         <AppText variant="caption" tone="subtle" align="center" style={styles.note}>
-          Chalega coordinates delivery. The grower receives an earnings record for the sale and is
-          paid through the community settlement process.
+          {w.growerNote}
         </AppText>
       </Screen>
     </KeyboardAvoidingView>
