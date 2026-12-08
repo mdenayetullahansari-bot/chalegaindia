@@ -3,9 +3,11 @@ import { StyleSheet, View } from 'react-native';
 
 import { AdminBusinessOverview, getAdminBusinessOverview } from '@/services/adminBusinessService';
 import { AdminIntro, Field, money } from '@/components/admin/AdminParts';
+import { getStrings, useT } from '@/lib/i18n';
 import { Card, ErrorState, LoadingState, Screen, ScreenHeader, SectionHeader, Stat, space } from '@/ui';
 
 export default function AdminBusiness() {
+  const w = useT().adminBusiness;
   const [d, setD] = useState<AdminBusinessOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -17,7 +19,7 @@ export default function AdminBusiness() {
       setError('');
       setD(await getAdminBusinessOverview());
     } catch (e: any) {
-      setError(e?.message || 'Could not load business overview.');
+      setError(e?.message || getStrings().adminBusiness.loadFailed);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -28,58 +30,58 @@ export default function AdminBusiness() {
     load();
   }, [load]);
 
-  const header = <ScreenHeader title="Business overview" subtitle="Admin" fallbackHref="/admin" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/admin" />;
   const n = (v: number | undefined) => (v || 0).toLocaleString('en-IN');
 
   if (loading) {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading business overview…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
 
   return (
     <Screen edges={['top', 'bottom']} header={header} refreshing={refreshing} onRefresh={() => load(true)}>
-      <AdminIntro eyebrow="Business intelligence" title="Business overview" subtitle="Live operating metrics across customers, orders, delivery and payouts." />
+      <AdminIntro eyebrow={w.eyebrow} title={w.title} subtitle={w.introSub} />
 
       {error ? (
         <Card>
-          <ErrorState title="Couldn’t load metrics" message={error} onRetry={() => load()} />
+          <ErrorState title={w.loadError} message={error} onRetry={() => load()} />
         </Card>
       ) : (
         <>
           <View style={styles.grid}>
-            <Stat label="Customers" icon="people" tone="info" value={n(d?.customer_count)} />
-            <Stat label="Orders" icon="receipt" tone="primary" value={n(d?.order_count)} />
+            <Stat label={w.customers} icon="people" tone="info" value={n(d?.customer_count)} />
+            <Stat label={w.orders} icon="receipt" tone="primary" value={n(d?.order_count)} />
           </View>
           <View style={[styles.grid, styles.mt8]}>
-            <Stat label="Paid orders" icon="checkmark-circle" tone="success" value={n(d?.paid_order_count)} />
-            <Stat label="Delivered" icon="bicycle" tone="success" value={n(d?.delivered_order_count)} />
+            <Stat label={w.paidOrders} icon="checkmark-circle" tone="success" value={n(d?.paid_order_count)} />
+            <Stat label={w.delivered} icon="bicycle" tone="success" value={n(d?.delivered_order_count)} />
           </View>
 
-          <SectionHeader title="Revenue" />
+          <SectionHeader title={w.revenue} />
           <Card>
-            <Field label="Paid order value" value={money(d?.gross_order_value || 0)} />
-            <Field label="Delivery revenue" value={money(d?.delivery_revenue || 0)} />
-            <Field label="Revenue, 7 days" value={money(d?.revenue_last_7_days || 0)} />
-            <Field label="Orders, 7 days" value={n(d?.orders_last_7_days)} />
+            <Field label={w.paidValue} value={money(d?.gross_order_value || 0)} />
+            <Field label={w.deliveryRevenue} value={money(d?.delivery_revenue || 0)} />
+            <Field label={w.revenue7} value={money(d?.revenue_last_7_days || 0)} />
+            <Field label={w.orders7} value={n(d?.orders_last_7_days)} />
           </Card>
 
-          <SectionHeader title="Delivery network" />
+          <SectionHeader title={w.network} />
           <Card>
-            <Field label="Approved partners" value={n(d?.approved_partner_count)} />
-            <Field label="Online partners" value={n(d?.online_partner_count)} />
-            <Field label="Busy partners" value={n(d?.busy_partner_count)} />
-            <Field label="Active jobs" value={n(d?.active_delivery_job_count)} />
+            <Field label={w.approvedPartners} value={n(d?.approved_partner_count)} />
+            <Field label={w.onlinePartners} value={n(d?.online_partner_count)} />
+            <Field label={w.busyPartners} value={n(d?.busy_partner_count)} />
+            <Field label={w.activeJobs} value={n(d?.active_delivery_job_count)} />
           </Card>
 
-          <SectionHeader title="Payouts & partners" />
+          <SectionHeader title={w.payouts} />
           <Card>
-            <Field label="Pending payouts" value={money(d?.pending_payout_amount || 0)} />
-            <Field label="Pending count" value={n(d?.pending_payout_count)} />
-            <Field label="Paid payouts" value={money(d?.paid_payout_amount || 0)} />
-            <Field label="Applications pending" value={n(d?.pending_partner_application_count)} />
+            <Field label={w.pendingPayouts} value={money(d?.pending_payout_amount || 0)} />
+            <Field label={w.pendingCount} value={n(d?.pending_payout_count)} />
+            <Field label={w.paidPayouts} value={money(d?.paid_payout_amount || 0)} />
+            <Field label={w.applicationsPending} value={n(d?.pending_partner_application_count)} />
           </Card>
         </>
       )}
