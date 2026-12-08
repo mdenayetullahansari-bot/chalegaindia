@@ -4,12 +4,12 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { FEATURES } from '@/lib/features';
+import { getStrings, useLanguage, useT } from '@/lib/i18n';
 import {
   SkillCategory,
   SkillProviderPublic,
   createSkillRequest,
   errorMessage,
-  formatPrice,
   getSkillCategories,
   getSkillProvider,
   reportSkillProvider,
@@ -54,12 +54,16 @@ const preferredTime = (day: Day, slot: Slot): string | null => {
 };
 
 export default function SkillProviderScreen() {
-  if (!FEATURES.wardSkills) return <FeatureUnavailable title="Ward Skills" />;
+  const t = useT();
+  if (!FEATURES.wardSkills) return <FeatureUnavailable title={t.skills.title} />;
   return <SkillProviderDetail />;
 }
 
 function SkillProviderDetail() {
   const router = useRouter();
+  const t = useT();
+  const w = t.skillProvider;
+  const lang = useLanguage();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [provider, setProvider] = useState<SkillProviderPublic | null>(null);
   const [category, setCategory] = useState<SkillCategory | null>(null);
@@ -121,7 +125,7 @@ function SkillProviderDetail() {
       });
       setMode('sent');
     } catch (error) {
-      setFormError(errorMessage(error, 'We couldn’t send your request. Please try again.'));
+      setFormError(errorMessage(error, getStrings().skillProvider.sendFailed));
     } finally {
       setBusy(false);
     }
@@ -136,16 +140,19 @@ function SkillProviderDetail() {
       await reportSkillProvider(provider.id, null, reason.trim());
       setMode('reported');
     } catch (error) {
-      setFormError(errorMessage(error, 'We couldn’t send your report. Please try again.'));
+      setFormError(errorMessage(error, getStrings().skillProvider.reportFailed));
     } finally {
       setBusy(false);
     }
   };
 
+  // Same rule as the Ward Skills list: Bengali names when the app is in Bengali.
+  const categoryName = category ? (lang === 'bn' ? category.name_bn || category.name_en : category.name_en) : undefined;
+
   const header = (
     <ScreenHeader
-      title={provider?.display_name ?? 'Provider'}
-      subtitle={category?.name_en}
+      title={provider?.display_name ?? w.provider}
+      subtitle={categoryName}
       fallbackHref="/skills"
     />
   );
@@ -153,7 +160,7 @@ function SkillProviderDetail() {
   if (state === 'loading') {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading profile…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -163,13 +170,13 @@ function SkillProviderDetail() {
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
           {state === 'error' ? (
-            <ErrorState title="We couldn’t load this profile" onRetry={() => { setState('loading'); load(); }} />
+            <ErrorState title={w.loadError} onRetry={() => { setState('loading'); load(); }} />
           ) : (
             <EmptyState
               icon="person-outline"
-              title="Provider not available"
-              message="This profile isn’t listed right now."
-              actionLabel="Back to Ward Skills"
+              title={w.missingTitle}
+              message={w.missingBody}
+              actionLabel={w.backToSkills}
               onAction={() => router.replace('/skills')}
             />
           )}
@@ -184,13 +191,9 @@ function SkillProviderDetail() {
         <Card>
           <EmptyState
             icon="checkmark-circle"
-            title={mode === 'sent' ? 'Request sent' : 'Report sent'}
-            message={
-              mode === 'sent'
-                ? `${provider.display_name} will accept, decline or send a quote. Their phone number appears in My bookings once they accept.`
-                : 'Thank you. The Chalega team will review it.'
-            }
-            actionLabel={mode === 'sent' ? 'Open My bookings' : 'Back to Ward Skills'}
+            title={mode === 'sent' ? w.sentTitle : w.reportedTitle}
+            message={mode === 'sent' ? w.sentBody(provider.display_name) : w.reportedBody}
+            actionLabel={mode === 'sent' ? w.openBookings : w.backToSkills}
             onAction={() => router.replace(mode === 'sent' ? '/skill-requests' : '/skills')}
           />
         </Card>
@@ -207,12 +210,12 @@ function SkillProviderDetail() {
           provider.is_mine ? null : (
             <View style={styles.footer}>
               {mode === 'view' ? (
-                <Button label="Request booking" icon="calendar" fullWidth onPress={() => { setAttempted(false); setMode('book'); }} />
+                <Button label={w.requestBooking} icon="calendar" fullWidth onPress={() => { setAttempted(false); setMode('book'); }} />
               ) : (
                 <View style={styles.footerRow}>
-                  <Button label="Cancel" variant="secondary" onPress={() => { setMode('view'); setFormError(null); }} style={styles.flex} />
+                  <Button label={w.cancel} variant="secondary" onPress={() => { setMode('view'); setFormError(null); }} style={styles.flex} />
                   <Button
-                    label={mode === 'book' ? 'Send request' : 'Send report'}
+                    label={mode === 'book' ? w.sendRequest : w.sendReport}
                     variant={mode === 'report' ? 'danger' : 'primary'}
                     loading={busy}
                     onPress={mode === 'book' ? sendRequest : sendReport}
@@ -230,11 +233,11 @@ function SkillProviderDetail() {
             <View style={styles.flex}>
               <AppText variant="heading">{provider.display_name}</AppText>
               <AppText variant="caption" tone="muted">
-                {category ? `${category.name_en} · ${category.name_bn}` : 'Skill'}
+                {category ? `${category.name_en} · ${category.name_bn}` : t.skills.skill}
               </AppText>
               <AppText variant="caption" tone="muted">
-                {[provider.area, provider.ward_id ? `Ward ${provider.ward_id}` : null].filter(Boolean).join(' · ') ||
-                  'Kolkata'}
+                {[provider.area, provider.ward_id ? w.wardN(provider.ward_id) : null].filter(Boolean).join(' · ') ||
+                  w.kolkata}
               </AppText>
             </View>
           </View>
@@ -242,21 +245,30 @@ function SkillProviderDetail() {
         </Card>
 
         <View style={[styles.statRow, styles.mt12]}>
-          <Stat label="Price" value={formatPrice(provider).replace('From ', 'From\n')} icon="pricetag" tone="points" />
           <Stat
-            label="Rating"
-            value={provider.rating_count > 0 ? `★ ${provider.rating_avg.toFixed(1)}` : 'New'}
-            hint={provider.rating_count > 0 ? `${provider.rating_count} reviews` : undefined}
+            label={w.price}
+            value={
+              provider.price_from == null
+                ? t.skills.priceOnRequest
+                : w.priceStat(provider.price_from.toLocaleString('en-IN'), provider.price_unit)
+            }
+            icon="pricetag"
+            tone="points"
+          />
+          <Stat
+            label={w.rating}
+            value={provider.rating_count > 0 ? `★ ${provider.rating_avg.toFixed(1)}` : t.skills.newProvider}
+            hint={provider.rating_count > 0 ? w.reviews(provider.rating_count) : undefined}
             icon="star"
             tone="streak"
           />
-          <Stat label="Jobs done" value={String(provider.jobs_done)} icon="checkmark-done" tone="success" />
+          <Stat label={w.jobsDone} value={String(provider.jobs_done)} icon="checkmark-done" tone="success" />
         </View>
 
         {provider.availability ? (
           <Card style={styles.mt12}>
             <AppText variant="overline" tone="muted">
-              Usually available
+              {w.usuallyAvailable}
             </AppText>
             <AppText style={styles.mt4}>{provider.availability}</AppText>
           </Card>
@@ -265,51 +277,51 @@ function SkillProviderDetail() {
         {provider.is_mine ? (
           <Card variant="muted" style={styles.mt12}>
             <AppText variant="caption" tone="muted">
-              This is your own profile, as neighbours see it.
+              {w.ownProfile}
             </AppText>
           </Card>
         ) : null}
 
         {mode === 'book' ? (
           <>
-            <SectionHeader title="Request a booking" />
+            <SectionHeader title={w.requestTitle} />
             <Card>
               <TextField
-                label="What do you need? *"
+                label={w.needLabel}
                 value={description}
                 onChangeText={setDescription}
                 multiline
                 textAlignVertical="top"
-                placeholder="e.g. Paint 2 rooms, about 400 sq ft each"
-                error={attempted && !descriptionOk ? 'Please describe the job (at least 5 characters)' : null}
+                placeholder={w.needPlaceholder}
+                error={attempted && !descriptionOk ? w.needError : null}
               />
               <TextField
-                label="Your area or landmark *"
+                label={w.areaLabel}
                 value={area}
                 onChangeText={setArea}
                 icon="location-outline"
-                hint="Your full address is never shown before the provider accepts."
-                error={attempted && !areaOk ? 'Please enter your area' : null}
+                hint={w.areaHint}
+                error={attempted && !areaOk ? w.areaError : null}
               />
               <TextField
-                label="Your phone number *"
+                label={w.phoneLabel}
                 value={phone}
                 onChangeText={setPhone}
                 keyboardType="phone-pad"
                 icon="call-outline"
-                hint="Shared with the provider only after they accept."
-                error={attempted && !phoneOk ? 'Please enter a valid phone number' : null}
+                hint={w.phoneHint}
+                error={attempted && !phoneOk ? w.phoneError : null}
               />
             </Card>
 
-            <SectionHeader title="When?" />
+            <SectionHeader title={w.when} />
             <View style={styles.options}>
               {(
                 [
-                  ['flexible', 'Flexible', 'Agree a time with the provider'],
-                  ['today', 'Today', undefined],
-                  ['tomorrow', 'Tomorrow', undefined],
-                  ['weekend', 'This weekend', 'Saturday'],
+                  ['flexible', w.days.flexible, w.days.flexibleSub],
+                  ['today', w.days.today, undefined],
+                  ['tomorrow', w.days.tomorrow, undefined],
+                  ['weekend', w.days.weekend, w.days.weekendSub],
                 ] as [Day, string, string | undefined][]
               ).map(([value, title, description]) => (
                 <RadioOption key={value} title={title} description={description} selected={day === value} onPress={() => setDay(value)} />
@@ -319,9 +331,9 @@ function SkillProviderDetail() {
               <View style={[styles.options, styles.mt12]}>
                 {(
                   [
-                    ['morning', 'Morning', 'Around 9 am'],
-                    ['afternoon', 'Afternoon', 'Around 2 pm'],
-                    ['evening', 'Evening', 'Around 6 pm'],
+                    ['morning', w.slots.morning, w.slots.morningSub],
+                    ['afternoon', w.slots.afternoon, w.slots.afternoonSub],
+                    ['evening', w.slots.evening, w.slots.eveningSub],
                   ] as [Slot, string, string][]
                 ).map(([value, title, description]) => (
                   <RadioOption key={value} title={title} description={description} selected={slot === value} onPress={() => setSlot(value)} />
@@ -333,18 +345,18 @@ function SkillProviderDetail() {
 
         {mode === 'report' ? (
           <>
-            <SectionHeader title="Report a problem" />
+            <SectionHeader title={w.reportTitle} />
             <Card>
               <TextField
-                label="What happened? *"
+                label={w.reasonLabel}
                 value={reason}
                 onChangeText={setReason}
                 multiline
                 textAlignVertical="top"
-                error={attempted && reason.trim().length < 5 ? 'Please describe the problem' : null}
+                error={attempted && reason.trim().length < 5 ? w.reasonError : null}
               />
               <AppText variant="caption" tone="muted">
-                In an emergency, call 112. Reports go to the Chalega team.
+                {w.emergency}
               </AppText>
             </Card>
           </>
@@ -358,7 +370,7 @@ function SkillProviderDetail() {
 
         {mode === 'view' && !provider.is_mine ? (
           <Button
-            label="Report a problem"
+            label={w.reportTitle}
             icon="flag-outline"
             variant="ghost"
             onPress={() => { setAttempted(false); setMode('report'); }}
