@@ -6,6 +6,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { FeatureUnavailable } from '@/components/FeatureUnavailable';
 import { FEATURES } from '@/lib/features';
 import { supabase } from '@/lib/supabase';
+import { getStrings, useT } from '@/lib/i18n';
+import type { Strings } from '@/lib/i18n';
 import {
   CATEGORY_LABEL,
   PifBasket,
@@ -56,18 +58,28 @@ const CATEGORY_META: Record<PifCategory, { icon: IconName; tone: Tone }> = {
   orphanage: { icon: 'people', tone: 'success' },
 };
 
-// With basket gifts on, money in includes purchases, which are not donations.
-const MONEY_IN_LABEL = FEATURES.payItForwardPayments ? 'Received' : 'Donated';
+type PifText = Strings['payItForward'];
 
-const monthLabel = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { month: 'short' });
+const monthLabel = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? '' : getStrings().dates.monthsShort[d.getMonth()];
+};
+
+const dayMonth = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : `${d.getDate()} ${getStrings().dates.monthsShort[d.getMonth()]}`;
+};
 
 export default function PayItForwardScreen() {
-  if (!FEATURES.payItForward) return <FeatureUnavailable title="Pay It Forward" fallbackHref="/" />;
+  const w = useT().payItForward;
+  if (!FEATURES.payItForward) return <FeatureUnavailable title={w.title} fallbackHref="/" />;
   return <PayItForward />;
 }
 
 function PayItForward() {
+  const w = useT().payItForward;
+  // With basket gifts on, money in includes purchases, which are not donations.
+  const MONEY_IN_LABEL = FEATURES.payItForwardPayments ? w.received : w.donated;
   const [summary, setSummary] = useState<PifSummary | null>(null);
   const [months, setMonths] = useState<PifMonth[]>([]);
   const [deliveries, setDeliveries] = useState<PifDelivery[]>([]);
@@ -116,12 +128,12 @@ function PayItForward() {
 
   const maxMonth = useMemo(() => Math.max(1, ...months.map((m) => Math.max(m.donated, m.given))), [months]);
 
-  const header = <ScreenHeader title="Pay It Forward" subtitle="আগে এগিয়ে দিন" fallbackHref="/" />;
+  const header = <ScreenHeader title={w.title} subtitle={w.subtitle} fallbackHref="/" />;
 
   if (state === 'loading') {
     return (
       <Screen edges={['top', 'bottom']} header={header} scroll={false}>
-        <LoadingState label="Loading the community ledger…" />
+        <LoadingState label={w.loading} />
       </Screen>
     );
   }
@@ -130,7 +142,7 @@ function PayItForward() {
     return (
       <Screen edges={['top', 'bottom']} header={header}>
         <Card>
-          <ErrorState title="We couldn’t load Pay It Forward" onRetry={() => { setState('loading'); load(); }} />
+          <ErrorState title={w.loadError} onRetry={() => { setState('loading'); load(); }} />
         </Card>
       </Screen>
     );
@@ -150,30 +162,30 @@ function PayItForward() {
       {/* The ledger: always shown together */}
       <Card variant="hero">
         <AppText variant="overline" tone="onDarkMuted">
-          Community ledger
+          {w.ledger}
         </AppText>
         <AppText variant="title" tone="onDark" style={styles.mt8}>
-          Neighbours feeding neighbours
+          {w.ledgerTitle}
         </AppText>
         <View style={styles.ledger}>
           <LedgerFigure label={MONEY_IN_LABEL} value={inr(summary.total_donated)} />
-          <LedgerFigure label="Given out" value={inr(summary.total_given)} accent />
-          <LedgerFigure label="In hand" value={inr(summary.balance)} />
+          <LedgerFigure label={w.givenOut} value={inr(summary.total_given)} accent />
+          <LedgerFigure label={w.inHand} value={inr(summary.balance)} />
         </View>
         {summary.committed > 0 ? (
           <AppText variant="caption" tone="onDarkMuted" style={styles.mt12}>
-            Another {inr(summary.committed)} is set aside for baskets on their way.
+            {w.committed(inr(summary.committed))}
           </AppText>
         ) : null}
         <AppText variant="caption" tone="onDarkMuted" style={styles.mt8}>
-          “Given out” counts only baskets confirmed as received with the recipient’s code.
+          {w.givenNote}
         </AppText>
       </Card>
 
       <View style={[styles.statRow, styles.mt12]}>
-        <Stat label="Baskets delivered" value={String(summary.baskets_delivered)} icon="basket" tone="success" />
-        <Stat label="Households helped" value={String(summary.households_supported)} icon="home" tone="primary" />
-        <Stat label={FEATURES.payItForwardPayments ? 'Supporters' : 'Donors'} value={String(summary.donors)} icon="heart" tone="points" />
+        <Stat label={w.basketsDelivered} value={String(summary.baskets_delivered)} icon="basket" tone="success" />
+        <Stat label={w.householdsHelped} value={String(summary.households_supported)} icon="home" tone="primary" />
+        <Stat label={FEATURES.payItForwardPayments ? w.supporters : w.donors} value={String(summary.donors)} icon="heart" tone="points" />
       </View>
 
       {!FEATURES.payItForwardPayments && impact && impact.donations > 0 ? (
@@ -181,9 +193,9 @@ function PayItForward() {
           <View style={styles.row}>
             <IconBadge name="sparkles" tone="points" />
             <View style={styles.flex}>
-              <AppText variant="subheading">Your giving: {inr(impact.total)}</AppText>
+              <AppText variant="subheading">{w.yourGiving(inr(impact.total))}</AppText>
               <AppText variant="caption" tone="muted">
-                Across {impact.donations} {impact.donations === 1 ? 'donation' : 'donations'}. Thank you.
+                {w.across(impact.donations)}
               </AppText>
             </View>
           </View>
@@ -191,21 +203,21 @@ function PayItForward() {
       ) : null}
 
       {/* Who it reached */}
-      <SectionHeader title="Who it reached" />
+      <SectionHeader title={w.reached} />
       <Card padded={false}>
         {(Object.keys(CATEGORY_LABEL) as PifCategory[]).map((c, index) => (
           <View key={c} style={[styles.categoryRow, index > 0 && styles.divider]}>
             <IconBadge name={CATEGORY_META[c].icon} tone={CATEGORY_META[c].tone} size="sm" />
-            <AppText style={styles.flex}>{CATEGORY_LABEL[c]}</AppText>
+            <AppText style={styles.flex}>{w.categories[c]}</AppText>
             <AppText variant="bodyStrong" style={styles.tabular}>
-              {summary[c]} {summary[c] === 1 ? 'basket' : 'baskets'}
+              {w.baskets(summary[c])}
             </AppText>
           </View>
         ))}
       </Card>
 
       {/* Month by month */}
-      <SectionHeader title="Money in and baskets out" />
+      <SectionHeader title={w.chartTitle} />
       <Card>
         <View style={styles.legend}>
           <View style={styles.legendItem}>
@@ -214,10 +226,10 @@ function PayItForward() {
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.swatch, { backgroundColor: colors.primary }]} />
-            <AppText variant="caption" tone="muted">Given out</AppText>
+            <AppText variant="caption" tone="muted">{w.givenOut}</AppText>
           </View>
         </View>
-        <View style={styles.chart} accessibilityLabel={`${MONEY_IN_LABEL} and given out for the last 6 months`}>
+        <View style={styles.chart} accessibilityLabel={w.chartLabel(MONEY_IN_LABEL)}>
           {months.map((m) => (
             <View key={m.month} style={styles.chartCol}>
               <View style={styles.bars}>
@@ -233,12 +245,12 @@ function PayItForward() {
       </Card>
 
       {/* Recent deliveries, anonymous */}
-      <SectionHeader title="Recent deliveries" />
+      <SectionHeader title={w.recent} />
       <Card padded={false}>
         {deliveries.length === 0 ? (
           <View style={styles.pad}>
             <AppText variant="caption" tone="muted">
-              No deliveries yet. They’ll appear here, without names, as baskets are received.
+              {w.noDeliveries}
             </AppText>
           </View>
         ) : (
@@ -248,9 +260,9 @@ function PayItForward() {
               <View style={styles.flex}>
                 <AppText variant="bodyStrong">{d.basket_name}</AppText>
                 <AppText variant="caption" tone="muted">
-                  {d.ward_id ? `Ward ${d.ward_id} · ` : ''}
-                  {CATEGORY_LABEL[d.category]} ·{' '}
-                  {new Date(d.delivered_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                  {d.ward_id ? `${w.ward(d.ward_id)} · ` : ''}
+                  {w.categories[d.category] ?? CATEGORY_LABEL[d.category]} ·{' '}
+                  {dayMonth(d.delivered_at)}
                 </AppText>
               </View>
               <AppText variant="bodyStrong" style={styles.tabular}>
@@ -262,16 +274,15 @@ function PayItForward() {
       </Card>
 
       {/* Ways to give */}
-      <SectionHeader title="Ways to give" />
+      <SectionHeader title={w.waysToGive} />
       {!FEATURES.payItForwardPayments ? (
         <Card variant="muted">
           <View style={styles.rowBetween}>
-            <AppText variant="bodyStrong">Giving in the app</AppText>
-            <StatusPill label="Opens soon" />
+            <AppText variant="bodyStrong">{w.givingInApp}</AppText>
+            <StatusPill label={w.opensSoon} />
           </View>
           <AppText variant="caption" tone="muted" style={styles.mt8}>
-            Soon you’ll be able to round up at checkout, gift a basket or give any amount. For now,
-            donations are received by our partner and recorded here once they arrive.
+            {w.givingSoon}
           </AppText>
         </Card>
       ) : null}
@@ -307,15 +318,15 @@ function PayItForward() {
       )}
 
       {/* How it works */}
-      <SectionHeader title="How it works" />
+      <SectionHeader title={w.howTitle} />
       <Card>
         {[
-          { icon: 'basket' as IconName, title: 'Baskets, not cash', copy: FEATURES.payItForwardPayments
-            ? 'Every basket bought here is filled with essentials from the Bazaar and delivered to the door by Chalega partners.'
-            : 'Donations buy essentials from the Bazaar, delivered to the door by Chalega partners.' },
-          { icon: 'shield-checkmark' as IconName, title: 'Verified, not self-declared', copy: 'BPL ration cards, UDID disability cards, widow pension cards and children’s home registrations are checked before anyone is helped.' },
-          { icon: 'eye-off' as IconName, title: 'Dignity first', copy: 'We never show names or photos of the people who receive help. Only totals are public.' },
-          { icon: 'key' as IconName, title: 'Confirmed on delivery', copy: 'Each basket counts as given only when the recipient shares their 4-digit code.' },
+          { icon: 'basket' as IconName, title: w.basketsTitle, copy: FEATURES.payItForwardPayments
+            ? w.basketsGifts
+            : w.basketsDonations },
+          { icon: 'shield-checkmark' as IconName, ...w.how[0] },
+          { icon: 'eye-off' as IconName, ...w.how[1] },
+          { icon: 'key' as IconName, ...w.how[2] },
         ].map((item, index) => (
           <View key={item.title} style={[styles.row, index > 0 && styles.mt12]}>
             <Ionicons name={item.icon} size={20} color={colors.primary} />
@@ -334,11 +345,6 @@ function PayItForward() {
 
 /* Buying a basket for a neighbour (FEATURES.payItForwardPayments) ----- */
 
-const GIFT_TERMS =
-  'This is a purchase from Chalega, not a donation, and it is not tax-deductible. ' +
-  'Your basket waits for a verified neighbour and is delivered by a Chalega partner. ' +
-  'You can ask for a refund while your baskets are still waiting; once a basket is on its way it can’t be refunded.';
-
 type BuyResult =
   | { kind: 'done'; orderId: string; quantity: number; basketName: string }
   | { kind: 'error'; message: string; orderId: string | null };
@@ -356,6 +362,7 @@ function GiftSection({
   isGuest: boolean;
   onBought: () => Promise<void>;
 }) {
+  const w = useT().payItForward;
   const [selected, setSelected] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [paying, setPaying] = useState(false);
@@ -378,7 +385,7 @@ function GiftSection({
       const err = e instanceof PifGiftError ? e : null;
       setResult({
         kind: 'error',
-        message: err?.message || 'Something went wrong. Please try again.',
+        message: err?.message || getStrings().payItForward.errorFallback,
         orderId: err?.orderId ?? null,
       });
       if (err?.orderId) await onBought();
@@ -393,32 +400,32 @@ function GiftSection({
         <View style={styles.row}>
           <IconBadge name="gift" tone="primary" />
           <View style={styles.flex}>
-            <AppText variant="subheading">Buy a basket for a neighbour</AppText>
+            <AppText variant="subheading">{w.buyTitle}</AppText>
             <AppText variant="caption" tone="muted">
-              Pick a basket and how many (up to {PIF_GIFT_MAX_QUANTITY}). It’s paid like any Chalega order.
+              {w.buyIntro(PIF_GIFT_MAX_QUANTITY)}
             </AppText>
           </View>
         </View>
         <AppText variant="caption" tone="muted" style={styles.mt8}>
-          {GIFT_TERMS}
+          {w.giftTerms}
         </AppText>
         {Platform.OS === 'web' ? (
           <View style={styles.mt12}>
-            <StatusPill label="Available in the Android app" icon="phone-portrait-outline" />
+            <StatusPill label={w.androidOnly} icon="phone-portrait-outline" />
           </View>
         ) : isGuest ? (
           <AppText variant="caption" tone="muted" style={styles.mt12}>
-            Create a Chalega account (More → Profile) to buy a basket. Guest accounts can’t pay online.
+            {w.guestNote}
           </AppText>
         ) : null}
       </Card>
 
       {summary && summary.bought > 0 ? (
         <View style={[styles.statRow, styles.mt12]}>
-          <Stat label="Bought" value={String(summary.bought)} icon="gift" tone="primary" />
-          <Stat label="Delivered" value={String(summary.delivered)} icon="checkmark-done" tone="success" />
+          <Stat label={w.bought} value={String(summary.bought)} icon="gift" tone="primary" />
+          <Stat label={w.delivered} value={String(summary.delivered)} icon="checkmark-done" tone="success" />
           <Stat
-            label="Waiting"
+            label={w.waiting}
             value={String(summary.waiting)}
             icon="time"
             tone="info"
@@ -432,10 +439,9 @@ function GiftSection({
           <View style={styles.row}>
             <IconBadge name="checkmark-circle" tone="success" />
             <View style={styles.flex}>
-              <AppText variant="subheading">Thank you</AppText>
+              <AppText variant="subheading">{w.thanks}</AppText>
               <AppText variant="caption" tone="muted">
-                Your {result.quantity} × {result.basketName} {result.quantity === 1 ? 'is' : 'are'} paid (order{' '}
-                {result.orderId}). We’ll show here when {result.quantity === 1 ? 'it is' : 'they are'} delivered.
+                {w.paidBody(result.quantity, result.basketName, result.orderId)}
               </AppText>
             </View>
           </View>
@@ -445,8 +451,8 @@ function GiftSection({
       {result?.kind === 'error' ? (
         <Card style={styles.mt12}>
           <ErrorState
-            title="Payment not confirmed"
-            message={result.orderId ? `${result.message} Order ${result.orderId}.` : result.message}
+            title={w.notConfirmed}
+            message={result.orderId ? w.withOrder(result.message, result.orderId) : result.message}
           />
         </Card>
       ) : null}
@@ -473,7 +479,7 @@ function GiftSection({
 
               {canBuy && !isSelected ? (
                 <Button
-                  label="Buy for a neighbour"
+                  label={w.buyFor}
                   icon="gift-outline"
                   variant="secondary"
                   size="sm"
@@ -491,30 +497,30 @@ function GiftSection({
               {canBuy && isSelected ? (
                 <View style={styles.mt12}>
                   <View style={styles.rowBetween}>
-                    <AppText variant="bodyStrong">How many baskets?</AppText>
+                    <AppText variant="bodyStrong">{w.howMany}</AppText>
                     <QuantityStepper
                       value={quantity}
                       min={1}
-                      label="Baskets"
+                      label={w.basketsLabel}
                       disabled={paying}
                       onDecrement={() => setQuantity((q) => Math.max(1, q - 1))}
                       onIncrement={() => setQuantity((q) => Math.min(PIF_GIFT_MAX_QUANTITY, q + 1))}
                     />
                   </View>
                   <AppText variant="caption" tone="muted" style={styles.mt8}>
-                    Total {inr(b.value * quantity)}, no delivery fee. Up to {PIF_GIFT_MAX_QUANTITY} per order.
+                    {w.total(inr(b.value * quantity), PIF_GIFT_MAX_QUANTITY)}
                   </AppText>
                   <Button
-                    label={`Pay ${inr(b.value * quantity)}`}
+                    label={w.pay(inr(b.value * quantity))}
                     icon="card-outline"
                     fullWidth
                     loading={paying}
                     onPress={pay}
-                    accessibilityHint="Opens Razorpay to pay for this purchase"
+                    accessibilityHint={w.payHint}
                     style={styles.mt12}
                   />
                   <Button
-                    label="Not now"
+                    label={w.notNow}
                     variant="ghost"
                     size="sm"
                     fullWidth
@@ -531,7 +537,7 @@ function GiftSection({
 
       {myGifts.length > 0 ? (
         <>
-          <SectionHeader title="Your gifts" />
+          <SectionHeader title={w.yourGifts} />
           <Card padded={false}>
             {myGifts.map((g, index) => (
               <View key={g.order_id} style={[styles.categoryRow, index > 0 && styles.divider]}>
@@ -541,11 +547,11 @@ function GiftSection({
                     {g.quantity} × {g.basket_name}
                   </AppText>
                   <AppText variant="caption" tone="muted">
-                    {g.order_id} · {new Date(g.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} ·{' '}
+                    {g.order_id} · {dayMonth(g.created_at)} ·{' '}
                     {inr(g.total)}
                   </AppText>
                   <AppText variant="caption" tone="muted">
-                    {giftProgress(g)}
+                    {giftProgress(g, w)}
                   </AppText>
                 </View>
                 <GiftPill gift={g} />
@@ -558,22 +564,23 @@ function GiftSection({
   );
 }
 
-function giftProgress(g: MyPifGift) {
-  if (g.payment_status === 'refunded') return 'Refunded';
-  if (g.payment_status !== 'paid') return 'Payment not confirmed yet';
+function giftProgress(g: MyPifGift, w: PifText) {
+  if (g.payment_status === 'refunded') return w.refunded;
+  if (g.payment_status !== 'paid') return w.notPaidYet;
   const parts = [
-    g.delivered > 0 ? `${g.delivered} delivered` : null,
-    g.on_the_way > 0 ? `${g.on_the_way} on the way` : null,
-    g.waiting > 0 ? `${g.waiting} waiting for a neighbour` : null,
+    g.delivered > 0 ? w.deliveredN(g.delivered) : null,
+    g.on_the_way > 0 ? w.onTheWayN(g.on_the_way) : null,
+    g.waiting > 0 ? w.waitingN(g.waiting) : null,
   ].filter(Boolean);
-  return parts.join(' · ') || 'Paid';
+  return parts.join(' · ') || w.paid;
 }
 
 function GiftPill({ gift }: { gift: MyPifGift }) {
-  if (gift.payment_status === 'refunded') return <StatusPill label="Refunded" />;
-  if (gift.payment_status !== 'paid') return <StatusPill label="Pending" tone="warning" />;
-  if (gift.waiting === 0 && gift.on_the_way === 0) return <StatusPill label="Delivered" tone="success" />;
-  return <StatusPill label="Paid" tone="primary" />;
+  const w = useT().payItForward;
+  if (gift.payment_status === 'refunded') return <StatusPill label={w.refunded} />;
+  if (gift.payment_status !== 'paid') return <StatusPill label={w.pending} tone="warning" />;
+  if (gift.waiting === 0 && gift.on_the_way === 0) return <StatusPill label={w.delivered} tone="success" />;
+  return <StatusPill label={w.paid} tone="primary" />;
 }
 
 function LedgerFigure({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
