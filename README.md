@@ -1,59 +1,66 @@
-# Welcome to your Expo app 👋
+# Chalega Kolkata
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A walking and health app for Kolkata. People walk to earn Chalega Points,
+join ward competitions and community activities, track their health, and
+shop from local growers, home kitchens and the Chalega shop. The app is in
+English, Bengali and Hindi.
 
-## Get started
+- Android app and web app, built with **Expo SDK 54** (React Native 0.81,
+  expo-router 6). Read the versioned docs at
+  https://docs.expo.dev/versions/v54.0.0/ before changing code.
+- Backend: **Supabase** (Postgres with row level security, Auth, Storage,
+  Edge Functions).
+- Web: deployed to Vercel from `main` (https://chalegaindia.vercel.app).
 
-1. Install dependencies
+## Layout
 
-   ```bash
-   npm install
-   ```
+| Path | What is there |
+|---|---|
+| `src/app/` | Screens (file-based routing). The tabs are HOME, WALK, HEALTH, SHOP and MORE. |
+| `src/ui/` | Design system: every screen imports colours, type and spacing from `@/ui` (see `docs/design-system.md`). |
+| `src/lib/i18n/` | Text in `en.ts`, `bn.ts` and `hi.ts`. `en.ts` defines the shape and the other two must match it. |
+| `src/lib/`, `src/services/` | App logic and Supabase calls. |
+| `modules/network-recovery/` | Small native Android module that drops dead network connections. |
+| `supabase/migrations/` | Database changes, in order. |
+| `supabase/functions/` | Edge Functions (Razorpay orders and verification, ad rewards, competition results). |
+| `supabase/checks/` | Read-only SQL checks to run in the Supabase SQL editor, such as `security_audit.sql`. |
+| `docs/` | Production readiness checklist, Play Data safety answers, design system. |
 
-2. Start the app
+## Develop
 
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Use npm (`package-lock.json`). On Windows use `npm.cmd` and `npx.cmd`.
 
 ```bash
-npm run reset-project
+npm install
+npx expo start          # phone (development build) or web
+npx expo start --web    # web only
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Before finishing a change, run both checks. CI runs them on every pull
+request (`.github/workflows/typecheck.yml`):
 
-### Other setup steps
+```bash
+npx tsc --noEmit --pretty false
+npx expo lint
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Rules for changes
 
-## Learn more
+- **No secrets in the app.** The app holds only the Supabase URL and the
+  publishable key. The service-role key, Razorpay secret and other secrets
+  live only in Supabase Edge Function secrets.
+- **Every new table** in an exposed schema has row level security on.
+  Functions are `SECURITY INVOKER` unless there is a written reason for
+  `SECURITY DEFINER`, and then they set a fixed `search_path`.
+- **Migrations are not applied automatically.** Each one is reviewed, then
+  run by hand in the Supabase SQL editor. Check the live schema first rather
+  than guessing it (the `supabase/checks/` files help).
+- **Text** goes in all three language files. Values stored in the database
+  stay in English and are translated when shown.
+- **Safety, legal, money and food-safety text** needs a native speaker's
+  review in Bengali and Hindi, and a clinician's or lawyer's review where it
+  applies.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Before a store release
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
-
-
-Deployment configuration verified for Vercel web builds.
+See `docs/production-readiness.md` for what is done and what is still open.
