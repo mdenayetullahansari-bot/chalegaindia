@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import * as Location from 'expo-location';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import { getStrings, useT } from '@/lib/i18n';
 import {
@@ -38,7 +37,6 @@ type WardAssignment = {
 };
 
 export default function KmcWardScreen() {
-  const router = useRouter();
   const w = useT().kmcWard;
 
   const [locating, setLocating] = useState(false);

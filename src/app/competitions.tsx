@@ -121,7 +121,7 @@ export default function CompetitionsScreen() {
   const from = typeof params.from === "string" ? params.from : undefined;
   const [steps, setSteps] = useState(0);
   const [goal, setGoal] = useState(4000);
-  const [streak, setStreak] = useState(0);
+  const [streak] = useState(0);
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [category, setCategory] = useState<Category | null>(null);

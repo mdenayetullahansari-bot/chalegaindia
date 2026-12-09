@@ -103,7 +103,6 @@ export default function CheckoutScreen() {
 
   const {
     cart: cartParam,
-    items: itemsParam,
   } = useLocalSearchParams<{
     cart?: string;    items?: string;
   }>();
@@ -753,9 +752,6 @@ export default function CheckoutScreen() {
 
     try {
       setSaving(true);
-
-      const createdAt =
-        new Date().toISOString();
 
       const orderId =
         generatePublicOrderId();
