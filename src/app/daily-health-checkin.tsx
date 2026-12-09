@@ -40,18 +40,6 @@ type Option<T extends string | number> = {
   emoji?: string;
 };
 
-type CheckInData = {
-  mood: string;
-  water: number;
-  activity: string;
-  sleep: string;
-  completedAt: string;
-  healthScore?: number;
-  steps?: number;
-  goal?: number;
-  streak?: number;
-};
-
 // Stored values (great, walked, not-enough…) never change; only the labels follow the language.
 type CheckinWords = Strings['checkin'];
 

@@ -16,7 +16,6 @@ import {
   ScreenHeader,
   SectionHeader,
   Skeleton,
-  StatusPill,
   colors,
   palette,
   radius,

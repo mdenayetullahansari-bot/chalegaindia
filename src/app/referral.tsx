@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Share, StyleSheet, View } from 'react-native';
-import * as Linking from 'expo-linking';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { inviteLink } from '@/lib/invite';
 import { getStrings, useT } from '@/lib/i18n';

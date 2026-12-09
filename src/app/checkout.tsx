@@ -80,16 +80,6 @@ const getDeliveryFee = (subtotal: number) => {
 
   return 49;
 };
-const getDeliveryDeadline = (createdAt: string) => {
-  const created = new Date(createdAt);
-
-  const deadline = new Date(
-    created.getTime() + 24 * 60 * 60 * 1000,
-  );
-
-  return deadline.toISOString();
-};
-
 const generatePublicOrderId = () => {
   const year = new Date().getFullYear();
   const timestamp = String(Date.now()).slice(-8);
@@ -766,9 +756,6 @@ export default function CheckoutScreen() {
 
       const createdAt =
         new Date().toISOString();
-
-      const deliveryDeadline =
-        getDeliveryDeadline(createdAt);
 
       const orderId =
         generatePublicOrderId();

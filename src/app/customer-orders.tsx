@@ -107,23 +107,6 @@ const getStatusText = (t: Strings, status?: string) => {
   }
 };
 
-const getStatusEmoji = (status?: string) => {
-  switch (status) {
-    case 'Preparing':
-      return '📦';
-    case 'Out for Delivery':
-      return '🛵';
-    case 'Delivered':
-      return '✓';
-    case 'Completed':
-      return '✓';
-    case 'Cancelled':
-      return '✕';
-    default:
-      return '✓';
-  }
-};
-
 export default function CustomerOrdersScreen() {
   const router = useRouter();
   const t = useT();
