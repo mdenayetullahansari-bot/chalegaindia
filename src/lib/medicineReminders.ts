@@ -64,6 +64,7 @@ export function loadNotifications(): NotificationsModule | null {
   try {
     if (requireOptionalNativeModule('ExpoNotificationScheduler')) {
       // Required lazily so expo-notifications is never evaluated without its native module.
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load: the native module may be missing
       const N = require('expo-notifications') as NotificationsModule;
       N.setNotificationHandler({
         handleNotification: async () => ({

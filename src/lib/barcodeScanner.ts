@@ -21,6 +21,7 @@ export function loadBarcodeScanner(): typeof BarcodeScannerModal | null {
   try {
     if (requireOptionalNativeModule('ExpoCamera')) {
       // Required lazily so expo-camera is never evaluated without its native module.
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load: the native module may be missing
       cached = (require('@/components/health/BarcodeScannerModal') as typeof import('@/components/health/BarcodeScannerModal'))
         .BarcodeScannerModal;
     }

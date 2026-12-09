@@ -570,6 +570,7 @@ export default function CheckoutScreen() {
 
         try {
           const RazorpayModule =
+            // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load: the native module may be missing
             require('react-native-razorpay');
 
           RazorpayCheckout =

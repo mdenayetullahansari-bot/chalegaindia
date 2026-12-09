@@ -19,7 +19,8 @@ export default function AdminCustomers() {
 
   const load = useCallback(async (r = false) => {
     try {
-      r ? setRefreshing(true) : setLoading(true);
+      if (r) setRefreshing(true);
+      else setLoading(true);
       setError('');
       const { data, error } = await supabase.rpc('get_admin_customers');
       if (error) throw error;

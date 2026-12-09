@@ -34,7 +34,8 @@ export default function AdminOrders() {
 
   const load = useCallback(async (r = false) => {
     try {
-      r ? setRefreshing(true) : setLoading(true);
+      if (r) setRefreshing(true);
+      else setLoading(true);
       setError('');
       const [orders, partners] = await Promise.all([getAdminOrders(), getAdminDeliveryPartners()]);
       setO(orders);

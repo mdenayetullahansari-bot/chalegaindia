@@ -110,7 +110,8 @@ function AdminEventsPanel() {
 
   const load = useCallback(async (refresh = false) => {
     try {
-      refresh ? setRefreshing(true) : setLoading(true);
+      if (refresh) setRefreshing(true);
+      else setLoading(true);
       setError('');
       setEvents(await adminListEvents());
     } catch (e) {

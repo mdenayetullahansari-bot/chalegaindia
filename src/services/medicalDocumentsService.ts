@@ -69,7 +69,9 @@ function load() {
   try {
     // Required lazily so neither package is evaluated without its native module.
     if (requireOptionalNativeModule('FileSystem') && requireOptionalNativeModule('ExponentImagePicker')) {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load: the native module may be missing
       fs = require('expo-file-system') as FileSystemModule;
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load: the native module may be missing
       picker = require('expo-image-picker') as ImagePickerModule;
     }
   } catch (e) {

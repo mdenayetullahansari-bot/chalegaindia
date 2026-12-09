@@ -76,6 +76,7 @@ function loadShare(): ShareModule | null {
   if (Platform.OS === 'web') return shareCache;
   try {
     if (TurboModuleRegistry.get('RNShare')) {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load: the native module may be missing
       shareCache = (require('react-native-share') as typeof import('react-native-share')).default;
     }
   } catch (e) {
@@ -91,6 +92,7 @@ function loadViewShot(): ViewShotModule | null {
   if (Platform.OS === 'web') return viewShotCache;
   try {
     if (TurboModuleRegistry.get('RNViewShot')) {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load: the native module may be missing
       viewShotCache = require('react-native-view-shot') as ViewShotModule;
     }
   } catch (e) {
@@ -105,6 +107,7 @@ function loadClipboard(): ClipboardModule | null {
   clipboardCache = null;
   try {
     if (requireOptionalNativeModule('ExpoClipboard')) {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load: the native module may be missing
       clipboardCache = require('expo-clipboard') as ClipboardModule;
     }
   } catch (e) {
