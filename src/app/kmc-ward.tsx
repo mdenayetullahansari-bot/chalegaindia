@@ -49,10 +49,6 @@ export default function KmcWardScreen() {
   const [assignmentError, setAssignmentError] =
     useState<string | null>(null);
 
-  const goBackToProfileSettings = () => {
-    router.replace('/profile-settings');
-  };
-
   const findMyWard = async () => {
     if (locating) {
       return;

@@ -1,4 +1,3 @@
-import { BRAND } from '@/lib/brand';
 import {
   Tabs,
   TabList,

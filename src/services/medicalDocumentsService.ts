@@ -22,7 +22,6 @@ import { requireOptionalNativeModule } from 'expo';
 import { awayFor } from '@/lib/appLock';
 import { getStrings } from '@/lib/i18n';
 import { localUserId } from '@/lib/localUser';
-import { supabase } from '@/lib/supabase';
 import { SignedOutError } from '@/services/healthProfileService';
 import { RecordInputError, todayIso } from '@/services/medicalRecordsService';
 

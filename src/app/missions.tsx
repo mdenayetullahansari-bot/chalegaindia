@@ -786,11 +786,6 @@ const saveMissionState = useCallback(
         totalPossible
       : 0;
 
-  const progressPercent =
-    Math.round(
-      progress * 100
-    );
-
   const allComplete =
     missions.length > 0 &&
     completedCount ===

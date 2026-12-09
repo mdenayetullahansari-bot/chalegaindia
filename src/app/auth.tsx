@@ -132,7 +132,6 @@ export default function AuthScreen() {
       // On web, read the browser URL directly as well. Supabase recovery
       // links can arrive as query/hash parameters before Expo Linking sees them.
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        const browserUrl = window.location.href;
         const browserQuery = new URLSearchParams(window.location.search);
         const browserHash = window.location.hash.replace(/^#/, '');
 

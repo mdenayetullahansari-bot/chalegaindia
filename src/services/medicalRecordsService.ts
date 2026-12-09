@@ -18,7 +18,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { Strings, getStrings } from '@/lib/i18n';
 import { localUserId } from '@/lib/localUser';
-import { supabase } from '@/lib/supabase';
 import { SignedOutError } from '@/services/healthProfileService';
 
 export const RECORD_LIMITS = { nameMax: 80, detailMax: 80, notesMax: 300, medicinesMax: 1000, itemsMax: 100 } as const;
