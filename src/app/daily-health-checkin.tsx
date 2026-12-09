@@ -98,6 +98,7 @@ export default function DailyHealthCheckIn() {
 
   useEffect(() => {
     loadTodayCheckIn();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the day changes
   }, [todayKey]);
 
   const calculateHealthScore = (

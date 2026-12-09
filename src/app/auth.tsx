@@ -300,6 +300,7 @@ export default function AuthScreen() {
       subscription.remove();
       authSubscription.unsubscribe();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- set up the link and auth listeners once, on mount
   }, []);
 
   async function handleAuth() {

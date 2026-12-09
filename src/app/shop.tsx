@@ -145,7 +145,11 @@ export default function ShopScreen() {
     });
   }, [products, selectedCategory, search]);
 
+  // getFreshToday and getReadyBaskets read the shared catalogue; `products`
+  // changes when it refreshes, so it is the recompute trigger.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
   const freshToday = useMemo(() => getFreshToday(), [products]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
   const readyBaskets = useMemo(() => getReadyBaskets(), [products]);
 
   const sortedProducts = useMemo(() => sortProducts(filteredProducts, sort), [filteredProducts, sort]);

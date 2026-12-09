@@ -169,6 +169,7 @@ export default function DeliveryDashboard() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run only when these fields change, not on every location update
   }, [partner?.id, partner?.status, partner?.availability]);
 
   const approved = partner?.status === 'approved';
