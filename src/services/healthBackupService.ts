@@ -73,6 +73,7 @@ function load(): FileSystemModule | null {
   if (Platform.OS === 'web') return fs;
   try {
     if (requireOptionalNativeModule('FileSystem')) {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load: the native module may be missing
       fs = require('expo-file-system') as FileSystemModule;
     }
   } catch (e) {

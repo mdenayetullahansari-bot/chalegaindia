@@ -32,6 +32,7 @@ function loadHealthConnect(): HealthConnectModule | null {
   try {
     if (TurboModuleRegistry.get('HealthConnect')) {
       // Required lazily so the package is never evaluated without its native module.
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load: the native module may be missing
       cached = require('react-native-health-connect') as HealthConnectModule;
     }
   } catch (e) {

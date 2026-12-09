@@ -59,7 +59,8 @@ function AdminPricesPanel() {
 
   const load = useCallback(async (refresh = false) => {
     try {
-      refresh ? setRefreshing(true) : setLoading(true);
+      if (refresh) setRefreshing(true);
+      else setLoading(true);
       setError('');
       setProducts(await adminListProducts());
     } catch (e) {

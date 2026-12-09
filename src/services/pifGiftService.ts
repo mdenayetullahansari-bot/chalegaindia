@@ -200,6 +200,7 @@ export async function buyPifGift(basketId: string, quantity: number): Promise<{ 
   try {
     let RazorpayCheckout: any;
     try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load: the native module may be missing
       const mod = require('react-native-razorpay');
       RazorpayCheckout = mod?.default || mod;
     } catch (e) {

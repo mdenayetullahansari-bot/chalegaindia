@@ -19,7 +19,8 @@ export default function AdminPartnerApplications() {
 
   const load = useCallback(async (r = false) => {
     try {
-      r ? setRefreshing(true) : setLoading(true);
+      if (r) setRefreshing(true);
+      else setLoading(true);
       setError('');
       setA(await getAdminPartnerApplications());
     } catch (e: any) {
