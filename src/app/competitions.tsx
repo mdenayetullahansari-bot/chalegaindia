@@ -22,6 +22,7 @@ import {
   space,
   tones,
 } from '@/ui';
+import { stepStreakFromRows } from '@/lib/stepStreak';
 import { supabase } from '@/lib/supabase';
 import { getStrings, useT } from '@/lib/i18n';
 
@@ -121,7 +122,7 @@ export default function CompetitionsScreen() {
   const from = typeof params.from === "string" ? params.from : undefined;
   const [steps, setSteps] = useState(0);
   const [goal, setGoal] = useState(4000);
-  const [streak] = useState(0);
+  const [streak, setStreak] = useState(0);
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [category, setCategory] = useState<Category | null>(null);
@@ -163,19 +164,27 @@ export default function CompetitionsScreen() {
           return;
         }
 
-        const { data: todaySteps, error: stepsError } = await supabase
+        // The last 30 days, like Home, so the streak uses the same rule
+        // (src/lib/stepStreak.ts).
+        const { data: stepRows, error: stepsError } = await supabase
           .from('daily_steps')
-          .select('steps')
+          .select('step_date, steps')
           .eq('user_id', user.id)
-          .eq('step_date', todayKey)
-          .maybeSingle();
+          .gte('step_date', getIndiaDateKey(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)))
+          .lte('step_date', todayKey);
 
         if (stepsError) {
           throw stepsError;
         }
 
+        const todaySteps = (stepRows ?? []).find((row) => row.step_date === todayKey);
+
         if (mounted && todaySteps && typeof todaySteps.steps === 'number') {
           setSteps(Math.max(0, todaySteps.steps));
+        }
+
+        if (mounted) {
+          setStreak(stepStreakFromRows(stepRows ?? [], todayKey).days);
         }
 
         if (userError) {
