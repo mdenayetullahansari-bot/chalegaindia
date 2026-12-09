@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Platform } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { supabase } from '@/lib/supabase';

@@ -103,7 +103,7 @@ export default function PointsActivityScreen() {
           Math.max(0, Number(profile?.points) || 0)
         );
 
-        const serverHistory = (transactions ?? []) as Array<{
+        const serverHistory = (transactions ?? []) as {
           id: string;
           amount: number;
           balance_after: number;
@@ -111,7 +111,7 @@ export default function PointsActivityScreen() {
           transaction_key: string;
           description: string;
           created_at: string;
-        }>;
+        }[];
 
         const p = getStrings().pointsActivity;
         setHistory(

@@ -1,4 +1,4 @@
-﻿import { PropsWithChildren, useState } from 'react';
+import { PropsWithChildren, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 

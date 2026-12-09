@@ -49,7 +49,6 @@ export default function HomeKitchenOrders() {
 
   useEffect(() => {
     load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const header = <ScreenHeader title={w.ordersTitle} subtitle={w.title} fallbackHref="/home-kitchens" />;
