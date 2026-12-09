@@ -25,6 +25,15 @@ found, why it matters, and what fixes it. Items are in the order to fix them.
 3. **Database security check.**
    - Older tables (shop, orders, delivery, kitchens, competitions) were built before these rules.
    - Run `supabase/checks/security_audit.sql`, one query at a time, and also Supabase → Advisors → Security. Fix anything they report.
+   - **Checks 1–7 passed in production on 2026-12-08:**
+     - Every table in `public`, `storage` and `graphql_public` has RLS on.
+     - The only policies open to everyone are read-only `SELECT`s on public map reference data: `assembly_constituencies`, `assembly_legacy_ward_references`, `kmc_boundary_versions` and `kmc_ward_geometry_sources`.
+     - Every `SECURITY DEFINER` function in `public` has a fixed `search_path`, and `anon` can run none of them.
+     - Every view in `public` is `security_invoker`.
+     - No storage bucket is public.
+     - Nothing blocks deleting an account (check 7).
+   - Same day: `update_order_status` now refuses to change a cancelled order (`20261208090000_order_status_cancelled_guard.sql`, applied and checked live).
+   - Still to do: Supabase → Advisors → Security.
 4. **Background location disclosure.**
    - Delivery partners are asked for background location with no explanation screen first (`src/services/deliveryLocation.ts`).
    - Google Play requires a prominent in-app disclosure before that request, plus a declaration form with a video.
