@@ -50,6 +50,7 @@ export default function ProfileSettingsScreen() {
 
   useEffect(() => {
     loadProfile();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once, on mount
   }, []);
 
   const loadProfile = async () => {

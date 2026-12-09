@@ -149,6 +149,7 @@ export default function ResetPasswordScreen() {
       mounted = false;
       subscription.unsubscribe();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read the recovery link once, on mount
   }, []);
 
   async function handleUpdatePassword() {

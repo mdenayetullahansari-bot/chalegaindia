@@ -296,6 +296,7 @@ export default function TrackOrderScreen() {
   useFocusEffect(
     useCallback(() => {
       loadOrder();
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- reload on focus and when the order changes
     }, [orderId])
   );
 
