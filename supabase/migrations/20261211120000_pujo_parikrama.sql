@@ -568,6 +568,31 @@ begin
 end;
 $$;
 
+-- Every pandal of the year, active or not, with how many check-ins it has.
+create or replace function public.admin_parikrama_pandals(p_year integer)
+returns table (
+  id uuid, name_en text, name_bn text, ward_id integer, lat double precision, lng double precision,
+  active boolean, checkins integer, updated_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_chalega_admin() then
+    raise exception 'Admin access required';
+  end if;
+  return query
+    select d.id, d.name_en, d.name_bn, d.ward_id, d.lat, d.lng, d.active,
+           (select count(*)::integer from public.chalega_parikrama_checkins c where c.pandal_id = d.id),
+           d.updated_at
+      from public.chalega_parikrama_pandals d
+     where d.year = p_year
+     order by d.ward_id, d.name_en;
+end;
+$$;
+
 create or replace function public.admin_parikrama_teams(p_year integer)
 returns table (id uuid, name text, code text, status text, members integer, created_at timestamptz)
 language plpgsql
@@ -677,6 +702,7 @@ begin
     'public.parikrama_my_card(integer)',
     'public.parikrama_boards(integer)',
     'public.admin_parikrama_save_pandal(uuid, integer, text, text, double precision, double precision, boolean)',
+    'public.admin_parikrama_pandals(integer)',
     'public.admin_parikrama_teams(integer)',
     'public.admin_parikrama_set_team_status(uuid, text)',
     'public.admin_parikrama_set_on_boards(uuid, integer, boolean)',

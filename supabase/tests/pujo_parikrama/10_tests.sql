@@ -135,6 +135,13 @@ select public._check('boards never list people', (select count(*) = 0 from pg_pr
 select pg_temp.as_user(:'C');
 select public._check('removed person keeps own history', (select visited = 25 from public.parikrama_my_card(2027)));
 select pg_temp.as_user(:'A');
+select public._expect_error('non-admin cannot list pandals', 'select * from public.admin_parikrama_pandals(2027)', 'admin access');
+select pg_temp.as_user(:'ADM');
+select public._check('admin lists all 33 pandals with check-in counts', (select count(*) = 33 and sum(checkins) = 27 from public.admin_parikrama_pandals(2027)), (select count(*)::text || ' / ' || sum(checkins)::text from public.admin_parikrama_pandals(2027)));
+select public.admin_parikrama_save_pandal((select id from pd where k='p3'), 2027, 'Pandal Three', 'প্যান্ডেল তিন', 22.5160, 88.3500, false);
+select public._check('switched-off pandal still listed for admin', (select not active from public.admin_parikrama_pandals(2027) where name_en = 'Pandal Three'));
+select pg_temp.as_user(:'A');
+select public._check('switched-off pandal hidden from people', (select count(*) = 0 from public.parikrama_pandals_near(2027, 22.5160, 88.3500) where name_en = 'Pandal Three'));
 select public._expect_error('non-admin cannot list teams', 'select * from public.admin_parikrama_teams(2027)', 'admin access');
 
 -- 9. Outside the dates
@@ -142,7 +149,7 @@ select pg_temp.as_user(:'ADM');
 select public.admin_parikrama_set_dates(2027, date '2027-09-29', date '2027-10-05', date '2027-10-09');
 select pg_temp.as_user(:'A');
 select public._expect_error('check-in outside dates refused',
-  format($q$select * from public.parikrama_check_in(%L, 22.5160, 88.3500, 20)$q$, (select id from pd where k='p3')), 'Check-ins count from 5 Oct to 9 Oct 2027');
+  format($q$select * from public.parikrama_check_in(%L, 22.5240, 88.3500, 20)$q$, (select id from pd where k='p2')), 'Check-ins count from 5 Oct to 9 Oct 2027');
 reset role;
 
 -- 10. Account deletion

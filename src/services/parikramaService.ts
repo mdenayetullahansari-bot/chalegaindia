@@ -101,3 +101,78 @@ export async function getBoards(): Promise<BoardRow[]> {
   if (error) throw error;
   return ((data ?? []) as BoardRow[]).map((r) => ({ ...r, per_person: Number(r.per_person) }));
 }
+
+/* ------------------------------------------------------------------ */
+/* Admin                                                               */
+/* ------------------------------------------------------------------ */
+
+export type AdminPandal = {
+  id: string;
+  name_en: string;
+  name_bn: string;
+  ward_id: number;
+  lat: number;
+  lng: number;
+  active: boolean;
+  checkins: number;
+  updated_at: string;
+};
+
+export type AdminTeam = {
+  id: string;
+  name: string;
+  code: string;
+  status: 'pending' | 'approved' | 'hidden';
+  members: number;
+  created_at: string;
+};
+
+export async function adminListPandals(): Promise<AdminPandal[]> {
+  const { data, error } = await supabase.rpc('admin_parikrama_pandals', { p_year: PARIKRAMA_YEAR });
+  if (error) throw error;
+  return ((data ?? []) as AdminPandal[]).map((d) => ({ ...d, lat: Number(d.lat), lng: Number(d.lng) }));
+}
+
+/** Adds a pandal (id null) or updates one. The server sets the ward from the pin. */
+export async function adminSavePandal(
+  id: string | null,
+  nameEn: string,
+  nameBn: string,
+  lat: number,
+  lng: number,
+  active: boolean,
+): Promise<string> {
+  const { data, error } = await supabase.rpc('admin_parikrama_save_pandal', {
+    p_id: id,
+    p_year: PARIKRAMA_YEAR,
+    p_name_en: nameEn,
+    p_name_bn: nameBn,
+    p_lat: lat,
+    p_lng: lng,
+    p_active: active,
+  });
+  if (error) throw error;
+  return String(data);
+}
+
+export async function adminListTeams(): Promise<AdminTeam[]> {
+  const { data, error } = await supabase.rpc('admin_parikrama_teams', { p_year: PARIKRAMA_YEAR });
+  if (error) throw error;
+  return ((data ?? []) as AdminTeam[]).map((t) => ({ ...t, members: Number(t.members) || 0 }));
+}
+
+export async function adminSetTeamStatus(teamId: string, status: AdminTeam['status']): Promise<void> {
+  const { error } = await supabase.rpc('admin_parikrama_set_team_status', { p_team_id: teamId, p_status: status });
+  if (error) throw error;
+}
+
+/** Dates as YYYY-MM-DD. */
+export async function adminSetDates(joinsFrom: string, checkinsFrom: string, checkinsTo: string): Promise<void> {
+  const { error } = await supabase.rpc('admin_parikrama_set_dates', {
+    p_year: PARIKRAMA_YEAR,
+    p_joins_from: joinsFrom,
+    p_checkins_from: checkinsFrom,
+    p_checkins_to: checkinsTo,
+  });
+  if (error) throw error;
+}

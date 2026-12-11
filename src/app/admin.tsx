@@ -56,6 +56,9 @@ const buildSections = (w: AdminText): { title: string; items: { icon: IconName; 
       ...(FEATURES.communityEvents
         ? [{ icon: 'calendar' as IconName, tone: 'info' as Tone, title: w.items.events.title, sub: w.items.events.sub, path: '/admin-events' as Href }]
         : []),
+      ...(FEATURES.pujoParikrama
+        ? [{ icon: 'flower' as IconName, tone: 'streak' as Tone, title: w.items.parikrama.title, sub: w.items.parikrama.sub, path: '/admin-parikrama' as Href }]
+        : []),
     ],
   },
   {
