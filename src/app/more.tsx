@@ -275,6 +275,16 @@ export default function MoreScreen() {
             onPress={() => goTo('/skills')}
           />
         ) : null}
+        {FEATURES.pujoParikrama ? (
+          <ListRow
+            divider
+            icon="flower"
+            tone="streak"
+            title={t.parikrama.title}
+            subtitle={t.parikrama.moreSub}
+            onPress={() => goTo('/parikrama')}
+          />
+        ) : null}
         <ListRow
           divider
           icon="map"

@@ -16,6 +16,7 @@
  * - communityChallenges → supabase/migrations/20261204120000_community_challenges.sql
  * - accountDeletion  → supabase/migrations/20261205090000_account_deletion.sql
  * - communityEvents  → supabase/migrations/20261204140000_community_events.sql
+ * - pujoParikrama    → supabase/migrations/20261211120000_pujo_parikrama.sql (draft, not applied)
  *
  * While a switch is off, its entry points are hidden and its screens show a
  * "not available yet" state instead of calling the database.
@@ -88,6 +89,8 @@ export const FEATURES = {
   communityEvents: true,
   /** "Delete my account" in More (Milestone 8). Its migration is applied in production (2026-12-04). */
   accountDeletion: true,
+  /** Pujo Parikrama: Durga Puja walking challenge. Off until its migration is reviewed and applied (planned July 2027). */
+  pujoParikrama: false,
 } as const;
 
 export type FeatureName = keyof typeof FEATURES;
