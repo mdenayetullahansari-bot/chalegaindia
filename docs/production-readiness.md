@@ -100,12 +100,25 @@ found, why it matters, and what fixes it. Items are in the order to fix them.
 
 ### Waiting on a person before a store release
 
-1. **Who runs the app and who answers complaints.** Fill in `LEGAL_CONTACT.operator` and `LEGAL_CONTACT.grievanceOfficer` in `src/lib/legal.ts`. India's IT Rules ask for a named Grievance Officer because people post in the app (walk groups, bazaar prices, skills, events).
+1. **Who runs the app and who answers complaints.** **Done (2026-12-11, #161):** operator and Grievance Officer are Enayet Ansari (`LEGAL_CONTACT` in `src/lib/legal.ts`).
 2. **A lawyer** checks the policy and terms, the Grievance Officer duties, and the Bengali and Hindi translations (review sheet, "Legal (lawyer)" tab). Then set `LEGAL_TRANSLATIONS_APPROVED = true`.
 3. **Native speakers** check the Bengali and Hindi in the review sheet, starting with rows marked safety, clinician or fact check.
 4. **A clinician** reviews item 10's files.
 5. **Play Console:** the background-location declaration and video (item 4), and the Data safety form (item 7).
 6. **Supabase:** the plan, backups and Auth settings (item 14). Leaked-password protection needs the Pro plan. (Advisors are done: see below.)
+
+### Also needed before a public launch
+
+The list above is what the audit found in the code. A launch also needs these:
+
+1. **Test on real phones.** Make a release build and use every screen on an ordinary Android phone: in Bengali, on slow mobile data, with location and notifications on. Type checks and database tests cannot find layout bugs, permission problems or crashes on a device.
+2. **Closed test on Google Play.** A personal developer account created after 13 November 2023 must run a closed test with at least 12 testers who stay opted in for 14 days in a row before it can apply for production. Reviewers also look at whether testers used the app. Organization accounts are exempt. This can double as step 1: friends and family in two or three wards.
+3. **Store listing:** screenshots, English and Bengali descriptions, feature graphic, the content rating questionnaire, target audience, and the other App content declarations (expect questions about the health features).
+4. **Payments.** If the shop or pay-it-forward takes real money: confirm the live payment keys are set, then make one small real payment and refund it, end to end.
+5. **People to run it.** Someone answers grievance emails on time, processes orders, and moderates posts in walk groups, bazaar prices and skills.
+6. **Crash reporting.** Decide whether to add a remote crash reporter (for example Sentry). Without one, crashes on people's phones go unseen; with one, device data goes to a third party, which the privacy policy and Data safety form must then say.
+
+Suggested order: soft launch to the closed test in two or three wards, fix what comes up, then open to everyone.
 
 ### Built and waiting for their season (draft pull requests)
 
