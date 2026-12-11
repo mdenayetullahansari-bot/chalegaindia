@@ -275,6 +275,16 @@ export default function MoreScreen() {
             onPress={() => goTo('/skills')}
           />
         ) : null}
+        {FEATURES.wetStreets ? (
+          <ListRow
+            divider
+            icon="water"
+            tone="info"
+            title={t.wetStreets.title}
+            subtitle={t.wetStreets.moreSub}
+            onPress={() => goTo('/wet-streets')}
+          />
+        ) : null}
         {FEATURES.walkGroups ? (
           <ListRow
             divider
