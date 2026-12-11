@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pedometer } from 'expo-sensors';
-import { Alert, Linking, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Linking, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -51,8 +51,8 @@ const WALK_MISSION_POINTS = 40;
 const WALK_MISSION_GOAL = 4000;
 const GOAL_OPTIONS = [4000, 6000, 8000, 10000];
 const WALKING_DATA_KEY = 'chalega_walking_data';
-/** How often the points balance refreshes while this screen is focused. */
-const POINTS_REFRESH_MS = 15000;
+/** How often the points balance refreshes while this screen is focused (was 15 s; once a minute saves data). */
+const POINTS_REFRESH_MS = 60000;
 
 type DayData = {
   key: string;
@@ -320,7 +320,9 @@ export default function WalkingScreen() {
       };
 
       refreshPoints();
-      const interval = setInterval(refreshPoints, POINTS_REFRESH_MS);
+      const interval = setInterval(() => {
+        if (AppState.currentState === 'active') refreshPoints();
+      }, POINTS_REFRESH_MS);
       return () => clearInterval(interval);
     }, []),
   );
