@@ -11,6 +11,8 @@
  * and LAST_UPDATED in the same change.
  */
 
+import { privacySectionsBn, privacySectionsHi, termsSectionsBn, termsSectionsHi } from './legalTranslations';
+
 /**
  * Who runs the app and how to reach them. Both must be filled in before a
  * store release: the stores and India's DPDP Act require a contact for
@@ -27,6 +29,18 @@ export const LEGAL_CONTACT = {
 
 export const LAST_UPDATED = '6 December 2026';
 
+/**
+ * Bengali and Hindi versions (src/lib/legalTranslations.ts) are shown only
+ * once a lawyer has checked them against the English. Until then every
+ * language shows the English text with a note that it applies.
+ */
+export const LEGAL_TRANSLATIONS_APPROVED = false;
+
+export type LegalLanguage = 'en' | 'bn' | 'hi';
+
+/** Whether this language shows a translation (true) or the English text (false). */
+export const showsTranslation = (language: LegalLanguage) => language !== 'en' && LEGAL_TRANSLATIONS_APPROVED;
+
 export const PRIVACY_URL = 'https://chalegaindia.vercel.app/privacy';
 export const TERMS_URL = 'https://chalegaindia.vercel.app/terms';
 
@@ -36,10 +50,12 @@ export type LegalSection = {
   body: string[];
 };
 
+const who = () => ({ operator: LEGAL_CONTACT.operator || null, email: LEGAL_CONTACT.email || null });
 const operator = () => LEGAL_CONTACT.operator || 'the Chalega Kolkata team';
 const email = () => LEGAL_CONTACT.email || 'the contact email shown in the app';
 
-export function privacySections(): LegalSection[] {
+export function privacySections(language: LegalLanguage = 'en'): LegalSection[] {
+  if (showsTranslation(language)) return language === 'bn' ? privacySectionsBn(who()) : privacySectionsHi(who());
   return [
     {
       title: 'Who we are',
@@ -152,7 +168,8 @@ export function privacySections(): LegalSection[] {
   ];
 }
 
-export function termsSections(): LegalSection[] {
+export function termsSections(language: LegalLanguage = 'en'): LegalSection[] {
+  if (showsTranslation(language)) return language === 'bn' ? termsSectionsBn(who()) : termsSectionsHi(who());
   return [
     {
       title: 'About these terms',
