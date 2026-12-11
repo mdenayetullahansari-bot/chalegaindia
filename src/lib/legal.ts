@@ -11,6 +11,8 @@
  * and LAST_UPDATED in the same change.
  */
 
+import { privacySectionsBn, privacySectionsHi, termsSectionsBn, termsSectionsHi } from './legalTranslations';
+
 /**
  * Who runs the app and how to reach them. Both must be filled in before a
  * store release: the stores and India's DPDP Act require a contact for
@@ -18,14 +20,39 @@
  */
 export const LEGAL_CONTACT = {
   /** The person or business that runs Chalega Kolkata. */
-  operator: '',
+  operator: 'Enayet Ansari',
   /** Email for privacy questions, deletion requests and complaints. */
   email: 'chalegakolkata@gmail.com',
   /** WhatsApp support number with country code, digits only (empty hides it). */
   whatsapp: '919836448469',
+  /**
+   * Grievance Officer under India's IT Rules, 2021: the person who answers
+   * complaints about content people post in the app (walk groups, bazaar
+   * prices, skills, events). Name and contact must be published before a
+   * store release; a lawyer should confirm the duties.
+   */
+  grievanceOfficer: {
+    name: 'Enayet Ansari',
+    /** Empty uses the contact email above. */
+    email: 'mdenayetullahansari@gmail.com',
+    /** Optional, with country code. */
+    phone: '',
+  },
 };
 
-export const LAST_UPDATED = '6 December 2026';
+export const LAST_UPDATED = '11 December 2026';
+
+/**
+ * Bengali and Hindi versions (src/lib/legalTranslations.ts) are shown only
+ * once a lawyer has checked them against the English. Until then every
+ * language shows the English text with a note that it applies.
+ */
+export const LEGAL_TRANSLATIONS_APPROVED = false;
+
+export type LegalLanguage = 'en' | 'bn' | 'hi';
+
+/** Whether this language shows a translation (true) or the English text (false). */
+export const showsTranslation = (language: LegalLanguage) => language !== 'en' && LEGAL_TRANSLATIONS_APPROVED;
 
 export const PRIVACY_URL = 'https://chalegaindia.vercel.app/privacy';
 export const TERMS_URL = 'https://chalegaindia.vercel.app/terms';
@@ -36,10 +63,34 @@ export type LegalSection = {
   body: string[];
 };
 
+const grievance = () => ({
+  name: LEGAL_CONTACT.grievanceOfficer.name || null,
+  email: LEGAL_CONTACT.grievanceOfficer.email || LEGAL_CONTACT.email || null,
+  phone: LEGAL_CONTACT.grievanceOfficer.phone || null,
+});
+const who = () => ({ operator: LEGAL_CONTACT.operator || null, email: LEGAL_CONTACT.email || null, grievance: grievance() });
+
+/** Complaints section, shared by the privacy policy and the terms (English). */
+function grievanceSectionEn(): LegalSection {
+  const g = grievance();
+  const reach = [g.email, g.phone].filter(Boolean).join(' or ') || 'the contact email shown in the app';
+  return {
+    title: 'Complaints and Grievance Officer',
+    body: [
+      g.name
+        ? `Our Grievance Officer is ${g.name}. You can reach them at ${reach}.`
+        : `For complaints, contact our Grievance Officer at ${reach}.`,
+      '• We acknowledge a complaint within 24 hours and resolve it within 15 days.',
+      '• If you ask us to remove something posted in the app because it breaks the law or our rules, for example because it invades someone’s privacy, impersonates someone or is obscene, we act within 72 hours.',
+      '• If you are not satisfied with the Grievance Officer’s decision, you can appeal to the Grievance Appellate Committee within 30 days.',
+    ],
+  };
+}
 const operator = () => LEGAL_CONTACT.operator || 'the Chalega Kolkata team';
 const email = () => LEGAL_CONTACT.email || 'the contact email shown in the app';
 
-export function privacySections(): LegalSection[] {
+export function privacySections(language: LegalLanguage = 'en'): LegalSection[] {
+  if (showsTranslation(language)) return language === 'bn' ? privacySectionsBn(who()) : privacySectionsHi(who());
   return [
     {
       title: 'Who we are',
@@ -143,6 +194,7 @@ export function privacySections(): LegalSection[] {
         'Data is sent over encrypted connections. Each person can reach only their own records, and staff access is limited to admins who need it. No system is perfectly secure. If a breach affects you, we will tell you and the Data Protection Board as the law requires.',
       ],
     },
+    grievanceSectionEn(),
     {
       title: 'Changes to this policy',
       body: [
@@ -152,12 +204,13 @@ export function privacySections(): LegalSection[] {
   ];
 }
 
-export function termsSections(): LegalSection[] {
+export function termsSections(language: LegalLanguage = 'en'): LegalSection[] {
+  if (showsTranslation(language)) return language === 'bn' ? termsSectionsBn(who()) : termsSectionsHi(who());
   return [
     {
       title: 'About these terms',
       body: [
-        `These terms are an agreement between you and ${operator()}, who run Chalega Kolkata. By creating an account or using the app, you agree to them and to our privacy policy.`,
+        `These terms are an agreement between you and the operator of Chalega Kolkata, ${operator()}. By creating an account or using the app, you agree to them and to our privacy policy.`,
         'You must be 18 or older to create an account.',
       ],
     },
@@ -239,6 +292,7 @@ export function termsSections(): LegalSection[] {
         `These terms are governed by the laws of India, and the courts in Kolkata have jurisdiction. Please contact us first at ${email()}. We will try to resolve the problem with you.`,
       ],
     },
+    grievanceSectionEn(),
     {
       title: 'Changes to these terms',
       body: [

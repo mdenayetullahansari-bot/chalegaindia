@@ -1993,6 +1993,8 @@ export const en = {
     lastUpdated: (date: string): string => `Last updated ${date}`,
     /** Shown above the policy in other languages. Empty in English, so nothing shows. */
     englishOnly: '',
+    /** Shown above a checked translation. Empty in English, so nothing shows. */
+    translationNote: '',
   },
   entally: {
     title: 'Entally',
