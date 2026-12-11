@@ -13,6 +13,7 @@ import { keepWalkNudgesFresh } from '@/lib/walkNudges';
 import { stepStreakFromRows } from '@/lib/stepStreak';
 import { syncDailySteps } from '@/services/dailyStepsService';
 import { AajKolkataCard } from '@/components/home/AajKolkataCard';
+import { FestivalCard } from '@/components/home/FestivalCard';
 import { FEATURES } from '@/lib/features';
 import {
   AppText,
@@ -429,6 +430,9 @@ export default function HomeScreen() {
 
           {/* Weather, best time to walk, thought for the day */}
           <AajKolkataCard />
+
+          {/* The next Kolkata festival, from two weeks before it */}
+          <FestivalCard />
 
           {/* Today at a glance */}
           <View style={styles.statRow}>
