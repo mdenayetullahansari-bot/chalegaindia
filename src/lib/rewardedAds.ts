@@ -24,8 +24,15 @@ export type RewardedAdController = {
   ) => () => void;
 };
 
+/*
+ * Google's test ads in development and in the closed-test build (eas.json
+ * profile "closed-test"), so testers watching ads can't count as invalid
+ * traffic on the real AdMob account. Only the production build shows real ads.
+ */
+const USE_TEST_ADS = __DEV__ || process.env.EXPO_PUBLIC_TEST_ADS === '1';
+
 const REWARDED_AD_UNIT_ID =
-  __DEV__ || Platform.OS === 'web'
+  USE_TEST_ADS || Platform.OS === 'web'
     ? TestIds.REWARDED
     : Platform.OS === 'ios'
       ? 'ca-app-pub-7471260232247954/1235093912'
