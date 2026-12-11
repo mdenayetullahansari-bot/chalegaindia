@@ -197,6 +197,8 @@ type RadioOptionProps = {
   selected: boolean;
   onPress: () => void;
   disabled?: boolean;
+  /** Keep 0–9 in the title and description even with Bengali digits on. */
+  latinDigits?: boolean;
 };
 
 export function RadioOption({
@@ -206,6 +208,7 @@ export function RadioOption({
   selected,
   onPress,
   disabled = false,
+  latinDigits,
 }: RadioOptionProps) {
   return (
     <Pressable
@@ -228,9 +231,11 @@ export function RadioOption({
         </View>
       ) : null}
       <View style={styles.flex}>
-        <AppText variant="bodyStrong">{title}</AppText>
+        <AppText variant="bodyStrong" latinDigits={latinDigits}>
+          {title}
+        </AppText>
         {description ? (
-          <AppText variant="caption" tone="muted">
+          <AppText variant="caption" tone="muted" latinDigits={latinDigits}>
             {description}
           </AppText>
         ) : null}

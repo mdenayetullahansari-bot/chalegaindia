@@ -39,6 +39,7 @@ import { restoreAllReminders } from '@/lib/reminders';
 import { listenForNotificationTaps, registerPushIfAllowed } from '@/lib/pushNotifications';
 import { BRAND } from '@/lib/brand';
 import { hydrateLanguage, useT } from '@/lib/i18n';
+import { hydrateNumerals } from '@/lib/i18n/numerals';
 import { colors } from '@/ui/tokens';
 
 // A screen that crashes while drawing shows this instead of a blank screen.
@@ -93,6 +94,7 @@ export default function RootLayout() {
         supabase.auth.getSession(),
         hydrateGuestMode(),
         hydrateLanguage(),
+        hydrateNumerals(),
       ]);
 
       if (error) {
