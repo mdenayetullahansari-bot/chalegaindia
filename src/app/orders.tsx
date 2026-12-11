@@ -8,7 +8,6 @@ import {
   SafeAreaView,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -16,6 +15,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { isPifGiftOrder } from '@/services/pifGiftService';
 import { getStrings, useT } from '@/lib/i18n';
+import { DigitText as Text } from '@/ui/DigitText';
 
 type OrderProduct = {
   id: string;
@@ -418,7 +418,7 @@ export default function OrdersScreen() {
                       {w.orderNumber}
                     </Text>
 
-                    <Text style={styles.orderNumber}>
+                    <Text style={styles.orderNumber} latinDigits>
                       {orderId}
                     </Text>
 
@@ -449,7 +449,7 @@ export default function OrdersScreen() {
                 </Text>
 
                 {phone ? (
-                  <Text style={styles.phone}>
+                  <Text style={styles.phone} latinDigits>
                     📱 {phone}
                   </Text>
                 ) : null}
