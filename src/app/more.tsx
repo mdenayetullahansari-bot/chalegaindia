@@ -275,6 +275,14 @@ export default function MoreScreen() {
             onPress={() => goTo('/skills')}
           />
         ) : null}
+        <ListRow
+          divider
+          icon="map"
+          tone="primary"
+          title={t.trails.title}
+          subtitle={t.trails.moreSub}
+          onPress={() => goTo('/heritage-trails')}
+        />
         {FEATURES.walkGroups ? (
           <ListRow
             divider
