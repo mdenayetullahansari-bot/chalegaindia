@@ -20,7 +20,7 @@ import { privacySectionsBn, privacySectionsHi, termsSectionsBn, termsSectionsHi 
  */
 export const LEGAL_CONTACT = {
   /** The person or business that runs Chalega Kolkata. */
-  operator: '',
+  operator: 'Enayet Ansari',
   /** Email for privacy questions, deletion requests and complaints. */
   email: 'chalegakolkata@gmail.com',
   /** WhatsApp support number with country code, digits only (empty hides it). */
@@ -32,9 +32,9 @@ export const LEGAL_CONTACT = {
    * store release; a lawyer should confirm the duties.
    */
   grievanceOfficer: {
-    name: '',
+    name: 'Enayet Ansari',
     /** Empty uses the contact email above. */
-    email: '',
+    email: 'mdenayetullahansari@gmail.com',
     /** Optional, with country code. */
     phone: '',
   },
@@ -210,7 +210,7 @@ export function termsSections(language: LegalLanguage = 'en'): LegalSection[] {
     {
       title: 'About these terms',
       body: [
-        `These terms are an agreement between you and ${operator()}, who run Chalega Kolkata. By creating an account or using the app, you agree to them and to our privacy policy.`,
+        `These terms are an agreement between you and the operator of Chalega Kolkata, ${operator()}. By creating an account or using the app, you agree to them and to our privacy policy.`,
         'You must be 18 or older to create an account.',
       ],
     },
