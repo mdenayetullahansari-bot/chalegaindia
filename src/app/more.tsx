@@ -283,6 +283,16 @@ export default function MoreScreen() {
           subtitle={t.trails.moreSub}
           onPress={() => goTo('/heritage-trails')}
         />
+        {FEATURES.wetStreets ? (
+          <ListRow
+            divider
+            icon="water"
+            tone="info"
+            title={t.wetStreets.title}
+            subtitle={t.wetStreets.moreSub}
+            onPress={() => goTo('/wet-streets')}
+          />
+        ) : null}
         {FEATURES.walkGroups ? (
           <ListRow
             divider
