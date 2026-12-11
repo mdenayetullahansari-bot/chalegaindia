@@ -33,7 +33,7 @@ found, why it matters, and what fixes it. Items are in the order to fix them.
      - No storage bucket is public.
      - Nothing blocks deleting an account (check 7).
    - Same day: `update_order_status` now refuses to change a cancelled order (`20261208090000_order_status_cancelled_guard.sql`, applied and checked live).
-   - Still to do: Supabase → Advisors → Security.
+   - **Supabase Advisors run on 2026-12-11 (security and performance):** nothing that lets one person reach another's data. Details below, under "Supabase Advisors, 2026-12-11".
 4. **Background location disclosure.**
    - Delivery partners are asked for background location with no explanation screen first (`src/services/deliveryLocation.ts`).
    - Google Play requires a prominent in-app disclosure before that request, plus a declaration form with a video.
@@ -105,7 +105,7 @@ found, why it matters, and what fixes it. Items are in the order to fix them.
 3. **Native speakers** check the Bengali and Hindi in the review sheet, starting with rows marked safety, clinician or fact check.
 4. **A clinician** reviews item 10's files.
 5. **Play Console:** the background-location declaration and video (item 4), and the Data safety form (item 7).
-6. **Supabase:** Advisors → Security (item 3), and the plan, backups and Auth settings (item 14).
+6. **Supabase:** the plan, backups and Auth settings (item 14). Leaked-password protection needs the Pro plan. (Advisors are done: see below.)
 
 ### Built and waiting for their season (draft pull requests)
 
@@ -116,3 +116,21 @@ found, why it matters, and what fixes it. Items are in the order to fix them.
 ### Designed, not built
 
 - **Para Adda board**: a moderated ward noticeboard, after launch and after the Grievance Officer is named. Design: "Para Adda board: design" (Claude Doc).
+
+## Supabase Advisors, 2026-12-11
+
+Run against the live project (read only). Security: 230 findings in 4 kinds, all read. Performance: 91 findings in 5 kinds.
+
+| Finding | Count | Verdict |
+| --- | --- | --- |
+| RLS on, no policy | 28 tables | By design: these tables are reached only through `SECURITY DEFINER` functions, so no direct access is the intended result. |
+| Signed-in users can run `SECURITY DEFINER` functions | 146 functions | By design: they are the app's API. The 12 that look internal or staff-only (delivery batching, payouts, settlement, order status, kitchen reviews, mission and check-in rewards) were checked in the live database: each starts by refusing anyone who is not an order manager or admin, or works only on the caller's own rows. |
+| Policies that also apply to guests (anonymous sign-ins) | 55 tables | Expected: guests are signed in anonymously. Every policy listed limits rows to the person's own, or is read-only reference data (wards, missions, rewards, products). `cron.job` tables are Supabase's own. |
+| Leaked-password protection off | 1 | Turn on when the project moves to the Pro plan (it isn't offered on Free): Authentication → Providers → Email. |
+| `auth.uid()` re-evaluated per row in 9 policies | 9 | Performance only; matters at scale. Fix by writing `(select auth.uid())` in those policies (home kitchens, kitchen items and orders, ward prize distributions, garden certificates and lessons, competition participants). |
+| Foreign keys without an index | 7 | Performance only; add indexes when those tables grow (events, kitchen items and orders, ward competition winners and prize distributions). |
+| Duplicate index on `chalega_delivery_payouts` | 1 | `idx_delivery_payouts_partner` duplicates `idx_delivery_payouts_partner_status`; drop one. |
+| Unused indexes | 69 | Normal with little traffic so far; revisit after launch, don't drop now. |
+| More than one permissive policy per action | 5 tables | Performance only; fine at this size. |
+
+None of the performance items affects correctness; a single migration can fix the first three when traffic grows.
