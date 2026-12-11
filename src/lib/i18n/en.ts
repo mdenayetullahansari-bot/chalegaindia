@@ -14,6 +14,10 @@ export const en = {
     english: 'English',
     bengali: 'বাংলা (Bengali)',
     hindi: 'हिन्दी (Hindi)',
+    numbersTitle: 'Numbers',
+    numbersIntro: 'Show numbers in Bengali digits or in 0–9. Order numbers and codes stay in 0–9 so you can copy them.',
+    numbersBengali: 'Bengali digits (১২৩)',
+    numbersLatin: '0–9 (123)',
   },
   dates: {
     weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
