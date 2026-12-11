@@ -295,6 +295,14 @@ export default function MoreScreen() {
             onPress={() => goTo('/family-circle')}
           />
         ) : null}
+        <ListRow
+          divider
+          icon="sparkles"
+          tone="streak"
+          title={t.festivals.title}
+          subtitle={t.festivals.moreSub}
+          onPress={() => goTo('/festivals')}
+        />
         {FEATURES.communityEvents ? (
           <ListRow
             divider
