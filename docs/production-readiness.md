@@ -118,6 +118,8 @@ The list above is what the audit found in the code. A launch also needs these:
 5. **People to run it.** Someone answers grievance emails on time, processes orders, and moderates posts in walk groups, bazaar prices and skills.
 6. **Crash reporting.** Decide whether to add a remote crash reporter (for example Sentry). Without one, crashes on people's phones go unseen; with one, device data goes to a third party, which the privacy policy and Data safety form must then say.
 
+How to build and run the closed test: `docs/release-build.md`.
+
 Suggested order: soft launch to the closed test in two or three wards, fix what comes up, then open to everyone.
 
 ### Built and waiting for their season (draft pull requests)
