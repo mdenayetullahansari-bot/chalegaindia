@@ -201,7 +201,7 @@ export default function ResetPasswordScreen() {
       <Screen edges={['top', 'bottom']} contentStyle={styles.content}>
         <View style={styles.brandBlock}>
           <Image
-            source={require('../../assets/images/icon.png')}
+            source={require('../../assets/images/logo-216.png')}
             style={styles.logo}
             resizeMode="contain"
             accessibilityLabel="Chalega Kolkata"
