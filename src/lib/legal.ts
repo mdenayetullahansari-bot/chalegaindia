@@ -25,9 +25,22 @@ export const LEGAL_CONTACT = {
   email: 'chalegakolkata@gmail.com',
   /** WhatsApp support number with country code, digits only (empty hides it). */
   whatsapp: '919836448469',
+  /**
+   * Grievance Officer under India's IT Rules, 2021: the person who answers
+   * complaints about content people post in the app (walk groups, bazaar
+   * prices, skills, events). Name and contact must be published before a
+   * store release; a lawyer should confirm the duties.
+   */
+  grievanceOfficer: {
+    name: '',
+    /** Empty uses the contact email above. */
+    email: '',
+    /** Optional, with country code. */
+    phone: '',
+  },
 };
 
-export const LAST_UPDATED = '6 December 2026';
+export const LAST_UPDATED = '11 December 2026';
 
 /**
  * Bengali and Hindi versions (src/lib/legalTranslations.ts) are shown only
@@ -50,7 +63,29 @@ export type LegalSection = {
   body: string[];
 };
 
-const who = () => ({ operator: LEGAL_CONTACT.operator || null, email: LEGAL_CONTACT.email || null });
+const grievance = () => ({
+  name: LEGAL_CONTACT.grievanceOfficer.name || null,
+  email: LEGAL_CONTACT.grievanceOfficer.email || LEGAL_CONTACT.email || null,
+  phone: LEGAL_CONTACT.grievanceOfficer.phone || null,
+});
+const who = () => ({ operator: LEGAL_CONTACT.operator || null, email: LEGAL_CONTACT.email || null, grievance: grievance() });
+
+/** Complaints section, shared by the privacy policy and the terms (English). */
+function grievanceSectionEn(): LegalSection {
+  const g = grievance();
+  const reach = [g.email, g.phone].filter(Boolean).join(' or ') || 'the contact email shown in the app';
+  return {
+    title: 'Complaints and Grievance Officer',
+    body: [
+      g.name
+        ? `Our Grievance Officer is ${g.name}. You can reach them at ${reach}.`
+        : `For complaints, contact our Grievance Officer at ${reach}.`,
+      '• We acknowledge a complaint within 24 hours and resolve it within 15 days.',
+      '• If you ask us to remove something posted in the app because it breaks the law or our rules, for example because it invades someone’s privacy, impersonates someone or is obscene, we act within 72 hours.',
+      '• If you are not satisfied with the Grievance Officer’s decision, you can appeal to the Grievance Appellate Committee within 30 days.',
+    ],
+  };
+}
 const operator = () => LEGAL_CONTACT.operator || 'the Chalega Kolkata team';
 const email = () => LEGAL_CONTACT.email || 'the contact email shown in the app';
 
@@ -159,6 +194,7 @@ export function privacySections(language: LegalLanguage = 'en'): LegalSection[] 
         'Data is sent over encrypted connections. Each person can reach only their own records, and staff access is limited to admins who need it. No system is perfectly secure. If a breach affects you, we will tell you and the Data Protection Board as the law requires.',
       ],
     },
+    grievanceSectionEn(),
     {
       title: 'Changes to this policy',
       body: [
@@ -256,6 +292,7 @@ export function termsSections(language: LegalLanguage = 'en'): LegalSection[] {
         `These terms are governed by the laws of India, and the courts in Kolkata have jurisdiction. Please contact us first at ${email()}. We will try to resolve the problem with you.`,
       ],
     },
+    grievanceSectionEn(),
     {
       title: 'Changes to these terms',
       body: [

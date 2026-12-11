@@ -11,9 +11,44 @@
  */
 import type { LegalSection } from './legal';
 
-type Who = { operator: string | null; email: string | null };
+type Who = {
+  operator: string | null;
+  email: string | null;
+  grievance: { name: string | null; email: string | null; phone: string | null };
+};
 
-export function privacySectionsBn({ operator, email }: Who): LegalSection[] {
+function grievanceSectionBn({ grievance: g }: Who): LegalSection {
+  const reach = [g.email, g.phone].filter(Boolean).join(' বা ') || 'অ্যাপে দেখানো যোগাযোগের ইমেল';
+  return {
+    title: 'অভিযোগ আর অভিযোগ নিষ্পত্তি আধিকারিক',
+    body: [
+      g.name
+        ? `আমাদের অভিযোগ নিষ্পত্তি আধিকারিক (Grievance Officer) ${g.name}। তাঁর সঙ্গে যোগাযোগ করতে পারেন ${reach}-এ।`
+        : `অভিযোগের জন্য আমাদের অভিযোগ নিষ্পত্তি আধিকারিকের (Grievance Officer) সঙ্গে যোগাযোগ করুন ${reach}-এ।`,
+      '• অভিযোগ পাওয়ার 24 ঘণ্টার মধ্যে আমরা প্রাপ্তি স্বীকার করি আর 15 দিনের মধ্যে নিষ্পত্তি করি।',
+      '• অ্যাপে পোস্ট করা কিছু আইন বা আমাদের নিয়ম ভাঙছে বলে সরাতে বললে, যেমন কারও গোপনীয়তা লঙ্ঘন করছে, কাউকে নকল করছে বা অশ্লীল, আমরা 72 ঘণ্টার মধ্যে ব্যবস্থা নিই।',
+      '• অভিযোগ নিষ্পত্তি আধিকারিকের সিদ্ধান্তে সন্তুষ্ট না হলে 30 দিনের মধ্যে Grievance Appellate Committee-তে আবেদন করতে পারেন।',
+    ],
+  };
+}
+
+function grievanceSectionHi({ grievance: g }: Who): LegalSection {
+  const reach = [g.email, g.phone].filter(Boolean).join(' या ') || 'ऐप में दिखाया गया संपर्क ईमेल';
+  return {
+    title: 'शिकायतें और शिकायत अधिकारी',
+    body: [
+      g.name
+        ? `हमारे शिकायत अधिकारी (Grievance Officer) ${g.name} हैं। आप उनसे ${reach} पर संपर्क कर सकते हैं।`
+        : `शिकायतों के लिए हमारे शिकायत अधिकारी (Grievance Officer) से ${reach} पर संपर्क करें।`,
+      '• शिकायत मिलने के 24 घंटे के भीतर हम उसकी पावती देते हैं और 15 दिनों के भीतर उसका निपटारा करते हैं।',
+      '• अगर आप ऐप में पोस्ट की गई किसी चीज़ को इसलिए हटाने को कहें कि वह क़ानून या हमारे नियम तोड़ती है, जैसे किसी की निजता भंग करती है, किसी की नक़ल करती है या अश्लील है, तो हम 72 घंटे के भीतर कार्रवाई करते हैं।',
+      '• अगर आप शिकायत अधिकारी के फ़ैसले से संतुष्ट नहीं हैं, तो 30 दिनों के भीतर Grievance Appellate Committee में अपील कर सकते हैं।',
+    ],
+  };
+}
+
+export function privacySectionsBn(who: Who): LegalSection[] {
+  const { operator, email } = who;
   const op = operator || 'Chalega Kolkata টিম';
   const mail = email || 'অ্যাপে দেখানো যোগাযোগের ইমেল';
   return [
@@ -119,6 +154,7 @@ export function privacySectionsBn({ operator, email }: Who): LegalSection[] {
         'তথ্য এনক্রিপ্ট করা সংযোগে পাঠানো হয়। প্রত্যেকে শুধু নিজের রেকর্ড দেখতে পান, আর কর্মীদের মধ্যে শুধু যে অ্যাডমিনদের দরকার তাঁরাই দেখতে পান। কোনো ব্যবস্থাই পুরোপুরি নিরাপদ নয়। কোনো তথ্য ফাঁসে আপনি প্রভাবিত হলে, আইন অনুযায়ী আমরা আপনাকে আর ডেটা প্রোটেকশন বোর্ডকে জানাব।',
       ],
     },
+    grievanceSectionBn(who),
     {
       title: 'এই নীতিতে বদল',
       body: [
@@ -128,7 +164,8 @@ export function privacySectionsBn({ operator, email }: Who): LegalSection[] {
   ];
 }
 
-export function termsSectionsBn({ operator, email }: Who): LegalSection[] {
+export function termsSectionsBn(who: Who): LegalSection[] {
+  const { operator, email } = who;
   const op = operator || 'Chalega Kolkata টিম';
   const mail = email || 'অ্যাপে দেখানো যোগাযোগের ইমেল';
   return [
@@ -217,6 +254,7 @@ export function termsSectionsBn({ operator, email }: Who): LegalSection[] {
         `এই শর্তাবলি ভারতের আইন মেনে চলে, আর কলকাতার আদালতের এখতিয়ার থাকবে। আগে ${mail}-এ আমাদের সঙ্গে যোগাযোগ করুন। আমরা আপনার সঙ্গে মিলে সমস্যা মেটানোর চেষ্টা করব।`,
       ],
     },
+    grievanceSectionBn(who),
     {
       title: 'এই শর্তাবলিতে বদল',
       body: [
@@ -226,7 +264,8 @@ export function termsSectionsBn({ operator, email }: Who): LegalSection[] {
   ];
 }
 
-export function privacySectionsHi({ operator, email }: Who): LegalSection[] {
+export function privacySectionsHi(who: Who): LegalSection[] {
+  const { operator, email } = who;
   const op = operator || 'Chalega Kolkata टीम';
   const mail = email || 'ऐप में दिखाया गया संपर्क ईमेल';
   return [
@@ -332,6 +371,7 @@ export function privacySectionsHi({ operator, email }: Who): LegalSection[] {
         'जानकारी एन्क्रिप्टेड कनेक्शन पर भेजी जाती है। हर व्यक्ति सिर्फ़ अपने रिकॉर्ड तक पहुँच सकता है, और कर्मचारियों में सिर्फ़ उन्हीं एडमिनों की पहुँच है जिन्हें ज़रूरत है। कोई भी व्यवस्था पूरी तरह सुरक्षित नहीं होती। अगर किसी डेटा उल्लंघन का असर आप पर पड़ता है, तो क़ानून के अनुसार हम आपको और डेटा संरक्षण बोर्ड को बताएँगे।',
       ],
     },
+    grievanceSectionHi(who),
     {
       title: 'इस नीति में बदलाव',
       body: [
@@ -341,7 +381,8 @@ export function privacySectionsHi({ operator, email }: Who): LegalSection[] {
   ];
 }
 
-export function termsSectionsHi({ operator, email }: Who): LegalSection[] {
+export function termsSectionsHi(who: Who): LegalSection[] {
+  const { operator, email } = who;
   const op = operator || 'Chalega Kolkata टीम';
   const mail = email || 'ऐप में दिखाया गया संपर्क ईमेल';
   return [
@@ -430,6 +471,7 @@ export function termsSectionsHi({ operator, email }: Who): LegalSection[] {
         `ये शर्तें भारत के क़ानूनों के अधीन हैं, और कोलकाता की अदालतों का अधिकार क्षेत्र होगा। पहले ${mail} पर हमसे संपर्क करें। हम आपके साथ मिलकर समस्या सुलझाने की कोशिश करेंगे।`,
       ],
     },
+    grievanceSectionHi(who),
     {
       title: 'इन शर्तों में बदलाव',
       body: [

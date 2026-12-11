@@ -24,7 +24,7 @@ export function LegalDocument({
   translated?: boolean;
 }) {
   const w = useT().legal;
-  const missingContact = !LEGAL_CONTACT.operator || !LEGAL_CONTACT.email;
+  const missingContact = !LEGAL_CONTACT.operator || !LEGAL_CONTACT.email || !LEGAL_CONTACT.grievanceOfficer.name;
 
   return (
     <Screen
@@ -33,7 +33,7 @@ export function LegalDocument({
     >
       {missingContact && __DEV__ ? (
         <AppText variant="caption" tone="danger" style={styles.mb12}>
-          Developer note: fill in LEGAL_CONTACT in src/lib/legal.ts before release.
+          Developer note: fill in LEGAL_CONTACT (operator and grievance officer) in src/lib/legal.ts before release.
         </AppText>
       ) : null}
 
