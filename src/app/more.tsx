@@ -255,7 +255,7 @@ export default function MoreScreen() {
           subtitle={t.more.referSub}
           onPress={() => goTo('/referral')}
         />
-        {FEATURES.payItForward ? (
+        {FEATURES.payItForward && FEATURES.shopping ? (
           <ListRow
             divider
             icon="heart-circle"
@@ -273,6 +273,16 @@ export default function MoreScreen() {
             title={t.more.skills}
             subtitle={t.more.skillsSub}
             onPress={() => goTo('/skills')}
+          />
+        ) : null}
+        {FEATURES.bazaarPrices && !FEATURES.shopping ? (
+          <ListRow
+            divider
+            icon="pricetags"
+            tone="info"
+            title={t.more.bazaar}
+            subtitle={t.more.bazaarSub}
+            onPress={() => goTo('/bazaar-prices')}
           />
         ) : null}
         <ListRow
@@ -351,62 +361,68 @@ export default function MoreScreen() {
         />
       </Card>
 
-      <SectionHeader title={t.more.shoppingSection} />
-      <Card padded={false}>
-        <ListRow
-          icon="receipt"
-          tone="neutral"
-          title={t.more.orders}
-          subtitle={t.more.ordersSub}
-          onPress={() => goTo('/customer-orders')}
-        />
-        <ListRow
-          divider
-          icon="basket"
-          tone="primary"
-          title={t.more.market}
-          subtitle={t.more.marketSub}
-          onPress={() => goTo('/community-market')}
-        />
-        {FEATURES.bazaarPrices ? (
-          <ListRow
-            divider
-            icon="pricetags"
-            tone="info"
-            title={t.more.bazaar}
-            subtitle={t.more.bazaarSub}
-            onPress={() => goTo('/bazaar-prices')}
-          />
-        ) : null}
-        <ListRow
-          divider
-          icon="restaurant"
-          tone="points"
-          title={t.more.kitchens}
-          subtitle={t.more.kitchensSub}
-          onPress={() => goTo('/home-kitchens')}
-        />
-        <ListRow
-          divider
-          icon="bag-handle"
-          tone="primary"
-          title={t.more.healthShop}
-          subtitle={t.more.healthShopSub}
-          onPress={() => goTo('/shop')}
-        />
-      </Card>
+      {FEATURES.shopping ? (
+        <>
+          <SectionHeader title={t.more.shoppingSection} />
+          <Card padded={false}>
+            <ListRow
+              icon="receipt"
+              tone="neutral"
+              title={t.more.orders}
+              subtitle={t.more.ordersSub}
+              onPress={() => goTo('/customer-orders')}
+            />
+            <ListRow
+              divider
+              icon="basket"
+              tone="primary"
+              title={t.more.market}
+              subtitle={t.more.marketSub}
+              onPress={() => goTo('/community-market')}
+            />
+            {FEATURES.bazaarPrices ? (
+              <ListRow
+                divider
+                icon="pricetags"
+                tone="info"
+                title={t.more.bazaar}
+                subtitle={t.more.bazaarSub}
+                onPress={() => goTo('/bazaar-prices')}
+              />
+            ) : null}
+            <ListRow
+              divider
+              icon="restaurant"
+              tone="points"
+              title={t.more.kitchens}
+              subtitle={t.more.kitchensSub}
+              onPress={() => goTo('/home-kitchens')}
+            />
+            <ListRow
+              divider
+              icon="bag-handle"
+              tone="primary"
+              title={t.more.healthShop}
+              subtitle={t.more.healthShopSub}
+              onPress={() => goTo('/shop')}
+            />
+          </Card>
+        </>
+      ) : null}
 
       <SectionHeader title={t.more.earnSection} />
       <Card padded={false}>
+        {FEATURES.shopping ? (
+          <ListRow
+            icon="bicycle"
+            tone="success"
+            title={t.more.delivery}
+            subtitle={t.more.deliverySub}
+            onPress={() => goTo('/delivery-dashboard')}
+          />
+        ) : null}
         <ListRow
-          icon="bicycle"
-          tone="success"
-          title={t.more.delivery}
-          subtitle={t.more.deliverySub}
-          onPress={() => goTo('/delivery-dashboard')}
-        />
-        <ListRow
-          divider
+          divider={FEATURES.shopping}
           icon="business"
           tone="info"
           title={t.more.partnerships}
