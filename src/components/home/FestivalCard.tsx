@@ -7,7 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { FESTIVAL_ROUTES, festivalForHome, kolkataToday } from '@/lib/festivals';
+import { FESTIVAL_ROUTES, festivalAction, festivalForHome, kolkataToday } from '@/lib/festivals';
 import { useT } from '@/lib/i18n';
 import { festivalDates, festivalWhen } from '@/components/festivals/festivalText';
 import { AppText, Button, Card, StatusPill, colors, space } from '@/ui';
@@ -45,10 +45,10 @@ export function FestivalCard() {
         {t.festivals.tips[festival.key]}
       </AppText>
       <Button
-        label={t.festivals.actions[festival.action]}
+        label={t.festivals.actions[festivalAction(festival)]}
         variant="secondary"
         size="sm"
-        onPress={() => router.push(FESTIVAL_ROUTES[festival.action] as Href)}
+        onPress={() => router.push(FESTIVAL_ROUTES[festivalAction(festival)] as Href)}
         style={styles.mt12}
       />
     </Card>

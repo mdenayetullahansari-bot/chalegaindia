@@ -534,22 +534,26 @@ export default function HomeScreen() {
               subtitle={t.home.gardenSub}
               onPress={() => router.push('/garden')}
             />
-            <ListRow
-              divider
-              icon="basket"
-              tone="primary"
-              title={t.more.market}
-              subtitle={t.more.marketSub}
-              onPress={() => router.push('/community-market')}
-            />
-            <ListRow
-              divider
-              icon="restaurant"
-              tone="points"
-              title={t.more.kitchens}
-              subtitle={t.more.kitchensSub}
-              onPress={() => router.push('/home-kitchens')}
-            />
+            {FEATURES.shopping ? (
+              <>
+                <ListRow
+                  divider
+                  icon="basket"
+                  tone="primary"
+                  title={t.more.market}
+                  subtitle={t.more.marketSub}
+                  onPress={() => router.push('/community-market')}
+                />
+                <ListRow
+                  divider
+                  icon="restaurant"
+                  tone="points"
+                  title={t.more.kitchens}
+                  subtitle={t.more.kitchensSub}
+                  onPress={() => router.push('/home-kitchens')}
+                />
+              </>
+            ) : null}
             {FEATURES.wardSkills ? (
               <ListRow
                 divider
@@ -560,7 +564,7 @@ export default function HomeScreen() {
                 onPress={() => router.push('/skills')}
               />
             ) : null}
-            {FEATURES.payItForward ? (
+            {FEATURES.payItForward && FEATURES.shopping ? (
               <ListRow
                 divider
                 icon="heart-circle"
@@ -590,25 +594,29 @@ export default function HomeScreen() {
             />
           </Card>
 
-          {/* Shop */}
-          <SectionHeader title={t.home.shopSection} />
-          <Card padded={false}>
-            <ListRow
-              icon="bag-handle"
-              tone="primary"
-              title={t.more.healthShop}
-              subtitle={t.more.healthShopSub}
-              onPress={() => router.push('/shop')}
-            />
-            <ListRow
-              divider
-              icon="receipt"
-              tone="neutral"
-              title={t.more.orders}
-              subtitle={t.more.ordersSub}
-              onPress={() => router.push('/customer-orders')}
-            />
-          </Card>
+          {FEATURES.shopping ? (
+            <>
+            {/* Shop */}
+            <SectionHeader title={t.home.shopSection} />
+            <Card padded={false}>
+              <ListRow
+                icon="bag-handle"
+                tone="primary"
+                title={t.more.healthShop}
+                subtitle={t.more.healthShopSub}
+                onPress={() => router.push('/shop')}
+              />
+              <ListRow
+                divider
+                icon="receipt"
+                tone="neutral"
+                title={t.more.orders}
+                subtitle={t.more.ordersSub}
+                onPress={() => router.push('/customer-orders')}
+              />
+            </Card>
+            </>
+          ) : null}
 
           <AppText variant="caption" tone="subtle" align="center" style={styles.footer}>
             {t.home.footer}

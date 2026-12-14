@@ -41,6 +41,7 @@ import { BRAND } from '@/lib/brand';
 import { hydrateLanguage, useT } from '@/lib/i18n';
 import { hydrateNumerals } from '@/lib/i18n/numerals';
 import { colors } from '@/ui/tokens';
+import { FEATURES, isShoppingRoute } from '@/lib/features';
 
 // A screen that crashes while drawing shows this instead of a blank screen.
 export { CrashScreen as ErrorBoundary } from '@/components/CrashScreen';
@@ -229,6 +230,12 @@ export default function RootLayout() {
     );
   }
 
+  // Shopping is switched off for the test: send old links and notification
+  // taps for shop screens to Home.
+  if (isShoppingRoute(pathname)) {
+    return <Redirect href="/" />;
+  }
+
   const isMainTab =
     pathname === '/' ||
     pathname === '/walking' ||
@@ -329,9 +336,10 @@ export default function RootLayout() {
         name="shop"
         options={{
           title: t.tabs.shop,
+          href: FEATURES.shopping ? undefined : null,
 
           tabBarIcon: tabIcon('bag-handle', 'bag-handle-outline'),
-          tabBarItemStyle: { display: 'flex' },
+          tabBarItemStyle: { display: FEATURES.shopping ? 'flex' : 'none' },
         }}
       />
 
