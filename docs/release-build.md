@@ -7,11 +7,11 @@ How to build the Android app for testers and for the public. Builds run on EAS (
 | Profile | What it makes | Ads | Used for |
 |---|---|---|---|
 | `development` | APK with the dev client | Test ads | Your own phone while coding |
-| `preview` | Release APK | Real ads | Quick install on a phone without Play |
+| `preview` | Release APK | **Google's test ads** | Sharing the app file directly with testers, without Play |
 | `closed-test` | App bundle (.aab) | **Google's test ads** | Play closed test (12 testers, 14 days) |
 | `production` | App bundle (.aab) | Real ads | Public release on Play |
 
-The closed-test build shows test ads so friends and family watching ads can't count as invalid traffic on the AdMob account. Points from ads still work, so testers can try the Rewards screen. The public release must be built again with `production`.
+The preview and closed-test builds show test ads so friends and family watching ads can't count as invalid traffic on the AdMob account. Points from ads still work, so testers can try the Rewards screen. The public release must be built again with `production`.
 
 Both store profiles use the EAS `production` environment. Before the first build, check it holds `GOOGLE_SERVICES_JSON` (the Firebase file for push notifications): expo.dev → project → Environment variables. Version codes go up by one on every build (`autoIncrement`, stored on EAS).
 
