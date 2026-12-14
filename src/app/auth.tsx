@@ -646,7 +646,7 @@ export default function AuthScreen() {
   const brandBlock = (title: string, subtitle: string) => (
     <View style={styles.brandBlock}>
       <Image
-        source={require('../../assets/images/icon.png')}
+        source={require('../../assets/images/logo-216.png')}
         style={styles.logo}
         resizeMode="contain"
         accessibilityIgnoresInvertColors

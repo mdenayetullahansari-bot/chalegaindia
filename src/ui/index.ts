@@ -15,3 +15,4 @@ export { LoadingState, EmptyState, ErrorState, Skeleton } from './States';
 export { TextField, QuantityStepper, RadioOption } from './Form';
 export { Timeline } from './Timeline';
 export type { TimelineStep, TimelineStepState } from './Timeline';
+export { DigitText } from './DigitText';

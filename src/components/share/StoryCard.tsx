@@ -6,11 +6,12 @@
  * Font scaling is off so the card always fits its fixed size.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { STORY_BOTTOM_COLOR, STORY_CARD, STORY_TOP_COLOR } from '@/lib/storyShare';
 import { palette } from '@/ui';
+import { DigitText as Text } from '@/ui/DigitText';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 

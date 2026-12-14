@@ -3,6 +3,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 
 import { LEGAL_CONTACT } from '@/lib/legal';
+import { FEATURES } from '@/lib/features';
 import { useT } from '@/lib/i18n';
 import {
   listMyIssues,
@@ -33,24 +34,26 @@ export default function HelpScreen() {
 
   return (
     <Screen edges={['top', 'bottom']} header={<ScreenHeader title={t.help.title} fallbackHref="/more" />}>
-      <Card>
-        <View style={styles.row}>
-          <IconBadge name="receipt" tone="primary" />
-          <View style={styles.flex}>
-            <AppText variant="bodyStrong">{t.help.orderProblem}</AppText>
-            <AppText variant="caption" tone="muted">
-              {t.help.orderProblemBody}
-            </AppText>
+      {FEATURES.shopping ? (
+        <Card>
+          <View style={styles.row}>
+            <IconBadge name="receipt" tone="primary" />
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong">{t.help.orderProblem}</AppText>
+              <AppText variant="caption" tone="muted">
+                {t.help.orderProblemBody}
+              </AppText>
+            </View>
           </View>
-        </View>
-        <Button
-          label={t.help.goToOrders}
-          variant="secondary"
-          fullWidth
-          onPress={() => router.push('/customer-orders')}
-          style={styles.mt}
-        />
-      </Card>
+          <Button
+            label={t.help.goToOrders}
+            variant="secondary"
+            fullWidth
+            onPress={() => router.push('/customer-orders')}
+            style={styles.mt}
+          />
+        </Card>
+      ) : null}
 
       {emailUrl || whatsAppUrl ? (
         <Card style={styles.mt}>
@@ -86,33 +89,37 @@ export default function HelpScreen() {
         </Card>
       ) : null}
 
-      <SectionHeader title={t.help.reported} />
-      {issues === null ? (
-        <LoadingState />
-      ) : issues.length === 0 ? (
-        <Card variant="muted">
-          <AppText variant="caption" tone="muted">
-            {t.help.noneReported}
-          </AppText>
-        </Card>
-      ) : (
-        <Card padded={false}>
-          {issues.map((issue, index) => (
-            <ListRow
-              key={issue.id}
-              divider={index > 0}
-              icon="chatbubble-ellipses"
-              tone={STATUS_TONE[issue.status]}
-              title={t.issue.reasons[issue.reason]?.title ?? t.issue.problem}
-              subtitle={issue.staff_note ? `${issue.order_id} · ${issue.staff_note}` : issue.order_id}
-              trailing={<StatusPill label={t.issue.status[issue.status]} tone={STATUS_TONE[issue.status]} />}
-              onPress={() =>
-                router.push({ pathname: '/track-order', params: { orderId: issue.order_id } })
-              }
-            />
-          ))}
-        </Card>
-      )}
+      {FEATURES.shopping ? (
+        <>
+          <SectionHeader title={t.help.reported} />
+          {issues === null ? (
+            <LoadingState />
+          ) : issues.length === 0 ? (
+            <Card variant="muted">
+              <AppText variant="caption" tone="muted">
+                {t.help.noneReported}
+              </AppText>
+            </Card>
+          ) : (
+            <Card padded={false}>
+              {issues.map((issue, index) => (
+                <ListRow
+                  key={issue.id}
+                  divider={index > 0}
+                  icon="chatbubble-ellipses"
+                  tone={STATUS_TONE[issue.status]}
+                  title={t.issue.reasons[issue.reason]?.title ?? t.issue.problem}
+                  subtitle={issue.staff_note ? `${issue.order_id} · ${issue.staff_note}` : issue.order_id}
+                  trailing={<StatusPill label={t.issue.status[issue.status]} tone={STATUS_TONE[issue.status]} />}
+                  onPress={() =>
+                    router.push({ pathname: '/track-order', params: { orderId: issue.order_id } })
+                  }
+                />
+              ))}
+            </Card>
+          )}
+        </>
+      ) : null}
     </Screen>
   );
 }

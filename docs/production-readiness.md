@@ -33,7 +33,7 @@ found, why it matters, and what fixes it. Items are in the order to fix them.
      - No storage bucket is public.
      - Nothing blocks deleting an account (check 7).
    - Same day: `update_order_status` now refuses to change a cancelled order (`20261208090000_order_status_cancelled_guard.sql`, applied and checked live).
-   - Still to do: Supabase → Advisors → Security.
+   - **Supabase Advisors run on 2026-12-11 (security and performance):** nothing that lets one person reach another's data. Details below, under "Supabase Advisors, 2026-12-11".
 4. **Background location disclosure.**
    - Delivery partners are asked for background location with no explanation screen first (`src/services/deliveryLocation.ts`).
    - Google Play requires a prominent in-app disclosure before that request, plus a declaration form with a video.
@@ -88,3 +88,64 @@ found, why it matters, and what fixes it. Items are in the order to fix them.
 3. Delete my account (item 1), designed after check 7's results.
 4. Background location disclosure (item 4) and the crash screen (item 5).
 5. Ads, logging, alarms and lint (items 7, 11–13).
+
+## Status on 2026-12-11
+
+### Shipped to `main` since the audit
+
+- Bengali and Hindi across the whole app (#145–#150), with a review sheet of 1,349 strings for a native speaker (safety, health and legal text marked).
+- Bengali numerals as a choice in More → Language (#158), now also on the orders screen and the story card. Order numbers, codes, phone numbers and anything `selectable` keep 0–9.
+- Festival calendar: a Home card from two weeks before each festival, and More → Festivals (#158). Dates for 2027 come from the West Bengal holiday notification of 3 December 2026; add 2028's each December in `src/lib/festivals.ts`.
+- Heritage walks: four self-guided trails, no location and no points (#158).
+
+### Waiting on a person before a store release
+
+1. **Who runs the app and who answers complaints.** **Done (2026-12-11, #161):** operator and Grievance Officer are Enayet Ansari (`LEGAL_CONTACT` in `src/lib/legal.ts`).
+2. **A lawyer** checks the policy and terms, the Grievance Officer duties, and the Bengali and Hindi translations (review sheet, "Legal (lawyer)" tab). Then set `LEGAL_TRANSLATIONS_APPROVED = true`.
+3. **Native speakers** check the Bengali and Hindi in the review sheet, starting with rows marked safety, clinician or fact check.
+4. **A clinician** reviews item 10's files.
+5. **Play Console:** the background-location declaration and video (item 4), and the Data safety form (item 7).
+6. **Supabase:** the plan, backups and Auth settings (item 14). Leaked-password protection needs the Pro plan. (Advisors are done: see below.)
+
+### Also needed before a public launch
+
+The list above is what the audit found in the code. A launch also needs these:
+
+1. **Test on real phones.** Make a release build and use every screen on an ordinary Android phone: in Bengali, on slow mobile data, with location and notifications on. Type checks and database tests cannot find layout bugs, permission problems or crashes on a device.
+2. **Closed test on Google Play.** A personal developer account created after 13 November 2023 must run a closed test with at least 12 testers who stay opted in for 14 days in a row before it can apply for production. Reviewers also look at whether testers used the app. Organization accounts are exempt. This can double as step 1: friends and family in two or three wards.
+3. **Store listing:** screenshots, English and Bengali descriptions, feature graphic, the content rating questionnaire, target audience, and the other App content declarations (expect questions about the health features).
+4. **Payments.** If the shop or pay-it-forward takes real money: confirm the live payment keys are set, then make one small real payment and refund it, end to end.
+5. **People to run it.** Someone answers grievance emails on time, processes orders, and moderates posts in walk groups, bazaar prices and skills.
+6. **Crash reporting.** Decide whether to add a remote crash reporter (for example Sentry). Without one, crashes on people's phones go unseen; with one, device data goes to a third party, which the privacy policy and Data safety form must then say.
+
+How to build and run the closed test: `docs/release-build.md`.
+
+Suggested order: soft launch to the closed test in two or three wards, fix what comes up, then open to everyone.
+
+### Built and waiting for their season (draft pull requests)
+
+- **Wet streets** (#159): migration, 42 database tests, screen; switched off. Review in January, apply in February, live by early May before the monsoon (normal onset in Kolkata 11 June).
+- **Pujo Parikrama** (#160): migration, 44 database tests, screen and admin screen; switched off. Settle its open questions by June, apply in July, dry run at Janmashtami (25 August), live 5–9 October 2027.
+- Both migrations run on plain PostgreSQL with Supabase stand-ins (`supabase/tests/`) and must not be run on the live project until reviewed.
+
+### Designed, not built
+
+- **Para Adda board**: a moderated ward noticeboard, after launch and after the Grievance Officer is named. Design: "Para Adda board: design" (Claude Doc).
+
+## Supabase Advisors, 2026-12-11
+
+Run against the live project (read only). Security: 230 findings in 4 kinds, all read. Performance: 91 findings in 5 kinds.
+
+| Finding | Count | Verdict |
+| --- | --- | --- |
+| RLS on, no policy | 28 tables | By design: these tables are reached only through `SECURITY DEFINER` functions, so no direct access is the intended result. |
+| Signed-in users can run `SECURITY DEFINER` functions | 146 functions | By design: they are the app's API. The 12 that look internal or staff-only (delivery batching, payouts, settlement, order status, kitchen reviews, mission and check-in rewards) were checked in the live database: each starts by refusing anyone who is not an order manager or admin, or works only on the caller's own rows. |
+| Policies that also apply to guests (anonymous sign-ins) | 55 tables | Expected: guests are signed in anonymously. Every policy listed limits rows to the person's own, or is read-only reference data (wards, missions, rewards, products). `cron.job` tables are Supabase's own. |
+| Leaked-password protection off | 1 | Turn on when the project moves to the Pro plan (it isn't offered on Free): Authentication → Providers → Email. |
+| `auth.uid()` re-evaluated per row in 9 policies | 9 | Performance only; matters at scale. Fix by writing `(select auth.uid())` in those policies (home kitchens, kitchen items and orders, ward prize distributions, garden certificates and lessons, competition participants). |
+| Foreign keys without an index | 7 | Performance only; add indexes when those tables grow (events, kitchen items and orders, ward competition winners and prize distributions). |
+| Duplicate index on `chalega_delivery_payouts` | 1 | `idx_delivery_payouts_partner` duplicates `idx_delivery_payouts_partner_status`; drop one. |
+| Unused indexes | 69 | Normal with little traffic so far; revisit after launch, don't drop now. |
+| More than one permissive policy per action | 5 tables | Performance only; fine at this size. |
+
+None of the performance items affects correctness; a single migration can fix the first three when traffic grows.

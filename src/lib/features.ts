@@ -22,6 +22,14 @@
  * "not available yet" state instead of calling the database.
  */
 export const FEATURES = {
+  /**
+   * Buying and selling: Shop tab, products, checkout, orders, community
+   * market, home kitchens, growers, Pay It Forward, delivery partner entry.
+   * Off for the friends-and-family test, which covers health, walking and
+   * community features only. Turn on with real products, prices and live
+   * Razorpay keys. Admin screens stay available.
+   */
+  shopping: false,
   wardSkills: true,
   bazaarPrices: true,
   elderCheckIn: true,
@@ -96,3 +104,24 @@ export const FEATURES = {
 export type FeatureName = keyof typeof FEATURES;
 
 export const isFeatureOn = (name: FeatureName): boolean => FEATURES[name];
+
+/** Screens that belong to `shopping`. While it is off, opening one goes to Home. */
+export const SHOPPING_ROUTES: readonly string[] = [
+  '/shop',
+  '/product',
+  '/checkout',
+  '/order-confirmed',
+  '/customer-orders',
+  '/track-order',
+  '/community-market',
+  '/community-checkout',
+  '/home-kitchens',
+  '/home-kitchen',
+  '/home-kitchen-sell',
+  '/home-kitchen-orders',
+  '/grower',
+  '/pay-it-forward',
+];
+
+export const isShoppingRoute = (pathname: string): boolean =>
+  !FEATURES.shopping && SHOPPING_ROUTES.includes(pathname);

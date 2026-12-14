@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { FEATURES } from '@/lib/features';
 import { getCatalog } from '@/lib/catalog';
 import { confirmDestructive } from '@/lib/confirm';
 import { getStrings, useT } from '@/lib/i18n';
@@ -388,30 +389,34 @@ export default function GardenScreen() {
           subtitle={w.learnSub}
           onPress={() => router.push('/garden-learn')}
         />
-        <ListRow
-          divider
-          icon="storefront"
-          tone="success"
-          title={w.grower}
-          subtitle={w.growerSub}
-          onPress={() => router.push('/grower')}
-        />
-        <ListRow
-          divider
-          icon="basket"
-          tone="success"
-          title={w.market}
-          subtitle={w.marketSub}
-          onPress={() => router.push('/community-market')}
-        />
-        <ListRow
-          divider
-          icon="bag-handle"
-          tone="neutral"
-          title={w.shop}
-          subtitle={w.shopSub}
-          onPress={() => router.push('/shop')}
-        />
+        {FEATURES.shopping ? (
+          <>
+            <ListRow
+              divider
+              icon="storefront"
+              tone="success"
+              title={w.grower}
+              subtitle={w.growerSub}
+              onPress={() => router.push('/grower')}
+            />
+            <ListRow
+              divider
+              icon="basket"
+              tone="success"
+              title={w.market}
+              subtitle={w.marketSub}
+              onPress={() => router.push('/community-market')}
+            />
+            <ListRow
+              divider
+              icon="bag-handle"
+              tone="neutral"
+              title={w.shop}
+              subtitle={w.shopSub}
+              onPress={() => router.push('/shop')}
+            />
+          </>
+        ) : null}
       </Card>
     </Screen>
   );

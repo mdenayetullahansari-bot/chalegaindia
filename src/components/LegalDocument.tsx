@@ -7,20 +7,24 @@ import { AppText, Card, Screen, ScreenHeader, space } from '@/ui';
 
 /**
  * Shows the privacy policy or terms. Readable signed out, and on the web.
- * The policy text itself stays in English (it needs legal review before it is
- * translated); other languages show a note that the English version applies.
+ * Until LEGAL_TRANSLATIONS_APPROVED, the text stays in English and other
+ * languages show a note that the English version applies. With a checked
+ * translation, the note says the English version governs if they differ.
  */
 export function LegalDocument({
   title,
   subtitle,
   sections,
+  translated = false,
 }: {
   title: string;
   subtitle: string;
   sections: LegalSection[];
+  /** The sections are a translation, not the English text. */
+  translated?: boolean;
 }) {
   const w = useT().legal;
-  const missingContact = !LEGAL_CONTACT.operator || !LEGAL_CONTACT.email;
+  const missingContact = !LEGAL_CONTACT.operator || !LEGAL_CONTACT.email || !LEGAL_CONTACT.grievanceOfficer.name;
 
   return (
     <Screen
@@ -29,14 +33,14 @@ export function LegalDocument({
     >
       {missingContact && __DEV__ ? (
         <AppText variant="caption" tone="danger" style={styles.mb12}>
-          Developer note: fill in LEGAL_CONTACT in src/lib/legal.ts before release.
+          Developer note: fill in LEGAL_CONTACT (operator and grievance officer) in src/lib/legal.ts before release.
         </AppText>
       ) : null}
 
-      {w.englishOnly ? (
+      {(translated ? w.translationNote : w.englishOnly) ? (
         <Card variant="muted" style={styles.mb12}>
           <AppText variant="caption" tone="muted">
-            {w.englishOnly}
+            {translated ? w.translationNote : w.englishOnly}
           </AppText>
         </Card>
       ) : null}

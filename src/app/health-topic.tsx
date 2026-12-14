@@ -3,6 +3,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { supabase } from '@/lib/supabase';
+import { FEATURES } from '@/lib/features';
 import { useLanguage, useT } from '@/lib/i18n';
 import { localTopicByKey } from '@/lib/health/topicText';
 import {
@@ -254,14 +255,16 @@ export default function HealthTopicScreen() {
           subtitle={t.topic.startWalkingSub}
           onPress={() => router.push('/walking')}
         />
-        <ListRow
-          divider
-          icon="bag-handle"
-          tone="success"
-          title={t.topic.visitShop}
-          subtitle={t.topic.visitShopSub}
-          onPress={() => router.push('/shop')}
-        />
+        {FEATURES.shopping ? (
+          <ListRow
+            divider
+            icon="bag-handle"
+            tone="success"
+            title={t.topic.visitShop}
+            subtitle={t.topic.visitShopSub}
+            onPress={() => router.push('/shop')}
+          />
+        ) : null}
       </Card>
 
       <View style={styles.sign}>

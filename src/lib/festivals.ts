@@ -14,6 +14,7 @@
  * Eid dates follow the moon and can move by a day; the screen says so.
  */
 import type { IconName } from '@/ui';
+import { FEATURES } from '@/lib/features';
 
 export type FestivalKey =
   | 'christmas'
@@ -42,6 +43,10 @@ export const FESTIVAL_ROUTES: Record<FestivalAction, string> = {
   bazaar: '/bazaar-prices',
   challenges: '/challenges',
 };
+
+/** The festival's button, with Home Kitchens swapped for Events while shopping is off. */
+export const festivalAction = (festival: { action: FestivalAction }): FestivalAction =>
+  festival.action === 'homeKitchens' && !FEATURES.shopping ? 'events' : festival.action;
 
 export type Festival = {
   /** Unique per entry: key + year. */

@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
@@ -62,8 +62,13 @@ const getGreeting = (t: Strings) => {
   return t.home.goodEvening;
 };
 
-/** Refresh while Home is visible so steps synced from Walk show up. */
-const REFRESH_INTERVAL_MS = 15000;
+/**
+ * Refresh while Home is visible and the app is in front, so steps synced
+ * from Walk show up. Each refresh is four requests, so once a minute keeps
+ * data and battery use low on cheap phones (it was every 15 seconds).
+ * Pull to refresh still updates at once.
+ */
+const REFRESH_INTERVAL_MS = 60000;
 const WATER_TARGET = 8;
 
 type HomeData = {
@@ -295,8 +300,17 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
-      const interval = setInterval(load, REFRESH_INTERVAL_MS);
-      return () => clearInterval(interval);
+      const interval = setInterval(() => {
+        if (AppState.currentState === 'active') load();
+      }, REFRESH_INTERVAL_MS);
+      // Back from another app: refresh at once instead of waiting for the next tick.
+      const sub = AppState.addEventListener('change', (next) => {
+        if (next === 'active') load();
+      });
+      return () => {
+        clearInterval(interval);
+        sub.remove();
+      };
     }, [load]),
   );
 
@@ -520,22 +534,26 @@ export default function HomeScreen() {
               subtitle={t.home.gardenSub}
               onPress={() => router.push('/garden')}
             />
-            <ListRow
-              divider
-              icon="basket"
-              tone="primary"
-              title={t.more.market}
-              subtitle={t.more.marketSub}
-              onPress={() => router.push('/community-market')}
-            />
-            <ListRow
-              divider
-              icon="restaurant"
-              tone="points"
-              title={t.more.kitchens}
-              subtitle={t.more.kitchensSub}
-              onPress={() => router.push('/home-kitchens')}
-            />
+            {FEATURES.shopping ? (
+              <>
+                <ListRow
+                  divider
+                  icon="basket"
+                  tone="primary"
+                  title={t.more.market}
+                  subtitle={t.more.marketSub}
+                  onPress={() => router.push('/community-market')}
+                />
+                <ListRow
+                  divider
+                  icon="restaurant"
+                  tone="points"
+                  title={t.more.kitchens}
+                  subtitle={t.more.kitchensSub}
+                  onPress={() => router.push('/home-kitchens')}
+                />
+              </>
+            ) : null}
             {FEATURES.wardSkills ? (
               <ListRow
                 divider
@@ -546,7 +564,7 @@ export default function HomeScreen() {
                 onPress={() => router.push('/skills')}
               />
             ) : null}
-            {FEATURES.payItForward ? (
+            {FEATURES.payItForward && FEATURES.shopping ? (
               <ListRow
                 divider
                 icon="heart-circle"
@@ -576,25 +594,29 @@ export default function HomeScreen() {
             />
           </Card>
 
-          {/* Shop */}
-          <SectionHeader title={t.home.shopSection} />
-          <Card padded={false}>
-            <ListRow
-              icon="bag-handle"
-              tone="primary"
-              title={t.more.healthShop}
-              subtitle={t.more.healthShopSub}
-              onPress={() => router.push('/shop')}
-            />
-            <ListRow
-              divider
-              icon="receipt"
-              tone="neutral"
-              title={t.more.orders}
-              subtitle={t.more.ordersSub}
-              onPress={() => router.push('/customer-orders')}
-            />
-          </Card>
+          {FEATURES.shopping ? (
+            <>
+            {/* Shop */}
+            <SectionHeader title={t.home.shopSection} />
+            <Card padded={false}>
+              <ListRow
+                icon="bag-handle"
+                tone="primary"
+                title={t.more.healthShop}
+                subtitle={t.more.healthShopSub}
+                onPress={() => router.push('/shop')}
+              />
+              <ListRow
+                divider
+                icon="receipt"
+                tone="neutral"
+                title={t.more.orders}
+                subtitle={t.more.ordersSub}
+                onPress={() => router.push('/customer-orders')}
+              />
+            </Card>
+            </>
+          ) : null}
 
           <AppText variant="caption" tone="subtle" align="center" style={styles.footer}>
             {t.home.footer}
