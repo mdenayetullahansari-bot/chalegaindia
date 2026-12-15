@@ -2630,7 +2630,9 @@ export const en = {
     somethingWrong: 'Something went wrong. Please try again.',
     enterEmailFirst: 'Enter your email address first.',
     resetSent:
-      'Password reset email sent. Open the newest Chalega email and use that link. Older reset links are single-use and may no longer work.',
+      'If this email has a Chalega account, we’ve sent a reset link. Open the newest email from Chalega (check spam too). No email? You may not have an account yet: tap Create account.',
+    wrongLogin: 'Wrong email or password. New to Chalega? Tap Create account below. Forgot your password? Tap Forgot password.',
+    alreadyRegistered: 'This email already has an account. Enter your password to sign in.',
     resetFailed: 'Unable to send the password reset email right now.',
     newPasswordShort: 'Your new password must contain at least 6 characters.',
     passwordChanged: 'Password changed successfully. You can now log in with your new password.',

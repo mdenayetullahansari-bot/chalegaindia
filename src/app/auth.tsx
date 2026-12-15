@@ -361,6 +361,15 @@ export default function AuthScreen() {
         });
 
         if (error) {
+          // Supabase's message is English-only and doesn't say what to do.
+          // Most often the person never created an account.
+          if (
+            (error as { code?: string }).code === 'invalid_credentials' ||
+            /invalid login credentials/i.test(error.message)
+          ) {
+            showMessage(au().wrongLogin, 'error');
+            return;
+          }
           if (/email not confirmed/i.test(error.message)) {
             setConfirmEmail(cleanEmail);
             setCode('');
@@ -412,6 +421,14 @@ export default function AuthScreen() {
       });
 
       if (error) {
+        if (
+          (error as { code?: string }).code === 'user_already_exists' ||
+          /already registered/i.test(error.message)
+        ) {
+          setIsLogin(true);
+          showMessage(au().alreadyRegistered, 'error');
+          return;
+        }
         throw error;
       }
 
