@@ -9,7 +9,7 @@ import { notify } from '@/components/admin/adminDialogs';
 import { AdminIntro, SoftEmpty } from '@/components/admin/AdminParts';
 import { BodolThumb } from '@/components/bodol/BodolParts';
 import { getStrings, useT } from '@/lib/i18n';
-import { adminDecideBodol, adminListReportedBodol, type BodolReported } from '@/services/bodolService';
+import { adminBodolAmbassadorNotes, adminDecideBodol, adminListReportedBodol, type AmbassadorBodolNote, type BodolReported } from '@/services/bodolService';
 import { errorMessage } from '@/services/skillsService';
 import { AppText, Button, Card, ErrorState, LoadingState, Screen, ScreenHeader, StatusPill, space } from '@/ui';
 
@@ -21,12 +21,14 @@ export default function AdminBodol() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [working, setWorking] = useState('');
+  const [notes, setNotes] = useState<Record<string, AmbassadorBodolNote>>({});
 
   const load = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
       setRows(await adminListReportedBodol());
+      setNotes(await adminBodolAmbassadorNotes().catch(() => ({})));
     } catch (e) {
       setError(errorMessage(e, ab().loadFailed));
     } finally {
@@ -89,6 +91,13 @@ export default function AdminBodol() {
             {r.description ? (
               <AppText variant="caption" tone="muted">
                 {r.description}
+              </AppText>
+            ) : null}
+            {notes[r.id] ? (
+              <AppText variant="caption" tone={notes[r.id].verdict === 'hide' ? 'danger' : 'success'}>
+                {notes[r.id].verdict === 'hide'
+                  ? w.ambassadorHid(notes[r.id].ambassadorName, notes[r.id].note)
+                  : w.ambassadorOk(notes[r.id].ambassadorName, notes[r.id].note)}
               </AppText>
             ) : null}
             {r.reasons.map((reason, i) => (

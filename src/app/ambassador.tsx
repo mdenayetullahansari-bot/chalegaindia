@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 
 import { WardWalkEditor } from '@/components/ambassador/WardWalk';
+import { AmbassadorBodolReview } from '@/components/ambassador/BodolReview';
 import { confirmAction, notify } from '@/components/admin/adminDialogs';
 import { getStrings, useT } from '@/lib/i18n';
 import {
@@ -190,6 +191,7 @@ function AmbassadorScreen({ v }: { v: AmbassadorView }) {
       </View>
 
       <WardWalkEditor />
+      <AmbassadorBodolReview />
 
       {v.topWalkers.length > 0 ? (
         <>

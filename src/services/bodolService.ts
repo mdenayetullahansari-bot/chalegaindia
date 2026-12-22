@@ -269,3 +269,53 @@ export async function adminDecideBodol(id: string, remove: boolean): Promise<voi
   const { error } = await supabase.rpc('bodol_admin_decide', { p_item_id: id, p_remove: remove });
   if (error) throw error;
 }
+
+// ---------- Ward ambassadors review reports in their own ward ----------
+
+export type AmbassadorBodolItem = {
+  id: string;
+  title: string;
+  description: string;
+  photoUrl: string | null;
+  ownerName: string;
+  hidden: boolean;
+  reports: number;
+  reasons: string[];
+  verdict: 'hide' | 'ok' | null;
+  note: string;
+};
+
+export async function ambassadorListReportedBodol(): Promise<AmbassadorBodolItem[]> {
+  const { data, error } = await supabase.rpc('ambassador_bodol_reported');
+  if (error) throw error;
+  return ((Array.isArray(data) ? data : []) as Record<string, unknown>[]).map((r) => ({
+    id: text(r.id),
+    title: text(r.title),
+    description: text(r.description),
+    photoUrl: photoUrl(r.photo_path),
+    ownerName: text(r.owner_name),
+    hidden: r.hidden === true,
+    reports: Number(r.reports) || 0,
+    reasons: Array.isArray(r.reasons) ? (r.reasons as unknown[]).map(String) : [],
+    verdict: r.verdict === 'hide' || r.verdict === 'ok' ? r.verdict : null,
+    note: text(r.note),
+  }));
+}
+
+export async function ambassadorReviewBodol(id: string, verdict: 'hide' | 'ok', note: string): Promise<void> {
+  const { error } = await supabase.rpc('ambassador_bodol_review', { p_item_id: id, p_verdict: verdict, p_note: note });
+  if (error) throw error;
+}
+
+export type AmbassadorBodolNote = { verdict: 'hide' | 'ok'; note: string; ambassadorName: string };
+
+/** Admin: each item's ambassador note, by item id. */
+export async function adminBodolAmbassadorNotes(): Promise<Record<string, AmbassadorBodolNote>> {
+  const { data, error } = await supabase.rpc('bodol_admin_ambassador_notes');
+  if (error) throw error;
+  const out: Record<string, AmbassadorBodolNote> = {};
+  for (const r of (data as Record<string, unknown>[] | null) ?? []) {
+    out[text(r.item_id)] = { verdict: r.verdict === 'hide' ? 'hide' : 'ok', note: text(r.note), ambassadorName: text(r.ambassador_name) };
+  }
+  return out;
+}
