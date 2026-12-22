@@ -130,7 +130,7 @@ export async function readYesterdayStepsFromHealthConnect(): Promise<number | nu
   return readStepsBetween(start, end);
 }
 
-async function readStepsBetween(start: Date, end: Date): Promise<number | null> {
+export async function readStepsBetween(start: Date, end: Date): Promise<number | null> {
   const HC = loadHealthConnect();
   if (!HC) return null;
   try {

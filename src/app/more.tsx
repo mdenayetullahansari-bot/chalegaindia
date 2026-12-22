@@ -237,6 +237,14 @@ export default function MoreScreen() {
         />
         <ListRow
           divider
+          icon="pulse"
+          tone="success"
+          title={t.more.fitnessCheck}
+          subtitle={t.more.fitnessCheckSub}
+          onPress={() => goTo('/fitness-check')}
+        />
+        <ListRow
+          divider
           icon="flag"
           tone="points"
           title={t.more.maidanChallenge}
