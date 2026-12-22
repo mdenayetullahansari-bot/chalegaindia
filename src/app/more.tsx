@@ -245,6 +245,14 @@ export default function MoreScreen() {
         />
         <ListRow
           divider
+          icon="sunny"
+          tone="points"
+          title={t.more.communityDay}
+          subtitle={t.more.communityDaySub}
+          onPress={() => goTo('/community-day')}
+        />
+        <ListRow
+          divider
           icon="heart"
           tone="success"
           title={t.more.causes}
