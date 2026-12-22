@@ -16,6 +16,8 @@ import { cancelAllReminders, restoreAllReminders } from '@/lib/reminders';
 import { unregisterPush } from '@/lib/pushNotifications';
 import { setElderMode, useElderMode } from '@/lib/elderMode';
 import { useT } from '@/lib/i18n';
+import { MeProgress } from '@/components/me/MeProgress';
+import { FeatureSearch } from '@/components/me/FeatureSearch';
 import {
   AppText,
   Button,
@@ -26,6 +28,7 @@ import {
   Screen,
   SectionHeader,
   StatusPill,
+  TextField,
   space,
 } from '@/ui';
 
@@ -38,6 +41,7 @@ export default function MoreScreen() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
     hydrateGuestMode().then(setGuestMode);
@@ -137,7 +141,7 @@ export default function MoreScreen() {
 
   return (
     <Screen>
-      <PageTitle eyebrow="Chalega Kolkata" title={t.more.title} />
+      <PageTitle eyebrow="Chalega Kolkata" title={t.me.title} />
 
       {/* Identity */}
       {guestMode ? (
@@ -178,6 +182,23 @@ export default function MoreScreen() {
         </Card>
       )}
 
+      {!guestMode && profile ? <MeProgress /> : null}
+
+      <SectionHeader title={t.me.everything} />
+      <TextField
+        label={t.me.findLabel}
+        icon="search"
+        value={query}
+        onChangeText={setQuery}
+        placeholder={t.me.findPlaceholder}
+        autoCorrect={false}
+        returnKeyType="search"
+      />
+
+      {query.trim() ? (
+        <FeatureSearch query={query} isAdmin={isAdmin} />
+      ) : (
+      <>
       <SectionHeader title={t.more.pointsSection} />
       <Card padded={false}>
         <ListRow
@@ -639,6 +660,8 @@ export default function MoreScreen() {
           onPress={signingOut ? undefined : signOut}
         />
       </Card>
+      </>
+      )}
 
       <AppText variant="caption" tone="subtle" align="center" style={styles.footer}>
         {t.more.footer}
