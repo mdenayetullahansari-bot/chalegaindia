@@ -278,3 +278,39 @@ export function lastMonthStart(now = new Date()): string {
 }
 
 export const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+
+// ---------- Ward walk (set by the ambassador, seen by the ward) ----------
+
+export type WardAmbassador = {
+  ward: number;
+  name: string;
+  since: string;
+  isMe: boolean;
+  /** ISO weekdays, 1 = Monday … 7 = Sunday. */
+  days: number[];
+  time: string;
+  place: string;
+  note: string;
+};
+
+export async function getMyWardAmbassador(): Promise<WardAmbassador | null> {
+  const { data, error } = await supabase.rpc('get_my_ward_ambassador');
+  if (error) throw error;
+  if (!data || typeof data !== 'object') return null;
+  const r = data as Record<string, unknown>;
+  return {
+    ward: Number(r.ward) || 0,
+    name: typeof r.name === 'string' ? r.name : '',
+    since: typeof r.since === 'string' ? r.since : '',
+    isMe: r.is_me === true,
+    days: Array.isArray(r.days) ? (r.days as unknown[]).map(Number).filter((d) => d >= 1 && d <= 7) : [],
+    time: typeof r.time === 'string' ? r.time : '',
+    place: typeof r.place === 'string' ? r.place : '',
+    note: typeof r.note === 'string' ? r.note : '',
+  };
+}
+
+export async function setMyAmbassadorWalk(days: number[], time: string, place: string, note: string): Promise<void> {
+  const { error } = await supabase.rpc('set_my_ambassador_walk', { p_days: days, p_time: time, p_place: place, p_note: note });
+  if (error) throw error;
+}

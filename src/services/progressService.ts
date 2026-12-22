@@ -30,6 +30,7 @@ export type MyProgress = {
   today: string;
   month: { day: string; steps: number }[];
   badges: { key: BadgeKey; earned: boolean }[];
+  ambassadorWard: number | null;
 };
 
 export type MyToday = {
@@ -42,6 +43,7 @@ export type MyToday = {
   family: { name: string; steps: number; others: number } | null;
   festival: { id: string; title: string; endsOn: string; visited: boolean } | null;
   para: { walkingNow: number; walkedToday: number; friends: { name: string; steps: number; goalHit: boolean }[] };
+  ambassadorWalk: { name: string; time: string; place: string; when: 'today' | 'tomorrow' } | null;
 };
 
 type Row = Record<string, unknown>;
@@ -66,6 +68,7 @@ export async function getMyProgress(): Promise<MyProgress> {
     badges: arr(r.badges)
       .filter((b) => (BADGE_KEYS as readonly string[]).includes(str(b.key)))
       .map((b) => ({ key: str(b.key) as BadgeKey, earned: b.earned === true })),
+    ambassadorWard: r.ambassador_ward == null ? null : num(r.ambassador_ward),
   };
 }
 
@@ -79,6 +82,7 @@ export async function getMyToday(): Promise<MyToday> {
   const f = obj(r.family);
   const fw = obj(r.festival);
   const p = obj(r.para) ?? {};
+  const aw = obj(r.ambassador_walk);
   return {
     ward: r.ward == null ? null : num(r.ward),
     goal: num(r.goal, 8000),
@@ -104,6 +108,9 @@ export async function getMyToday(): Promise<MyToday> {
       walkedToday: num(p.walked_today),
       friends: arr(p.friends).map((x) => ({ name: str(x.name), steps: num(x.steps), goalHit: x.goal_hit === true })),
     },
+    ambassadorWalk: aw
+      ? { name: str(aw.name), time: str(aw.time), place: str(aw.place), when: aw.when === 'today' ? 'today' : 'tomorrow' }
+      : null,
   };
 }
 

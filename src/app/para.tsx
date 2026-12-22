@@ -10,6 +10,8 @@ import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { FEATURES } from '@/lib/features';
 import { useT } from '@/lib/i18n';
 import { listChallengeTeams } from '@/services/maidanService';
+import { getMyWardId } from '@/services/skillsService';
+import { WardAmbassadorCard } from '@/components/ambassador/WardWalk';
 import { AppText, Card, ListRow, Screen, SectionHeader, colors, radius, space, type IconName, type Tone } from '@/ui';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
@@ -20,6 +22,7 @@ export default function ParaScreen() {
   const t = useT();
   const w = t.para;
   const [teamLine, setTeamLine] = useState('');
+  const [ward, setWard] = useState<number | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -29,6 +32,9 @@ export default function ParaScreen() {
           setTeamLine(mine ? w.onTeam(mine.placeName) : teams.length ? w.pickTeam : '');
         })
         .catch(() => setTeamLine(''));
+      getMyWardId()
+        .then(setWard)
+        .catch(() => setWard(null));
     }, [w]),
   );
 
@@ -70,6 +76,8 @@ export default function ParaScreen() {
       <AppText tone="muted" style={styles.intro}>
         {w.intro}
       </AppText>
+
+      <WardAmbassadorCard ward={ward} />
 
       <Card variant="hero" onPress={() => router.push('/maidan-challenge')} accessibilityLabel={t.more.maidanChallenge} style={styles.hero}>
         <View style={styles.heroRow}>
