@@ -1,6 +1,7 @@
 // Must stay first: silences logs in release builds before anything runs.
 import '@/lib/releaseLogging';
 import '@/services/walkRecorder';
+import '@/services/backgroundStepSync';
 
 import React, {
   useEffect,
