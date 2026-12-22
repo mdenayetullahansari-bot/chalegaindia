@@ -14,6 +14,7 @@ import {
   ScreenHeader,
   SectionHeader,
   StatusPill,
+  TextField,
   colors,
   palette,
   radius,
@@ -46,6 +47,38 @@ export default function KmcWardScreen() {
     useState<WardAssignment | null>(null);
   const [assignmentError, setAssignmentError] =
     useState<string | null>(null);
+  const [manualNumber, setManualNumber] = useState('');
+  const [savingManual, setSavingManual] = useState(false);
+
+  /** Saves a ward chosen by number (1-144), for Joka or when GPS can't match. */
+  const saveManualWard = async () => {
+    const k = getStrings().kmcWard;
+    const n = Number(manualNumber.trim());
+    if (!Number.isInteger(n) || n < 1 || n > 144) {
+      Alert.alert(k.manualTitle, k.manualInvalid);
+      return;
+    }
+    try {
+      setSavingManual(true);
+      const { data, error } = await supabase.rpc('set_my_kmc_ward', { p_ward_number: n });
+      if (error) throw error;
+      const result = (data ?? {}) as Partial<WardAssignment>;
+      setAssignmentError(null);
+      setWardAssignment({
+        success: true,
+        ward_id: Number(result.ward_id) || n,
+        ward_number: Number(result.ward_number) || n,
+        boundary_version: null,
+        assignment_method: 'manual',
+      } as WardAssignment);
+      Alert.alert(k.foundTitle, k.foundBody(n));
+    } catch (e) {
+      console.warn('[KMC WARD] Manual ward failed:', e);
+      Alert.alert(k.manualTitle, k.manualFailed);
+    } finally {
+      setSavingManual(false);
+    }
+  };
 
   const findMyWard = async () => {
     if (locating) {
@@ -196,7 +229,7 @@ export default function KmcWardScreen() {
       </Card>
 
       {/* Result */}
-      {coordinates && wardAssignment ? (
+      {wardAssignment ? (
         <Card style={[styles.mt16, styles.success]}>
           <View style={styles.row}>
             <IconBadge name="checkmark-circle" tone="success" size="lg" />
@@ -209,7 +242,7 @@ export default function KmcWardScreen() {
             <StatusPill label={w.saved} tone="success" icon="checkmark" />
           </View>
           <AppText variant="caption" tone="muted" style={styles.mt12}>
-            {w.savedBody}
+            {wardAssignment.assignment_method === 'manual' ? w.savedManualBody : w.savedBody}
           </AppText>
         </Card>
       ) : assignmentError ? (
@@ -236,6 +269,27 @@ export default function KmcWardScreen() {
         </Card>
       ) : null}
 
+      {/* Choose by number */}
+      <Card style={styles.mt16}>
+        <AppText variant="bodyStrong">{w.manualTitle}</AppText>
+        <AppText variant="caption" tone="muted" style={styles.mt4}>
+          {w.manualBody}
+        </AppText>
+        <View style={[styles.row, styles.mt12]}>
+          <View style={styles.flex}>
+            <TextField
+              label={w.manualLabel}
+              value={manualNumber}
+              onChangeText={setManualNumber}
+              keyboardType="number-pad"
+              maxLength={3}
+              placeholder="65"
+            />
+          </View>
+          <Button label={w.manualSave} size="sm" loading={savingManual} disabled={savingManual || locating} onPress={saveManualWard} />
+        </View>
+      </Card>
+
       {/* Privacy */}
       <Card variant="muted" style={styles.mt16}>
         <View style={styles.row}>
@@ -257,6 +311,9 @@ export default function KmcWardScreen() {
         <Step n={3} icon="business-outline" title={w.step3Title} text={w.step3} divider />
         <Step n={4} icon="people-outline" title={w.step4Title} text={w.step4} divider />
       </Card>
+      <AppText variant="caption" tone="subtle" align="center" style={styles.mt16}>
+        {w.mapCredit}
+      </AppText>
     </Screen>
   );
 }
