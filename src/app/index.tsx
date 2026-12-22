@@ -14,6 +14,7 @@ import { stepStreakFromRows } from '@/lib/stepStreak';
 import { syncDailySteps, syncStepsForDate } from '@/services/dailyStepsService';
 import { AajKolkataCard } from '@/components/home/AajKolkataCard';
 import { FestivalCard } from '@/components/home/FestivalCard';
+import { TodayPicks } from '@/components/home/TodayPicks';
 import { FEATURES } from '@/lib/features';
 import { useElderMode } from '@/lib/elderMode';
 import { ElderHome } from '@/components/home/ElderHome';
@@ -32,8 +33,6 @@ import {
   SegmentedProgress,
   Skeleton,
   Stat,
-  StatusPill,
-  Tile,
   colors,
   palette,
   radius,
@@ -571,6 +570,9 @@ export default function HomeScreen() {
             />
           </Card>
 
+          {/* Your 3 for today and the live para strip */}
+          {data.signedIn ? <TodayPicks steps={data.steps} goal={goal} /> : null}
+
           {/* Weather, best time to walk, thought for the day */}
           <AajKolkataCard />
 
@@ -614,113 +616,6 @@ export default function HomeScreen() {
             <View style={styles.mt12}>
               <SegmentedProgress total={WATER_TARGET} filled={data.water} />
             </View>
-          </Card>
-
-          {/* Quick actions */}
-          <Card padded={false} style={[styles.mt12, styles.tiles]}>
-            <Tile label={t.home.tileMissions} icon="flag" tone="primary" onPress={() => router.push('/missions')} />
-            <Tile label={t.home.tileRewards} icon="gift" tone="points" onPress={() => router.push('/rewards')} />
-            <Tile label={t.home.tileHealth} icon="heart" tone="danger" onPress={() => router.push('/explore')} />
-            <Tile label={t.home.tileCompete} icon="trophy" tone="streak" onPress={() => router.push('/competitions?from=home')} />
-          </Card>
-
-          {/* Today's mission */}
-          <SectionHeader
-            title={t.home.todaysMission}
-            actionLabel={t.home.allMissions}
-            onAction={() => router.push('/missions')}
-          />
-          <Card onPress={() => router.push('/missions')} accessibilityLabel={t.home.openMissions}>
-            <View style={styles.rowBetween}>
-              <View style={styles.flex}>
-                <AppText variant="subheading">{t.home.walkSteps(fmt(goal))}</AppText>
-                <AppText variant="caption" tone="muted" style={styles.mt4}>
-                  {t.home.missionBody}
-                </AppText>
-              </View>
-              <StatusPill
-                label={goalReached ? t.home.complete : `${Math.round(stepProgress * 100)}%`}
-                tone={goalReached ? 'success' : 'primary'}
-                icon={goalReached ? 'checkmark' : undefined}
-              />
-            </View>
-            <View style={styles.mt12}>
-              <ProgressBar
-                value={stepProgress}
-                color={goalReached ? colors.success : colors.primary}
-                accessibilityLabel={t.home.missionProgress}
-              />
-            </View>
-          </Card>
-
-          {/* Community */}
-          <SectionHeader title={t.home.communitySection} />
-          <Card padded={false}>
-            <ListRow
-              icon="leaf"
-              tone="success"
-              title={t.home.garden}
-              subtitle={t.home.gardenSub}
-              onPress={() => router.push('/garden')}
-            />
-            {FEATURES.shopping ? (
-              <>
-                <ListRow
-                  divider
-                  icon="basket"
-                  tone="primary"
-                  title={t.more.market}
-                  subtitle={t.more.marketSub}
-                  onPress={() => router.push('/community-market')}
-                />
-                <ListRow
-                  divider
-                  icon="restaurant"
-                  tone="points"
-                  title={t.more.kitchens}
-                  subtitle={t.more.kitchensSub}
-                  onPress={() => router.push('/home-kitchens')}
-                />
-              </>
-            ) : null}
-            {FEATURES.wardSkills ? (
-              <ListRow
-                divider
-                icon="construct"
-                tone="points"
-                title={t.more.skills}
-                subtitle={t.home.skillsSub}
-                onPress={() => router.push('/skills')}
-              />
-            ) : null}
-            {FEATURES.payItForward && FEATURES.shopping ? (
-              <ListRow
-                divider
-                icon="heart-circle"
-                tone="success"
-                title={t.more.pif}
-                subtitle={t.home.pifSub}
-                onPress={() => router.push('/pay-it-forward')}
-              />
-            ) : null}
-            {FEATURES.bazaarPrices ? (
-              <ListRow
-                divider
-                icon="pricetags"
-                tone="info"
-                title={t.more.bazaar}
-                subtitle={t.home.bazaarSub}
-                onPress={() => router.push('/bazaar-prices')}
-              />
-            ) : null}
-            <ListRow
-              divider
-              icon="location"
-              tone="info"
-              title={t.more.ward}
-              subtitle={t.more.wardSub}
-              onPress={() => router.push('/kmc-ward')}
-            />
           </Card>
 
           {FEATURES.shopping ? (

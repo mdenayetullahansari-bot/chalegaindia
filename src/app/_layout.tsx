@@ -321,9 +321,9 @@ export default function RootLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: t.tabs.home,
+          title: t.tabs.today,
 
-          tabBarIcon: tabIcon('home', 'home-outline'),
+          tabBarIcon: tabIcon('sunny', 'sunny-outline'),
           tabBarItemStyle: { display: 'flex' },
         }}
       />
@@ -343,7 +343,7 @@ export default function RootLayout() {
         options={{
           title: t.tabs.para,
 
-          tabBarIcon: tabIcon('people', 'people-outline'),
+          tabBarIcon: tabIcon('home', 'home-outline'),
           tabBarItemStyle: { display: 'flex' },
         }}
       />
@@ -364,17 +364,18 @@ export default function RootLayout() {
           title: t.tabs.shop,
           href: FEATURES.shopping ? undefined : null,
 
+          // Shop opens from Today and Para instead of its own tab.
           tabBarIcon: tabIcon('bag-handle', 'bag-handle-outline'),
-          tabBarItemStyle: { display: FEATURES.shopping ? 'flex' : 'none' },
+          tabBarItemStyle: { display: 'none' },
         }}
       />
 
       <Tabs.Screen
         name="more"
         options={{
-          title: t.tabs.more,
+          title: t.tabs.me,
 
-          tabBarIcon: tabIcon('grid', 'grid-outline'),
+          tabBarIcon: tabIcon('person', 'person-outline'),
           tabBarItemStyle: { display: 'flex' },
         }}
       />
