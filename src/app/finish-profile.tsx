@@ -14,6 +14,7 @@ import { enableOrderUpdates } from '@/lib/pushNotifications';
 import {
   claimProfileBonus,
   doneCount,
+  PROFILE_STEPS,
   getProfileCompletion,
   saveAgeGender,
   type Gender,
@@ -44,6 +45,7 @@ export default function FinishProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [age, setAge] = useState('');
+  const [name, setName] = useState('');
   const [working, setWorking] = useState('');
   const [pushDenied, setPushDenied] = useState(false);
 
@@ -53,6 +55,7 @@ export default function FinishProfileScreen() {
       const next = await getProfileCompletion();
       setC(next);
       if (next?.age != null) setAge(String(next.age));
+      if (next?.name) setName(next.name);
     } catch (e) {
       console.warn('[FINISH_PROFILE] Load failed:', e);
       setFailed(true);
@@ -78,6 +81,15 @@ export default function FinishProfileScreen() {
     } finally {
       setWorking('');
     }
+  };
+
+  const saveName = () => {
+    const clean = name.trim().replace(/\s+/g, ' ');
+    if (clean.length < 2 || clean.length > 60) {
+      notify(fp().nameError, fp().title);
+      return;
+    }
+    void run('name', () => saveAgeGender({ full_name: clean }));
   };
 
   const saveAge = () => {
@@ -123,7 +135,7 @@ export default function FinishProfileScreen() {
   }
 
   const done = doneCount(c);
-  const all = done === 4;
+  const all = done === PROFILE_STEPS;
 
   return (
     <Screen edges={['top', 'bottom']} header={header}>
@@ -135,11 +147,28 @@ export default function FinishProfileScreen() {
           {all ? w.heroDone : w.heroTitle}
         </AppText>
         <AppText tone="onDarkMuted">{w.heroBody}</AppText>
-        <ProgressBar value={done / 4} />
+        <ProgressBar value={done / PROFILE_STEPS} />
       </Card>
 
       <Card style={[styles.gap, styles.mt]}>
-        <StepHeader done={c.ward} number={1} title={c.ward && c.wardNumber ? w.wardDone(c.wardNumber) : w.wardTitle} why={w.wardWhy} />
+        <StepHeader done={c.name !== null} number={1} title={w.nameTitle} why={w.nameWhy} />
+        <View style={styles.inline}>
+          <View style={styles.flex}>
+            <TextField label={w.nameLabel} value={name} onChangeText={setName} maxLength={60} autoCapitalize="words" placeholder="Firdous Ansari" />
+          </View>
+          <Button
+            label={w.save}
+            size="sm"
+            variant={c.name !== null && c.name === name.trim() ? 'ghost' : 'primary'}
+            loading={working === 'name'}
+            disabled={!!working}
+            onPress={saveName}
+          />
+        </View>
+      </Card>
+
+      <Card style={[styles.gap, styles.mt]}>
+        <StepHeader done={c.ward} number={2} title={c.ward && c.wardNumber ? w.wardDone(c.wardNumber) : w.wardTitle} why={w.wardWhy} />
         <Button
           label={c.ward ? w.wardChange : w.wardFind}
           icon="location"
@@ -150,7 +179,7 @@ export default function FinishProfileScreen() {
       </Card>
 
       <Card style={[styles.gap, styles.mt]}>
-        <StepHeader done={c.age !== null} number={2} title={w.ageTitle} why={w.ageWhy} />
+        <StepHeader done={c.age !== null} number={3} title={w.ageTitle} why={w.ageWhy} />
         <View style={styles.inline}>
           <View style={styles.flex}>
             <TextField label={w.ageLabel} value={age} onChangeText={setAge} keyboardType="number-pad" maxLength={3} placeholder="45" />
@@ -167,7 +196,7 @@ export default function FinishProfileScreen() {
       </Card>
 
       <Card style={[styles.gap, styles.mt]}>
-        <StepHeader done={c.gender !== null} number={3} title={w.genderTitle} why={w.genderWhy} />
+        <StepHeader done={c.gender !== null} number={4} title={w.genderTitle} why={w.genderWhy} />
         {(['women', 'men'] as Gender[]).map((g) => (
           <RadioOption
             key={g}
@@ -182,7 +211,7 @@ export default function FinishProfileScreen() {
       </Card>
 
       <Card style={[styles.gap, styles.mt]}>
-        <StepHeader done={c.notifications} number={4} title={w.pushTitle} why={w.pushWhy} />
+        <StepHeader done={c.notifications} number={5} title={w.pushTitle} why={w.pushWhy} />
         {c.notifications ? (
           <StatusPill label={w.pushOn} tone="success" icon="notifications" />
         ) : pushDenied ? (
@@ -201,7 +230,7 @@ export default function FinishProfileScreen() {
         {c.claimed ? (
           <StatusPill label={w.claimedPill} tone="success" icon="checkmark-circle" />
         ) : (
-          <Button label={all ? w.claim : w.claimLocked(4 - done)} icon="gift" fullWidth disabled={!all || !!working} loading={working === 'claim'} onPress={claim} />
+          <Button label={all ? w.claim : w.claimLocked(PROFILE_STEPS - done)} icon="gift" fullWidth disabled={!all || !!working} loading={working === 'claim'} onPress={claim} />
         )}
       </View>
       <AppText variant="caption" tone="muted" align="center" style={styles.mt}>
