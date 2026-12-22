@@ -1,6 +1,7 @@
 /** English text. The shape of this object is the list of keys bn.ts and hi.ts must fill. */
 export const en = {
   tabs: {
+    para: 'My Para',
     home: 'Home',
     walk: 'Walk',
     health: 'Health',
@@ -1392,6 +1393,17 @@ export const en = {
     setGoal: (n: string): string => `Set ${n} as my goal`,
     isYourGoal: 'This is your daily goal',
     safety: 'If you have a heart, lung or joint condition, or feel chest pain, dizziness or breathlessness when walking, talk to your doctor before walking more.',
+  },
+  para: {
+    title: 'My Para',
+    intro: 'Walk with your neighbours: your maidan team, fair leaderboards, friends and causes.',
+    walkCardSub: 'Maidan challenge, leaderboards, friends and causes',
+    challengeDates: '24 Jan – 21 Feb 2027',
+    challengeSub: 'Join your maidan’s team. Every step counts.',
+    onTeam: (place: string): string => `You’re on team ${place}`,
+    pickTeam: 'Pick your maidan’s team',
+    compete: 'Leaderboards',
+    together: 'Together',
   },
   pointsActivity: {
     title: 'Points activity',

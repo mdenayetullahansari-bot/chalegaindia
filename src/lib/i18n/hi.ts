@@ -12,6 +12,7 @@ function hiDayPart(hour: number): string {
 
 export const hi: Strings = {
   tabs: {
+    para: 'मेरा मोहल्ला',
     home: 'होम',
     walk: 'पैदल',
     health: 'सेहत',
@@ -1493,6 +1494,17 @@ export const hi: Strings = {
     setGoal: (n: string): string => `${n} को मेरा लक्ष्य बनाएँ`,
     isYourGoal: 'यही आपका रोज़ का लक्ष्य है',
     safety: 'दिल, फेफड़े या जोड़ों की कोई तकलीफ़ हो, या चलते समय सीने में दर्द, चक्कर या साँस फूले, तो ज़्यादा चलने से पहले डॉक्टर से बात करें।',
+  },
+  para: {
+    title: 'मेरा मोहल्ला',
+    intro: 'पड़ोसियों के साथ चलें: आपके मैदान की टीम, बराबरी वाली सूचियाँ, दोस्त और नेक काम।',
+    walkCardSub: 'मैदान चैलेंज, सूचियाँ, दोस्त और नेक काम',
+    challengeDates: '24 जन – 21 फ़र 2027',
+    challengeSub: 'अपने मैदान की टीम में शामिल हों। हर कदम गिना जाता है।',
+    onTeam: (place: string): string => `आप ${place} टीम में हैं`,
+    pickTeam: 'अपने मैदान की टीम चुनें',
+    compete: 'सूचियाँ',
+    together: 'साथ में',
   },
   pointsActivity: {
     title: 'पॉइंट का हिसाब',
