@@ -14,6 +14,7 @@ function bnDayPart(hour: number): string {
 
 export const bn: Strings = {
   tabs: {
+    para: 'আমার পাড়া',
     home: 'হোম',
     walk: 'হাঁটা',
     health: 'স্বাস্থ্য',
@@ -1492,6 +1493,17 @@ export const bn: Strings = {
     setGoal: (n: string): string => `${n} আমার লক্ষ্য করুন`,
     isYourGoal: 'এটাই আপনার রোজের লক্ষ্য',
     safety: 'হৃদ্‌রোগ, ফুসফুস বা গাঁটের সমস্যা থাকলে, বা হাঁটার সময় বুকে ব্যথা, মাথা ঘোরা বা শ্বাসকষ্ট হলে বেশি হাঁটার আগে ডাক্তারের সঙ্গে কথা বলুন।',
+  },
+  para: {
+    title: 'আমার পাড়া',
+    intro: 'প্রতিবেশীদের সঙ্গে হাঁটুন: আপনার ময়দানের দল, ন্যায্য তালিকা, বন্ধু আর ভালো কাজ।',
+    walkCardSub: 'ময়দান চ্যালেঞ্জ, তালিকা, বন্ধু আর ভালো কাজ',
+    challengeDates: '২৪ জানু – ২১ ফেব্রু ২০২৭',
+    challengeSub: 'আপনার ময়দানের দলে যোগ দিন। প্রতিটি পা গোনা হয়।',
+    onTeam: (place: string): string => `আপনি ${place} দলে আছেন`,
+    pickTeam: 'আপনার ময়দানের দল বেছে নিন',
+    compete: 'তালিকা',
+    together: 'একসঙ্গে',
   },
   pointsActivity: {
     title: 'পয়েন্টের হিসেব',

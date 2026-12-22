@@ -1109,71 +1109,7 @@ export default function WalkingScreen() {
         ) : null}
       </Card>
 
-      {/* Recorded walks, Maidan Legends and Fair Score */}
-      <Card
-        onPress={() => router.push('/daily-goal')}
-        accessibilityLabel={t.more.dailyGoal}
-        style={styles.mt12}
-      >
-        <View style={styles.rowGap}>
-          <IconBadge name="flag" tone="primary" />
-          <View style={styles.flex}>
-            <AppText variant="subheading">{t.more.dailyGoal}</AppText>
-            <AppText variant="caption" tone="muted">
-              {t.more.dailyGoalSub}
-            </AppText>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
-        </View>
-      </Card>
-      <Card
-        onPress={() => router.push('/friends')}
-        accessibilityLabel={t.more.friends}
-        style={styles.mt12}
-      >
-        <View style={styles.rowGap}>
-          <IconBadge name="people" tone="primary" />
-          <View style={styles.flex}>
-            <AppText variant="subheading">{t.more.friends}</AppText>
-            <AppText variant="caption" tone="muted">
-              {t.more.friendsSub}
-            </AppText>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
-        </View>
-      </Card>
-      <Card
-        onPress={() => router.push('/causes')}
-        accessibilityLabel={t.more.causes}
-        style={styles.mt12}
-      >
-        <View style={styles.rowGap}>
-          <IconBadge name="heart" tone="success" />
-          <View style={styles.flex}>
-            <AppText variant="subheading">{t.more.causes}</AppText>
-            <AppText variant="caption" tone="muted">
-              {t.more.causesSub}
-            </AppText>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
-        </View>
-      </Card>
-      <Card
-        onPress={() => router.push('/maidan-challenge')}
-        accessibilityLabel={t.more.maidanChallenge}
-        style={styles.mt12}
-      >
-        <View style={styles.rowGap}>
-          <IconBadge name="flag" tone="points" />
-          <View style={styles.flex}>
-            <AppText variant="subheading">{t.more.maidanChallenge}</AppText>
-            <AppText variant="caption" tone="muted">
-              {t.more.maidanChallengeSub}
-            </AppText>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
-        </View>
-      </Card>
+      {/* Record a walk, set a goal; community features live in the My Para tab */}
       <Card
         onPress={() => router.push('/record-walk')}
         accessibilityLabel={t.more.recordWalk}
@@ -1191,32 +1127,32 @@ export default function WalkingScreen() {
         </View>
       </Card>
       <Card
-        onPress={() => router.push('/maidan-legends')}
-        accessibilityLabel={t.more.maidanLegends}
+        onPress={() => router.push('/daily-goal')}
+        accessibilityLabel={t.more.dailyGoal}
         style={styles.mt12}
       >
         <View style={styles.rowGap}>
-          <IconBadge name="trophy-outline" tone="streak" />
+          <IconBadge name="flag" tone="primary" />
           <View style={styles.flex}>
-            <AppText variant="subheading">{t.more.maidanLegends}</AppText>
+            <AppText variant="subheading">{t.more.dailyGoal}</AppText>
             <AppText variant="caption" tone="muted">
-              {t.more.maidanLegendsSub}
+              {t.more.dailyGoalSub}
             </AppText>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
         </View>
       </Card>
       <Card
-        onPress={() => router.push('/fair-score')}
-        accessibilityLabel={t.more.fairScore}
+        onPress={() => router.push('/para')}
+        accessibilityLabel={t.para.title}
         style={styles.mt12}
       >
         <View style={styles.rowGap}>
-          <IconBadge name="podium" tone="success" />
+          <IconBadge name="people" tone="points" />
           <View style={styles.flex}>
-            <AppText variant="subheading">{t.more.fairScore}</AppText>
+            <AppText variant="subheading">{t.para.title}</AppText>
             <AppText variant="caption" tone="muted">
-              {t.more.fairScoreSub}
+              {t.para.walkCardSub}
             </AppText>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />

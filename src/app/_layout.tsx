@@ -324,6 +324,16 @@ export default function RootLayout() {
       />
 
       <Tabs.Screen
+        name="para"
+        options={{
+          title: t.tabs.para,
+
+          tabBarIcon: tabIcon('people', 'people-outline'),
+          tabBarItemStyle: { display: 'flex' },
+        }}
+      />
+
+      <Tabs.Screen
         name="explore"
         options={{
           title: t.tabs.health,
