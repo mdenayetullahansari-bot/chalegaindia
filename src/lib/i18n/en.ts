@@ -2112,7 +2112,7 @@ export const en = {
     friendGoal: (name: string) => `${name} reached their goal today`,
     friendSteps: (name: string, steps: string) => `${name} has walked ${steps} steps`,
     liveHint: 'Add friends to see when they walk.',
-    storyTitle: (sunday: boolean) => (sunday ? 'Your week in Kolkata is ready' : 'Last week’s story is ready'),
+    storyTitle: (sunday: boolean): string => (sunday ? 'Your week in Kolkata is ready' : 'Last week’s story is ready'),
     storyBody: 'Distance, days walked, your place in the ward.',
   },
   me: {
