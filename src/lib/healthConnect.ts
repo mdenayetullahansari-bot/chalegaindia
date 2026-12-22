@@ -57,6 +57,11 @@ async function hasStepsPermission(HC: HealthConnectModule): Promise<boolean> {
   );
 }
 
+async function hasBackgroundRead(HC: HealthConnectModule): Promise<boolean> {
+  const granted = await HC.getGrantedPermissions();
+  return granted.some((p) => 'recordType' in p && p.recordType === 'BackgroundAccessPermission');
+}
+
 /** Whether the person turned it on in Chalega (they can turn it off without revoking in Android). */
 async function wantsSync(): Promise<boolean> {
   try {
@@ -85,12 +90,50 @@ export async function connectHealthConnect(): Promise<HealthConnectStatus> {
   if (!HC) return 'unavailable';
   const r = await ready(HC);
   if (r !== 'ok') return r;
-  if (!(await hasStepsPermission(HC))) {
-    await HC.requestPermission([{ accessType: 'read', recordType: 'Steps' }]);
+  if (!(await hasStepsPermission(HC)) || !(await hasBackgroundRead(HC))) {
+    // Background read lets Chalega upload steps every ~15 minutes with the app
+    // closed. Phones that don't support it just don't grant it.
+    await HC.requestPermission([
+      { accessType: 'read', recordType: 'Steps' },
+      { accessType: 'read', recordType: 'BackgroundAccessPermission' },
+    ]);
   }
   if (!(await hasStepsPermission(HC))) return 'not_connected';
   await AsyncStorage.setItem(CONNECTED_KEY, 'on');
   return 'connected';
+}
+
+/** Whether steps can be read while Chalega is closed (Health Connect connected and background read granted). */
+export async function canReadStepsInBackground(): Promise<boolean> {
+  const HC = loadHealthConnect();
+  if (!HC) return false;
+  try {
+    if (!(await wantsSync())) return false;
+    if ((await ready(HC)) !== 'ok') return false;
+    return (await hasStepsPermission(HC)) && (await hasBackgroundRead(HC));
+  } catch (e) {
+    console.log('Health Connect background check failed:', e);
+    return false;
+  }
+}
+
+/** Call only from a button the person tapped: asks for background read if it is missing. */
+export async function requestBackgroundStepReads(): Promise<boolean> {
+  const HC = loadHealthConnect();
+  if (!HC) return false;
+  try {
+    if ((await ready(HC)) !== 'ok') return false;
+    if (!(await hasBackgroundRead(HC))) {
+      await HC.requestPermission([
+        { accessType: 'read', recordType: 'Steps' },
+        { accessType: 'read', recordType: 'BackgroundAccessPermission' },
+      ]);
+    }
+    return (await hasStepsPermission(HC)) && (await hasBackgroundRead(HC));
+  } catch (e) {
+    console.log('Health Connect background request failed:', e);
+    return false;
+  }
 }
 
 /** Stops reading in Chalega. Android's own permission stays until the person removes it in Health Connect. */

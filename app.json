@@ -28,6 +28,7 @@
         "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND",
         "android.permission.VIBRATE",
         "android.permission.POST_NOTIFICATIONS"
       ],

@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, Linking, Platform, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
@@ -18,6 +18,8 @@ import { FEATURES } from '@/lib/features';
 import { useElderMode } from '@/lib/elderMode';
 import { ElderHome } from '@/components/home/ElderHome';
 import { doneCount, getProfileCompletion } from '@/services/profileCompletionService';
+import { ensureBackgroundStepSync } from '@/services/backgroundStepSync';
+import { getHealthConnectStatus, requestBackgroundStepReads } from '@/lib/healthConnect';
 import {
   AppText,
   Button,
@@ -76,6 +78,8 @@ const REFRESH_INTERVAL_MS = 60000;
 /** When the person last tapped Not now on the profile card (ms); the card returns after 7 days. */
 const PROFILE_SNOOZE_KEY = 'home.profileCardSnoozed.v1';
 const PROFILE_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
+/** Set once the person has seen the background-steps battery tip. */
+const BG_TIP_KEY = 'home.backgroundStepsTip.v1';
 const WATER_TARGET = 8;
 
 type HomeData = {
@@ -307,6 +311,38 @@ export default function HomeScreen() {
     }, []),
   );
 
+  /** 'ask': Health Connect is on but can't read in the background; 'tip': sync is on, show the battery tip once. */
+  const [bgCard, setBgCard] = useState<'ask' | 'tip' | null>(null);
+  const [bgWorking, setBgWorking] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'android') return;
+      (async () => {
+        if ((await getHealthConnectStatus()) !== 'connected') return setBgCard(null);
+        const on = await ensureBackgroundStepSync();
+        const seen = await AsyncStorage.getItem(BG_TIP_KEY).catch(() => null);
+        setBgCard(seen ? null : on ? 'tip' : 'ask');
+      })().catch(() => setBgCard(null));
+    }, []),
+  );
+
+  const allowBackgroundSteps = async () => {
+    setBgWorking(true);
+    try {
+      const granted = await requestBackgroundStepReads();
+      const on = granted && (await ensureBackgroundStepSync());
+      setBgCard(on ? 'tip' : 'ask');
+    } finally {
+      setBgWorking(false);
+    }
+  };
+
+  const closeBgTip = () => {
+    setBgCard(null);
+    AsyncStorage.setItem(BG_TIP_KEY, 'seen').catch(() => undefined);
+  };
+
   const snoozeProfile = () => {
     setProfileSnoozed(true);
     AsyncStorage.setItem(PROFILE_SNOOZE_KEY, String(Date.now())).catch(() => undefined);
@@ -439,6 +475,25 @@ export default function HomeScreen() {
         </Card>
       ) : (
         <>
+          {status === 'ready' && data.signedIn && bgCard ? (
+            <Card variant="outline" style={styles.ageGenderCard}>
+              <View style={styles.rowGap}>
+                <Ionicons name="sync-outline" size={20} color={colors.primary} />
+                <AppText variant="bodyStrong" style={styles.flex}>
+                  {bgCard === 'ask' ? t.home.bgAskTitle : t.home.bgTipTitle}
+                </AppText>
+              </View>
+              <AppText tone="muted">{bgCard === 'ask' ? t.home.bgAskBody : t.home.bgTipBody}</AppText>
+              <View style={styles.rowGap}>
+                {bgCard === 'ask' ? (
+                  <Button label={t.home.bgAskAction} size="sm" loading={bgWorking} onPress={allowBackgroundSteps} />
+                ) : (
+                  <Button label={t.home.bgTipAction} size="sm" onPress={() => Linking.openSettings().catch(() => undefined)} />
+                )}
+                <Button label={bgCard === 'ask' ? t.home.ageGenderSkip : t.home.bgTipDone} size="sm" variant="ghost" onPress={closeBgTip} />
+              </View>
+            </Card>
+          ) : null}
           {status === 'ready' && data.signedIn && profileDone !== null && !profileSnoozed ? (
             <Card variant="outline" style={styles.ageGenderCard}>
               <View style={styles.rowGap}>
