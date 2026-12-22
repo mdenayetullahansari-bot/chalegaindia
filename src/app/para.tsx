@@ -39,6 +39,7 @@ export default function ParaScreen() {
     { icon: 'trophy', tone: 'streak', title: t.more.competitions, sub: t.more.competitionsSub, path: '/competitions?from=more' },
   ];
   const together: Row[] = [
+    { icon: 'sparkles', tone: 'streak', title: t.more.festivalWalks, sub: t.more.festivalWalksSub, path: '/festival-walks' },
     { icon: 'sunny', tone: 'points', title: t.more.communityDay, sub: t.more.communityDaySub, path: '/community-day' },
     { icon: 'business', tone: 'points', title: t.more.groups, sub: t.more.groupsSub, path: '/groups' },
     { icon: 'people', tone: 'primary', title: t.more.friends, sub: t.more.friendsSub, path: '/friends' },
