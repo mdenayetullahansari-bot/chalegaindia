@@ -227,6 +227,14 @@ export default function MoreScreen() {
         />
         <ListRow
           divider
+          icon="flag"
+          tone="points"
+          title={t.more.maidanChallenge}
+          subtitle={t.more.maidanChallengeSub}
+          onPress={() => goTo('/maidan-challenge')}
+        />
+        <ListRow
+          divider
           icon="trophy-outline"
           tone="streak"
           title={t.more.maidanLegends}
@@ -365,6 +373,14 @@ export default function MoreScreen() {
             onPress={() => goTo('/challenges')}
           />
         ) : null}
+        <ListRow
+          divider
+          icon="alert-circle"
+          tone="danger"
+          title={t.more.sos}
+          subtitle={t.more.sosSub}
+          onPress={() => goTo('/sos')}
+        />
         {FEATURES.elderCheckIn ? (
           <ListRow
             divider

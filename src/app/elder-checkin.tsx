@@ -157,6 +157,15 @@ function ElderCheckIn() {
 
   return (
     <Screen edges={['top', 'bottom']} header={header}>
+      <Button
+        label={t.more.sos}
+        icon="alert-circle"
+        variant="danger"
+        fullWidth
+        onPress={() => router.push('/sos')}
+        style={styles.sosButton}
+      />
+
       {/* My own check-in */}
       {enabled && status ? (
         <Card variant="hero">
@@ -372,6 +381,7 @@ function ElderCheckIn() {
 }
 
 const styles = StyleSheet.create({
+  sosButton: { marginBottom: space.md },
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
