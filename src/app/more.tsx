@@ -267,6 +267,14 @@ export default function MoreScreen() {
           subtitle={t.more.maidanLegendsSub}
           onPress={() => goTo('/maidan-legends')}
         />
+        <ListRow
+          divider
+          icon="map"
+          tone="primary"
+          title={t.more.wardVsWard}
+          subtitle={t.more.wardVsWardSub}
+          onPress={() => goTo('/ward-vs-ward')}
+        />
       </Card>
 
       <SectionHeader title={t.watch.moreSection} />
