@@ -49,8 +49,8 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow Chalega Kolkata to use your location to pin your delivery address, find your KMC ward, and match delivery jobs if you are a delivery partner.",
-          "locationAlwaysAndWhenInUsePermission": "Allow Chalega Kolkata to use your location to match delivery jobs while you are online.",
+          "locationWhenInUsePermission": "Allow Chalega Kolkata to use your location to record your walks and maidan laps, find your KMC ward, pin your delivery address, and match delivery jobs if you are a delivery partner.",
+          "locationAlwaysAndWhenInUsePermission": "Allow Chalega Kolkata to use your location to keep recording a walk while the screen is off, and to match delivery jobs while you are online.",
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true,
           "isIosBackgroundLocationEnabled": true

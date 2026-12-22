@@ -217,6 +217,22 @@ export default function MoreScreen() {
           subtitle={t.more.fairScoreSub}
           onPress={() => goTo('/fair-score')}
         />
+        <ListRow
+          divider
+          icon="navigate"
+          tone="primary"
+          title={t.more.recordWalk}
+          subtitle={t.more.recordWalkSub}
+          onPress={() => goTo('/record-walk')}
+        />
+        <ListRow
+          divider
+          icon="trophy-outline"
+          tone="streak"
+          title={t.more.maidanLegends}
+          subtitle={t.more.maidanLegendsSub}
+          onPress={() => goTo('/maidan-legends')}
+        />
       </Card>
 
       <SectionHeader title={t.watch.moreSection} />

@@ -1109,6 +1109,56 @@ export default function WalkingScreen() {
         ) : null}
       </Card>
 
+      {/* Recorded walks, Maidan Legends and Fair Score */}
+      <Card
+        onPress={() => router.push('/record-walk')}
+        accessibilityLabel={t.more.recordWalk}
+        style={styles.mt12}
+      >
+        <View style={styles.rowGap}>
+          <IconBadge name="navigate" tone="primary" />
+          <View style={styles.flex}>
+            <AppText variant="subheading">{t.more.recordWalk}</AppText>
+            <AppText variant="caption" tone="muted">
+              {t.more.recordWalkSub}
+            </AppText>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
+        </View>
+      </Card>
+      <Card
+        onPress={() => router.push('/maidan-legends')}
+        accessibilityLabel={t.more.maidanLegends}
+        style={styles.mt12}
+      >
+        <View style={styles.rowGap}>
+          <IconBadge name="trophy-outline" tone="streak" />
+          <View style={styles.flex}>
+            <AppText variant="subheading">{t.more.maidanLegends}</AppText>
+            <AppText variant="caption" tone="muted">
+              {t.more.maidanLegendsSub}
+            </AppText>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
+        </View>
+      </Card>
+      <Card
+        onPress={() => router.push('/fair-score')}
+        accessibilityLabel={t.more.fairScore}
+        style={styles.mt12}
+      >
+        <View style={styles.rowGap}>
+          <IconBadge name="podium" tone="success" />
+          <View style={styles.flex}>
+            <AppText variant="subheading">{t.more.fairScore}</AppText>
+            <AppText variant="caption" tone="muted">
+              {t.more.fairScoreSub}
+            </AppText>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
+        </View>
+      </Card>
+
       {/* Level */}
       <SectionHeader title={t.walk.levelSection} />
       <Card
