@@ -8,6 +8,7 @@ import { getStrings, useT } from '@/lib/i18n';
 import { AdDailyLimitError, createRewardedAd } from '@/lib/rewardedAds';
 import { withTimeout } from '@/lib/withTimeout';
 import { getLevel } from '@/lib/levels';
+import { redeemPartnerReward } from '@/services/partnerRewardsService';
 import {
   AppText,
   Button,
@@ -49,6 +50,10 @@ type Reward = {
   title: string;
   description: string;
   cost: number;
+  /** 'partner_discount' rewards come from local shops and give a code. */
+  rewardType: string;
+  partnerName: string;
+  partnerArea: string;
 };
 
 const DEFAULT_REWARDS: Reward[] = [];
@@ -92,7 +97,7 @@ export default function RewardsScreen() {
           supabase.rpc('get_my_reward_redemptions'),
           supabase
             .from('chalega_reward_catalog')
-            .select('id, emoji, category, title, description, cost')
+            .select('id, emoji, category, title, description, cost, reward_type, partner_name, partner_area')
             .eq('active', true)
             .order('sort_order', { ascending: true }),
         ]),
@@ -121,6 +126,9 @@ export default function RewardsScreen() {
             title: string;
             description: string;
             cost: number;
+            reward_type: string | null;
+            partner_name: string | null;
+            partner_area: string | null;
           }) => ({
             id: reward.id,
             emoji: reward.emoji,
@@ -128,6 +136,9 @@ export default function RewardsScreen() {
             title: reward.title,
             description: reward.description,
             cost: Number(reward.cost) || 0,
+            rewardType: reward.reward_type ?? '',
+            partnerName: reward.partner_name ?? '',
+            partnerArea: reward.partner_area ?? '',
           })
         )
       );
@@ -326,6 +337,18 @@ export default function RewardsScreen() {
     }
 
     const redeem = async () => {
+      if (reward.rewardType === 'partner_discount') {
+        try {
+          await redeemPartnerReward(reward.id);
+          await loadWallet();
+          router.push('/reward-codes');
+        } catch (error) {
+          console.log('Partner reward redemption failed:', error);
+          if (Platform.OS === 'web') window.alert(rw().redeemFailed);
+          else Alert.alert(rw().failedTitle, rw().redeemFailed);
+        }
+        return;
+      }
       try {
         const {
           data: redemptionResult,
@@ -569,6 +592,11 @@ export default function RewardsScreen() {
                     <AppText variant="caption" tone="muted">
                       {reward.description}
                     </AppText>
+                    {reward.partnerName ? (
+                      <AppText variant="caption" tone="primary">
+                        {w.atPartner(reward.partnerArea ? `${reward.partnerName}, ${reward.partnerArea}` : reward.partnerName)}
+                      </AppText>
+                    ) : null}
                   </View>
                 </View>
 
@@ -596,6 +624,17 @@ export default function RewardsScreen() {
                   </View>
                 ) : null}
 
+                {alreadyClaimed && reward.rewardType === 'partner_discount' ? (
+                  <Button
+                    label={w.showCode}
+                    icon="qr-code-outline"
+                    variant="secondary"
+                    fullWidth
+                    onPress={() => router.push('/reward-codes')}
+                    style={styles.mt12}
+                  />
+                ) : null}
+
                 {!alreadyClaimed ? (
                   <Button
                     label={affordable ? w.redeem : w.locked}
@@ -612,6 +651,15 @@ export default function RewardsScreen() {
           })}
         </View>
       )}
+
+      <Button
+        label={w.myCodes}
+        icon="ticket-outline"
+        variant="secondary"
+        fullWidth
+        onPress={() => router.push('/reward-codes')}
+        style={styles.mt12}
+      />
 
       {/* Recent activity */}
       <SectionHeader title={w.recent} actionLabel={w.viewAll} onAction={showAllHistory} />
