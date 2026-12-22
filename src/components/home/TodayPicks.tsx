@@ -121,9 +121,28 @@ export function TodayPicks({ steps, goal }: { steps: number; goal: number }) {
   if (!data) return null;
   const picks = choosePicks(data, Math.max(steps, data.steps), goal || data.goal, w);
   const para = data.para;
+  const dow = new Date().getDay();
+  const storyDay = dow === 0 ? 'sun' : dow === 1 ? 'mon' : null;
 
   return (
     <View>
+      {storyDay ? (
+        <Card variant="hero" style={styles.story} onPress={() => router.push('/week-story')} accessibilityLabel={w.storyTitle(storyDay === 'sun')}>
+          <View style={styles.row}>
+            <Ionicons name="calendar" size={24} color={colors.primaryOnDark} />
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong" tone="onDark">
+                {w.storyTitle(storyDay === 'sun')}
+              </AppText>
+              <AppText variant="caption" tone="onDarkMuted">
+                {w.storyBody}
+              </AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textOnDarkMuted} />
+          </View>
+        </Card>
+      ) : null}
+
       <SectionHeader title={w.title} />
       <View style={styles.list}>
         {picks.map((p) => (
@@ -185,6 +204,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   flex: { flex: 1, gap: 2 },
   live: { marginTop: space.md, borderRadius: radius.xl, gap: space.xs },
+  story: { marginTop: space.md, borderRadius: radius.xl },
   liveTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   now: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#7FE26D' },
