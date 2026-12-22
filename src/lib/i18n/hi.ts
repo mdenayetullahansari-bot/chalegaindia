@@ -1305,7 +1305,7 @@ export const hi: Strings = {
     loadError: 'Maidans did not load',
     introSub: 'Stand in the middle of each maidan, tap New maidan, then Use my location here.',
     newPlace: 'New maidan',
-    none: 'No maidans yet. Add Park Circus, Addapukur and Munshi Talao from the spot.',
+    none: 'No maidans yet. Add Park Circus, Paddapukur and Munshi Talab maidans from the spot.',
     newTitle: 'New maidan',
     editTitle: 'Edit maidan',
     formSub: 'Radius: how far from the middle still counts as inside. Lap: the length of one round.',
