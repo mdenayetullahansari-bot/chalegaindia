@@ -71,6 +71,7 @@ export default function MaidanLegendsScreen() {
         {w.intro}
       </AppText>
       <Button label={w.record} icon="play" fullWidth onPress={() => router.push('/record-walk')} />
+      <Button label={t.more.maidanChallenge} icon="flag" variant="secondary" fullWidth onPress={() => router.push('/maidan-challenge')} style={styles.mt8} />
 
       <View style={styles.list}>
         {legends.length === 0 ? (
@@ -138,6 +139,7 @@ export default function MaidanLegendsScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   intro: { marginBottom: space.md },
+  mt8: { marginTop: space.sm },
   list: { gap: space.md, marginTop: space.lg },
   card: { gap: space.xs },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.md },

@@ -109,3 +109,48 @@ export function durationLabel(s: number): string {
   const two = (n: number) => String(n).padStart(2, '0');
   return h > 0 ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`;
 }
+
+export type ChallengeTeam = {
+  challengeId: string;
+  title: string;
+  startsOn: string;
+  endsOn: string;
+  daysDone: number;
+  placeId: string;
+  placeName: string;
+  area: string;
+  members: number;
+  teamSteps: number;
+  averageDailySteps: number;
+  /** Null until the team has 5 members. */
+  rank: number | null;
+  isMyTeam: boolean;
+  mySteps: number | null;
+};
+
+/** Every maidan team in the current Maidan Walk Challenge, best first. */
+export async function listChallengeTeams(): Promise<ChallengeTeam[]> {
+  const { data, error } = await supabase.rpc('get_maidan_challenge');
+  if (error) throw error;
+  return ((data as Record<string, unknown>[] | null) ?? []).map((r) => ({
+    challengeId: text(r.challenge_id),
+    title: text(r.title),
+    startsOn: text(r.starts_on),
+    endsOn: text(r.ends_on),
+    daysDone: Number(r.days_done) || 0,
+    placeId: text(r.place_id),
+    placeName: text(r.place_name),
+    area: text(r.area),
+    members: Number(r.members) || 0,
+    teamSteps: Number(r.team_steps) || 0,
+    averageDailySteps: Number(r.average_daily_steps) || 0,
+    rank: r.rank === null || r.rank === undefined ? null : Number(r.rank),
+    isMyTeam: r.is_my_team === true,
+    mySteps: r.my_steps === null || r.my_steps === undefined ? null : Number(r.my_steps),
+  }));
+}
+
+export async function joinMaidanTeam(challengeId: string, placeId: string): Promise<void> {
+  const { error } = await supabase.rpc('join_maidan_team', { p_challenge_id: challengeId, p_place_id: placeId });
+  if (error) throw error;
+}
