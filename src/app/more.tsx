@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Alert, Platform, StyleSheet, View, Switch } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 
@@ -14,6 +14,7 @@ import { supabase } from '@/lib/supabase';
 import { relock } from '@/lib/appLock';
 import { cancelAllReminders, restoreAllReminders } from '@/lib/reminders';
 import { unregisterPush } from '@/lib/pushNotifications';
+import { setElderMode, useElderMode } from '@/lib/elderMode';
 import { useT } from '@/lib/i18n';
 import {
   AppText,
@@ -95,6 +96,7 @@ export default function MoreScreen() {
     }, []),
   );
 
+  const elderMode = useElderMode();
   const goTo = (route: Href) => router.push(route);
 
   const createAccount = async () => {
@@ -396,6 +398,14 @@ export default function MoreScreen() {
           title={t.more.sos}
           subtitle={t.more.sosSub}
           onPress={() => goTo('/sos')}
+        />
+        <ListRow
+          divider
+          icon="text"
+          tone="primary"
+          title={t.more.elderMode}
+          subtitle={t.more.elderModeSub}
+          trailing={<Switch value={!!elderMode} onValueChange={(on) => void setElderMode(on)} accessibilityLabel={t.more.elderMode} />}
         />
         {FEATURES.elderCheckIn ? (
           <ListRow
