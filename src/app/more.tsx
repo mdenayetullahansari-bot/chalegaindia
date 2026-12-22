@@ -261,6 +261,14 @@ export default function MoreScreen() {
         />
         <ListRow
           divider
+          icon="ribbon"
+          tone="points"
+          title={t.more.ambassador}
+          subtitle={t.more.ambassadorSub}
+          onPress={() => goTo('/ambassador')}
+        />
+        <ListRow
+          divider
           icon="sparkles"
           tone="streak"
           title={t.more.festivalWalks}
