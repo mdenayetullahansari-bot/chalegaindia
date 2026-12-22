@@ -235,6 +235,14 @@ export default function MoreScreen() {
         />
         <ListRow
           divider
+          icon="heart"
+          tone="success"
+          title={t.more.causes}
+          subtitle={t.more.causesSub}
+          onPress={() => goTo('/causes')}
+        />
+        <ListRow
+          divider
           icon="trophy-outline"
           tone="streak"
           title={t.more.maidanLegends}

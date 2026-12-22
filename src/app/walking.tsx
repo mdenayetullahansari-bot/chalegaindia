@@ -1111,6 +1111,22 @@ export default function WalkingScreen() {
 
       {/* Recorded walks, Maidan Legends and Fair Score */}
       <Card
+        onPress={() => router.push('/causes')}
+        accessibilityLabel={t.more.causes}
+        style={styles.mt12}
+      >
+        <View style={styles.rowGap}>
+          <IconBadge name="heart" tone="success" />
+          <View style={styles.flex}>
+            <AppText variant="subheading">{t.more.causes}</AppText>
+            <AppText variant="caption" tone="muted">
+              {t.more.causesSub}
+            </AppText>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
+        </View>
+      </Card>
+      <Card
         onPress={() => router.push('/maidan-challenge')}
         accessibilityLabel={t.more.maidanChallenge}
         style={styles.mt12}
