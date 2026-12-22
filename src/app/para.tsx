@@ -34,6 +34,7 @@ export default function ParaScreen() {
 
   const compete: Row[] = [
     { icon: 'podium', tone: 'success', title: t.more.fairScore, sub: t.more.fairScoreSub, path: '/fair-score' },
+    { icon: 'map', tone: 'primary', title: t.more.wardVsWard, sub: t.more.wardVsWardSub, path: '/ward-vs-ward' },
     { icon: 'trophy-outline', tone: 'streak', title: t.more.maidanLegends, sub: t.more.maidanLegendsSub, path: '/maidan-legends' },
     { icon: 'trophy', tone: 'streak', title: t.more.competitions, sub: t.more.competitionsSub, path: '/competitions?from=more' },
   ];
