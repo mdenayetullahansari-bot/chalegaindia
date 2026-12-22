@@ -17,6 +17,7 @@ import { FestivalCard } from '@/components/home/FestivalCard';
 import { FEATURES } from '@/lib/features';
 import { useElderMode } from '@/lib/elderMode';
 import { ElderHome } from '@/components/home/ElderHome';
+import { doneCount, getProfileCompletion } from '@/services/profileCompletionService';
 import {
   AppText,
   Button,
@@ -72,7 +73,9 @@ const getGreeting = (t: Strings) => {
  */
 const REFRESH_INTERVAL_MS = 60000;
 /** Set when the person taps Skip on the age and gender card. */
-const AGE_GENDER_SKIP_KEY = 'home.ageGenderSkipped.v1';
+/** When the person last tapped Not now on the profile card (ms); the card returns after 7 days. */
+const PROFILE_SNOOZE_KEY = 'home.profileCardSnoozed.v1';
+const PROFILE_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 const WATER_TARGET = 8;
 
 type HomeData = {
@@ -288,20 +291,25 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   /** When set, the numbers shown are not fresh: the time they were saved. */
   const [staleSince, setStaleSince] = useState<string | null>(null);
-  const [ageGenderSkipped, setAgeGenderSkipped] = useState(true);
+  /** Steps done of 4 on the profile card, or null to hide it (finished and claimed, or unknown). */
+  const [profileDone, setProfileDone] = useState<number | null>(null);
+  const [profileSnoozed, setProfileSnoozed] = useState(true);
   const elderMode = useElderMode();
 
   useFocusEffect(
     useCallback(() => {
-      AsyncStorage.getItem(AGE_GENDER_SKIP_KEY)
-        .then((v) => setAgeGenderSkipped(v === 'yes'))
-        .catch(() => setAgeGenderSkipped(false));
+      AsyncStorage.getItem(PROFILE_SNOOZE_KEY)
+        .then((v) => setProfileSnoozed(!!v && Date.now() - Number(v) < PROFILE_SNOOZE_MS))
+        .catch(() => setProfileSnoozed(false));
+      getProfileCompletion()
+        .then((c) => setProfileDone(c && !c.claimed ? doneCount(c) : null))
+        .catch(() => setProfileDone(null));
     }, []),
   );
 
-  const skipAgeGender = () => {
-    setAgeGenderSkipped(true);
-    AsyncStorage.setItem(AGE_GENDER_SKIP_KEY, 'yes').catch(() => undefined);
+  const snoozeProfile = () => {
+    setProfileSnoozed(true);
+    AsyncStorage.setItem(PROFILE_SNOOZE_KEY, String(Date.now())).catch(() => undefined);
   };
   const hasLoaded = useRef(false);
   const lastGoodAt = useRef<string | null>(null);
@@ -431,18 +439,22 @@ export default function HomeScreen() {
         </Card>
       ) : (
         <>
-          {status === 'ready' && data.signedIn && data.needsAgeGender && !ageGenderSkipped ? (
+          {status === 'ready' && data.signedIn && profileDone !== null && !profileSnoozed ? (
             <Card variant="outline" style={styles.ageGenderCard}>
               <View style={styles.rowGap}>
-                <Ionicons name="people-outline" size={20} color={colors.primary} />
+                <Ionicons name="person-circle-outline" size={20} color={colors.primary} />
                 <AppText variant="bodyStrong" style={styles.flex}>
-                  {t.home.ageGenderTitle}
+                  {profileDone === 4 ? t.home.profileReadyTitle : t.home.profileTitle}
+                </AppText>
+                <AppText variant="caption" tone="muted">
+                  {t.home.profileCount(profileDone)}
                 </AppText>
               </View>
-              <AppText tone="muted">{t.home.ageGenderBody}</AppText>
+              <AppText tone="muted">{profileDone === 4 ? t.home.profileReadyBody : t.home.profileBody}</AppText>
+              <ProgressBar value={profileDone / 4} />
               <View style={styles.rowGap}>
-                <Button label={t.home.ageGenderAction} size="sm" onPress={() => router.push('/profile-settings')} />
-                <Button label={t.home.ageGenderSkip} size="sm" variant="ghost" onPress={skipAgeGender} />
+                <Button label={profileDone === 4 ? t.home.profileClaim : t.home.profileAction} size="sm" onPress={() => router.push('/finish-profile')} />
+                <Button label={t.home.ageGenderSkip} size="sm" variant="ghost" onPress={snoozeProfile} />
               </View>
             </Card>
           ) : null}
