@@ -219,6 +219,14 @@ export default function MoreScreen() {
         />
         <ListRow
           divider
+          icon="people"
+          tone="primary"
+          title={t.more.friends}
+          subtitle={t.more.friendsSub}
+          onPress={() => goTo('/friends')}
+        />
+        <ListRow
+          divider
           icon="navigate"
           tone="primary"
           title={t.more.recordWalk}
