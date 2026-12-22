@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 export type Gender = 'women' | 'men';
 
 export type ProfileCompletion = {
+  name: string | null;
   ward: boolean;
   wardNumber: number | null;
   age: number | null;
@@ -16,7 +17,9 @@ export type ProfileCompletion = {
 };
 
 export const doneCount = (c: ProfileCompletion) =>
-  [c.ward, c.age !== null, c.gender !== null, c.notifications].filter(Boolean).length;
+  [c.name !== null, c.ward, c.age !== null, c.gender !== null, c.notifications].filter(Boolean).length;
+
+export const PROFILE_STEPS = 5;
 
 export async function getProfileCompletion(): Promise<ProfileCompletion | null> {
   const { data, error } = await supabase.rpc('get_my_profile_completion');
@@ -25,6 +28,7 @@ export async function getProfileCompletion(): Promise<ProfileCompletion | null> 
   const r = data as Record<string, unknown>;
   const gender = r.gender === 'women' || r.gender === 'men' ? r.gender : null;
   return {
+    name: typeof r.name === 'string' && r.name.trim() ? r.name.trim() : null,
     ward: r.ward === true,
     wardNumber: r.ward_number == null ? null : Number(r.ward_number),
     age: typeof r.age === 'number' ? r.age : null,
@@ -35,7 +39,7 @@ export async function getProfileCompletion(): Promise<ProfileCompletion | null> 
 }
 
 /** Saves age and/or gender on the signed-in profile. */
-export async function saveAgeGender(patch: { age?: number; gender?: Gender }): Promise<void> {
+export async function saveAgeGender(patch: { age?: number; gender?: Gender; full_name?: string }): Promise<void> {
   const {
     data: { user },
   } = await supabase.auth.getUser();

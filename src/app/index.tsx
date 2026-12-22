@@ -17,7 +17,7 @@ import { FestivalCard } from '@/components/home/FestivalCard';
 import { FEATURES } from '@/lib/features';
 import { useElderMode } from '@/lib/elderMode';
 import { ElderHome } from '@/components/home/ElderHome';
-import { doneCount, getProfileCompletion } from '@/services/profileCompletionService';
+import { PROFILE_STEPS, doneCount, getProfileCompletion } from '@/services/profileCompletionService';
 import { ensureBackgroundStepSync } from '@/services/backgroundStepSync';
 import { getHealthConnectStatus, requestBackgroundStepReads } from '@/lib/healthConnect';
 import {
@@ -499,16 +499,16 @@ export default function HomeScreen() {
               <View style={styles.rowGap}>
                 <Ionicons name="person-circle-outline" size={20} color={colors.primary} />
                 <AppText variant="bodyStrong" style={styles.flex}>
-                  {profileDone === 4 ? t.home.profileReadyTitle : t.home.profileTitle}
+                  {profileDone === PROFILE_STEPS ? t.home.profileReadyTitle : t.home.profileTitle}
                 </AppText>
                 <AppText variant="caption" tone="muted">
                   {t.home.profileCount(profileDone)}
                 </AppText>
               </View>
-              <AppText tone="muted">{profileDone === 4 ? t.home.profileReadyBody : t.home.profileBody}</AppText>
-              <ProgressBar value={profileDone / 4} />
+              <AppText tone="muted">{profileDone === PROFILE_STEPS ? t.home.profileReadyBody : t.home.profileBody}</AppText>
+              <ProgressBar value={profileDone / PROFILE_STEPS} />
               <View style={styles.rowGap}>
-                <Button label={profileDone === 4 ? t.home.profileClaim : t.home.profileAction} size="sm" onPress={() => router.push('/finish-profile')} />
+                <Button label={profileDone === PROFILE_STEPS ? t.home.profileClaim : t.home.profileAction} size="sm" onPress={() => router.push('/finish-profile')} />
                 <Button label={t.home.ageGenderSkip} size="sm" variant="ghost" onPress={snoozeProfile} />
               </View>
             </Card>

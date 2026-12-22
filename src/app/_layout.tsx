@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   ActivityIndicator,
+  AppState,
   View,
 } from 'react-native';
 
@@ -38,6 +39,7 @@ import {
 } from '@/lib/guest-session';
 
 import { restoreAllReminders } from '@/lib/reminders';
+import { touchPresence } from '@/services/presenceService';
 import { listenForNotificationTaps, registerPushIfAllowed } from '@/lib/pushNotifications';
 import { BRAND } from '@/lib/brand';
 import { hydrateLanguage, useT } from '@/lib/i18n';
@@ -67,6 +69,18 @@ export default function RootLayout() {
   const pathname = usePathname();
   const router = useRouter();
   const t = useT();
+
+  // Who's active (admin): ping on screen changes and when the app comes back.
+  useEffect(() => {
+    void touchPresence(pathname);
+  }, [pathname]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void touchPresence(pathname);
+    });
+    return () => sub.remove();
+  }, [pathname]);
 
   const [
     session,
