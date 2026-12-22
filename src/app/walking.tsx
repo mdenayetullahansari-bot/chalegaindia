@@ -1143,6 +1143,22 @@ export default function WalkingScreen() {
         </View>
       </Card>
       <Card
+        onPress={() => router.push('/fitness-check')}
+        accessibilityLabel={t.more.fitnessCheck}
+        style={styles.mt12}
+      >
+        <View style={styles.rowGap}>
+          <IconBadge name="pulse" tone="success" />
+          <View style={styles.flex}>
+            <AppText variant="subheading">{t.more.fitnessCheck}</AppText>
+            <AppText variant="caption" tone="muted">
+              {t.more.fitnessCheckSub}
+            </AppText>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
+        </View>
+      </Card>
+      <Card
         onPress={() => router.push('/para')}
         accessibilityLabel={t.para.title}
         style={styles.mt12}
