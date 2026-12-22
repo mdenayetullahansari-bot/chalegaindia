@@ -54,6 +54,7 @@ const buildSections = (w: AdminText): { title: string; items: { icon: IconName; 
         ? [{ icon: 'walk' as IconName, tone: 'success' as Tone, title: w.items.walkGroups.title, sub: w.items.walkGroups.sub, path: '/admin-walk-groups' as Href }]
         : []),
       { icon: 'navigate', tone: 'success', title: w.items.walkPlaces.title, sub: w.items.walkPlaces.sub, path: '/admin-walk-places' },
+      { icon: 'swap-horizontal', tone: 'primary', title: w.items.bodol.title, sub: w.items.bodol.sub, path: '/admin-bodol' },
       { icon: 'heart', tone: 'success', title: w.items.causes.title, sub: w.items.causes.sub, path: '/admin-causes' },
       { icon: 'gift', tone: 'points', title: w.items.partnerRewards.title, sub: w.items.partnerRewards.sub, path: '/admin-partner-rewards' },
       ...(FEATURES.communityEvents
