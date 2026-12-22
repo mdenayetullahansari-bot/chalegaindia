@@ -26,6 +26,17 @@ function getTodayKey(): string {
 export async function syncDailySteps(
   nextSteps: number
 ): Promise<DailyStepsSyncResult | null> {
+  return syncStepsForDate(getTodayKey(), nextSteps);
+}
+
+/**
+ * Same as syncDailySteps for another day. The backend accepts only
+ * yesterday, today and tomorrow, and keeps the higher total.
+ */
+export async function syncStepsForDate(
+  stepDate: string,
+  nextSteps: number
+): Promise<DailyStepsSyncResult | null> {
   const steps = Math.max(0, Math.min(200000, Math.floor(nextSteps)));
 
   const {
@@ -40,8 +51,6 @@ export async function syncDailySteps(
   if (!user) {
     return null;
   }
-
-  const stepDate = getTodayKey();
 
   const { data, error } = await supabase.rpc(
     'sync_my_daily_steps',
