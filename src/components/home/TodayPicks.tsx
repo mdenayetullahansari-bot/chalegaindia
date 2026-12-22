@@ -58,6 +58,17 @@ export function choosePicks(d: MyToday, steps: number, goal: number, w: Strings[
     picks.push({ key: 'ward', icon: 'location', tone: 'info', title: w.setWard, body: w.setWardBody, href: '/kmc-ward' });
   }
 
+  if (d.ambassadorWalk) {
+    const a = d.ambassadorWalk;
+    picks.push({
+      key: 'ambassadorWalk',
+      icon: 'people',
+      tone: 'success',
+      title: a.when === 'today' ? w.groupWalkToday(a.time) : w.groupWalkTomorrow(a.time),
+      body: w.groupWalkBody(a.place, a.name),
+      href: '/para',
+    });
+  }
   if (d.family) {
     picks.push({
       key: 'family',

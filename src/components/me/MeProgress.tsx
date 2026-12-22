@@ -9,7 +9,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { useT } from '@/lib/i18n';
 import { getMyProgress, type BadgeKey, type MyProgress } from '@/services/progressService';
-import { AppText, Card, ProgressBar, SectionHeader, colors, palette, radius, space } from '@/ui';
+import { AppText, Card, ProgressBar, SectionHeader, StatusPill, colors, palette, radius, space } from '@/ui';
 import type { IconName, Tone } from '@/ui';
 
 const BADGE_LOOK: Record<BadgeKey, { icon: IconName; tone: Tone }> = {
@@ -79,6 +79,7 @@ export function MeProgress() {
   return (
     <View>
       <Card style={styles.levelCard}>
+        {data.ambassadorWard != null ? <StatusPill label={w.ambassadorBadge(data.ambassadorWard)} tone="points" icon="ribbon" /> : null}
         <View style={styles.rowBetween}>
           <AppText variant="subheading">{w.level(data.level, levelName)}</AppText>
           {nextName ? (
