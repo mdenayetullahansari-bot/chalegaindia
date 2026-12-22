@@ -69,6 +69,8 @@ const getGreeting = (t: Strings) => {
  * Pull to refresh still updates at once.
  */
 const REFRESH_INTERVAL_MS = 60000;
+/** Set when the person taps Skip on the age and gender card. */
+const AGE_GENDER_SKIP_KEY = 'home.ageGenderSkipped.v1';
 const WATER_TARGET = 8;
 
 type HomeData = {
@@ -82,6 +84,8 @@ type HomeData = {
   activity: string;
   sleep: string;
   lastCheckInDate: string;
+  /** Age or gender missing, so the person can't join age-group competitions. */
+  needsAgeGender: boolean;
 };
 
 const EMPTY: HomeData = {
@@ -95,6 +99,7 @@ const EMPTY: HomeData = {
   activity: '',
   sleep: '',
   lastCheckInDate: '',
+  needsAgeGender: false,
 };
 
 async function fetchHomeData(): Promise<HomeData> {
@@ -128,7 +133,7 @@ async function fetchHomeData(): Promise<HomeData> {
       .order('step_date', { ascending: false }),
     supabase
       .from('profiles')
-      .select('daily_step_goal, points')
+      .select('daily_step_goal, points, age, gender')
       .eq('id', user.id)
       .maybeSingle(),
     supabase
@@ -188,6 +193,7 @@ async function fetchHomeData(): Promise<HomeData> {
     activity: typeof healthCheckIn?.activity === 'string' ? healthCheckIn.activity : '',
     sleep: typeof healthCheckIn?.sleep === 'string' ? healthCheckIn.sleep : '',
     lastCheckInDate: healthCheckIn?.checkin_date ?? '',
+    needsAgeGender: typeof profile?.age !== 'number' || !profile?.gender,
     points: Math.max(0, Number(profile?.points) || 0),
   };
 }
@@ -276,6 +282,20 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   /** When set, the numbers shown are not fresh: the time they were saved. */
   const [staleSince, setStaleSince] = useState<string | null>(null);
+  const [ageGenderSkipped, setAgeGenderSkipped] = useState(true);
+
+  useFocusEffect(
+    useCallback(() => {
+      AsyncStorage.getItem(AGE_GENDER_SKIP_KEY)
+        .then((v) => setAgeGenderSkipped(v === 'yes'))
+        .catch(() => setAgeGenderSkipped(false));
+    }, []),
+  );
+
+  const skipAgeGender = () => {
+    setAgeGenderSkipped(true);
+    AsyncStorage.setItem(AGE_GENDER_SKIP_KEY, 'yes').catch(() => undefined);
+  };
   const hasLoaded = useRef(false);
   const lastGoodAt = useRef<string | null>(null);
 
@@ -400,6 +420,22 @@ export default function HomeScreen() {
         </Card>
       ) : (
         <>
+          {status === 'ready' && data.signedIn && data.needsAgeGender && !ageGenderSkipped ? (
+            <Card variant="outline" style={styles.ageGenderCard}>
+              <View style={styles.rowGap}>
+                <Ionicons name="people-outline" size={20} color={colors.primary} />
+                <AppText variant="bodyStrong" style={styles.flex}>
+                  {t.home.ageGenderTitle}
+                </AppText>
+              </View>
+              <AppText tone="muted">{t.home.ageGenderBody}</AppText>
+              <View style={styles.rowGap}>
+                <Button label={t.home.ageGenderAction} size="sm" onPress={() => router.push('/profile-settings')} />
+                <Button label={t.home.ageGenderSkip} size="sm" variant="ghost" onPress={skipAgeGender} />
+              </View>
+            </Card>
+          ) : null}
+
           {/* Today hero */}
           <Card variant="hero" style={styles.hero}>
             <View style={styles.heroTop}>
@@ -645,6 +681,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   staleNote: { marginBottom: space.md },
+  ageGenderCard: { marginBottom: space.md, gap: space.sm },
   bold: { fontWeight: '700' },
   tabular: { fontVariant: ['tabular-nums'] },
   mt4: { marginTop: space.xs },

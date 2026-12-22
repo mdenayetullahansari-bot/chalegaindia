@@ -209,6 +209,14 @@ export default function MoreScreen() {
           subtitle={t.more.competitionsSub}
           onPress={() => goTo('/competitions?from=more')}
         />
+        <ListRow
+          divider
+          icon="podium"
+          tone="success"
+          title={t.more.fairScore}
+          subtitle={t.more.fairScoreSub}
+          onPress={() => goTo('/fair-score')}
+        />
       </Card>
 
       <SectionHeader title={t.watch.moreSection} />
