@@ -11,7 +11,8 @@
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.enayetansari.WalkWard54",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSMotionUsageDescription": "Allow Chalega Kolkata to count your steps for your daily goal, challenges and the fitness check."
       }
     },
     "android": {
@@ -26,7 +27,9 @@
       "permissions": [
         "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.SCHEDULE_EXACT_ALARM",
-        "android.permission.health.READ_STEPS"
+        "android.permission.health.READ_STEPS",
+        "android.permission.VIBRATE",
+        "android.permission.POST_NOTIFICATIONS"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
