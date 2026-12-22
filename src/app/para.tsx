@@ -43,6 +43,7 @@ export default function ParaScreen() {
     { icon: 'walk', tone: 'success', title: t.more.walkGroups, sub: t.more.walkGroupsSub, path: '/walk-groups', show: FEATURES.walkGroups },
     { icon: 'calendar', tone: 'info', title: t.more.events, sub: t.more.eventsSub, path: '/events', show: FEATURES.communityEvents },
     { icon: 'heart', tone: 'success', title: t.more.causes, sub: t.more.causesSub, path: '/causes' },
+    { icon: 'swap-horizontal', tone: 'points', title: t.more.bodol, sub: t.more.bodolSub, path: '/bodol' },
   ];
 
   const list = (rows: Row[]) => (

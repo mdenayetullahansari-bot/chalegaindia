@@ -41,7 +41,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Chalega Kolkata to use your camera to scan food barcodes and photograph medical documents.",
+          "cameraPermission": "Allow Chalega Kolkata to use your camera to scan food barcodes and photograph medical documents and things you give on Para Bodol.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -66,8 +66,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Chalega Kolkata to use your photos to add medical documents.",
-          "cameraPermission": "Allow Chalega Kolkata to use your camera to scan food barcodes and photograph medical documents.",
+          "photosPermission": "Allow Chalega Kolkata to use your photos to add medical documents and photos of things you give on Para Bodol.",
+          "cameraPermission": "Allow Chalega Kolkata to use your camera to scan food barcodes and photograph medical documents and things you give on Para Bodol.",
           "microphonePermission": false
         }
       ],

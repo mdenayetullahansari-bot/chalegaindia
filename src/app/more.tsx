@@ -253,6 +253,14 @@ export default function MoreScreen() {
         />
         <ListRow
           divider
+          icon="swap-horizontal"
+          tone="points"
+          title={t.more.bodol}
+          subtitle={t.more.bodolSub}
+          onPress={() => goTo('/bodol')}
+        />
+        <ListRow
+          divider
           icon="trophy-outline"
           tone="streak"
           title={t.more.maidanLegends}
