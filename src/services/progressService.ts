@@ -106,3 +106,51 @@ export async function getMyToday(): Promise<MyToday> {
     },
   };
 }
+
+export type MyWeek = {
+  weekStart: string;
+  weekEnd: string;
+  complete: boolean;
+  steps: number;
+  km: number;
+  daysWalked: number;
+  goalDays: number;
+  best: { day: string; steps: number } | null;
+  prevSteps: number;
+  ward: number | null;
+  rank: number | null;
+  prevRank: number | null;
+  wardWalkers: number;
+  wardRank: number | null;
+  wards: number | null;
+  shabash: number;
+  laps: number;
+};
+
+/** Sunday: this week. Other days: last week (Monday to Sunday, IST). */
+export async function getMyWeek(): Promise<MyWeek> {
+  const { data, error } = await supabase.rpc('get_my_week');
+  if (error) throw error;
+  const r = obj(data) ?? {};
+  const best = obj(r.best);
+  const n = (v: unknown) => (v == null ? null : num(v));
+  return {
+    weekStart: str(r.week_start),
+    weekEnd: str(r.week_end),
+    complete: r.complete === true,
+    steps: num(r.steps),
+    km: num(r.km),
+    daysWalked: num(r.days_walked),
+    goalDays: num(r.goal_days),
+    best: best ? { day: str(best.day), steps: num(best.steps) } : null,
+    prevSteps: num(r.prev_steps),
+    ward: n(r.ward),
+    rank: n(r.rank),
+    prevRank: n(r.prev_rank),
+    wardWalkers: num(r.ward_walkers),
+    wardRank: n(r.ward_rank),
+    wards: n(r.wards),
+    shabash: num(r.shabash),
+    laps: num(r.laps),
+  };
+}

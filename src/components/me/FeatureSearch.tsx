@@ -17,6 +17,7 @@ type Feature = { title: string; sub: string; icon: IconName; tone: Tone; href: H
 function featureIndex(t: Strings, isAdmin: boolean): Feature[] {
   const m = t.more;
   const all: Feature[] = [
+    { title: t.weekStory.title, sub: t.weekStory.menuSub, icon: 'calendar', tone: 'info', href: '/week-story' },
     { title: m.rewards, sub: m.rewardsSub, icon: 'gift', tone: 'points', href: '/rewards' },
     { title: m.pointsActivity, sub: m.pointsActivitySub, icon: 'time', tone: 'neutral', href: '/points-activity' },
     { title: m.missions, sub: m.missionsSub, icon: 'flag', tone: 'primary', href: '/missions' },
