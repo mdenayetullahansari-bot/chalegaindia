@@ -8,10 +8,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { localUserId } from '@/lib/localUser';
 import { useT, type Strings } from '@/lib/i18n';
-import { readTodayStepsFromHealthConnect } from '@/lib/healthConnect';
+import { readTodayStepsFromHealthConnect, readYesterdayStepsFromHealthConnect } from '@/lib/healthConnect';
 import { keepWalkNudgesFresh } from '@/lib/walkNudges';
 import { stepStreakFromRows } from '@/lib/stepStreak';
-import { syncDailySteps } from '@/services/dailyStepsService';
+import { syncDailySteps, syncStepsForDate } from '@/services/dailyStepsService';
 import { AajKolkataCard } from '@/components/home/AajKolkataCard';
 import { FestivalCard } from '@/components/home/FestivalCard';
 import { FEATURES } from '@/lib/features';
@@ -153,6 +153,21 @@ async function fetchHomeData(): Promise<HomeData> {
   const todaySteps = fromHc !== null && fromHc > savedToday ? fromHc : savedToday;
   if (todaySteps > savedToday) {
     syncDailySteps(todaySteps).catch((e) => console.warn('[HOME] Health Connect step sync failed:', e));
+  }
+
+  // Steps walked yesterday after the app was last opened would otherwise be
+  // lost to challenges and competitions. The backend keeps the higher total.
+  const yesterday = new Date(`${todayKey}T00:00:00`);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(
+    yesterday.getDate(),
+  ).padStart(2, '0')}`;
+  const savedYesterday = Number((stepRows ?? []).find((row) => row.step_date === yesterdayKey)?.steps ?? 0) || 0;
+  const yesterdayFromHc = await readYesterdayStepsFromHealthConnect();
+  if (yesterdayFromHc !== null && yesterdayFromHc > savedYesterday) {
+    syncStepsForDate(yesterdayKey, yesterdayFromHc).catch((e) =>
+      console.warn('[HOME] Yesterday step catch-up failed:', e),
+    );
   }
 
   const dailyGoal =

@@ -112,17 +112,34 @@ export function openHealthConnectApp(): void {
  * apps itself when aggregating.
  */
 export async function readTodayStepsFromHealthConnect(): Promise<number | null> {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  return readStepsBetween(start, new Date());
+}
+
+/**
+ * Yesterday's whole-day total (local midnight to midnight), or null when not
+ * connected or the read fails. Lets the app save steps walked after the last
+ * time it was opened yesterday, so challenges and competitions still count them.
+ */
+export async function readYesterdayStepsFromHealthConnect(): Promise<number | null> {
+  const end = new Date();
+  end.setHours(0, 0, 0, 0);
+  const start = new Date(end);
+  start.setDate(start.getDate() - 1);
+  return readStepsBetween(start, end);
+}
+
+async function readStepsBetween(start: Date, end: Date): Promise<number | null> {
   const HC = loadHealthConnect();
   if (!HC) return null;
   try {
     if (!(await wantsSync())) return null;
     if ((await ready(HC)) !== 'ok') return null;
     if (!(await hasStepsPermission(HC))) return null;
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
     const result = await HC.aggregateRecord({
       recordType: 'Steps',
-      timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: new Date().toISOString() },
+      timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end.toISOString() },
     });
     const total = Number(result.COUNT_TOTAL);
     return Number.isFinite(total) && total >= 0 ? Math.floor(total) : null;
