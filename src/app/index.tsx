@@ -15,6 +15,8 @@ import { syncDailySteps, syncStepsForDate } from '@/services/dailyStepsService';
 import { AajKolkataCard } from '@/components/home/AajKolkataCard';
 import { FestivalCard } from '@/components/home/FestivalCard';
 import { FEATURES } from '@/lib/features';
+import { useElderMode } from '@/lib/elderMode';
+import { ElderHome } from '@/components/home/ElderHome';
 import {
   AppText,
   Button,
@@ -86,6 +88,8 @@ type HomeData = {
   lastCheckInDate: string;
   /** Age or gender missing, so the person can't join age-group competitions. */
   needsAgeGender: boolean;
+  /** First name, for Elder mode's greeting. */
+  name: string;
 };
 
 const EMPTY: HomeData = {
@@ -100,6 +104,7 @@ const EMPTY: HomeData = {
   sleep: '',
   lastCheckInDate: '',
   needsAgeGender: false,
+  name: '',
 };
 
 async function fetchHomeData(): Promise<HomeData> {
@@ -133,7 +138,7 @@ async function fetchHomeData(): Promise<HomeData> {
       .order('step_date', { ascending: false }),
     supabase
       .from('profiles')
-      .select('daily_step_goal, points, age, gender')
+      .select('daily_step_goal, points, age, gender, full_name')
       .eq('id', user.id)
       .maybeSingle(),
     supabase
@@ -194,6 +199,7 @@ async function fetchHomeData(): Promise<HomeData> {
     sleep: typeof healthCheckIn?.sleep === 'string' ? healthCheckIn.sleep : '',
     lastCheckInDate: healthCheckIn?.checkin_date ?? '',
     needsAgeGender: typeof profile?.age !== 'number' || !profile?.gender,
+    name: String(profile?.full_name ?? '').trim().split(' ')[0] ?? '',
     points: Math.max(0, Number(profile?.points) || 0),
   };
 }
@@ -283,6 +289,7 @@ export default function HomeScreen() {
   /** When set, the numbers shown are not fresh: the time they were saved. */
   const [staleSince, setStaleSince] = useState<string | null>(null);
   const [ageGenderSkipped, setAgeGenderSkipped] = useState(true);
+  const elderMode = useElderMode();
 
   useFocusEffect(
     useCallback(() => {
@@ -361,6 +368,10 @@ export default function HomeScreen() {
   const goalReached = data.steps >= goal;
   const checkedInToday = data.lastCheckInDate === getLocalDateKey();
   const healthScore = computeHealthScore(data, stepProgress, checkedInToday);
+
+  if (elderMode && data.signedIn && status !== 'error') {
+    return <ElderHome steps={data.steps} goal={goal} name={data.name} />;
+  }
 
   return (
     <Screen refreshing={refreshing} onRefresh={onRefresh}>
