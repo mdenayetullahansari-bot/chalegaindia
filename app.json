@@ -86,7 +86,7 @@
         {
           "backgroundColor": "#FFF6EA",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 120
+          "imageWidth": 150
         }
       ],
       "react-native-health-connect",

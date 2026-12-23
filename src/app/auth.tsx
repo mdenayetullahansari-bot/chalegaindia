@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 
 import {
   Alert,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -18,6 +17,7 @@ import {
 } from 'expo-router';
 
 import { supabase } from '@/lib/supabase';
+import { BrandLockup } from '@/components/brand/BrandLockup';
 import { getStrings, useT } from '@/lib/i18n';
 import { startGuestSession } from '@/lib/guest-session';
 import {
@@ -662,16 +662,7 @@ export default function AuthScreen() {
 
   const brandBlock = (title: string, subtitle: string) => (
     <View style={styles.brandBlock}>
-      <Image
-        source={require('../../assets/images/logo-216.png')}
-        style={styles.logo}
-        resizeMode="contain"
-        accessibilityIgnoresInvertColors
-        accessibilityLabel="Chalega Kolkata"
-      />
-      <AppText variant="overline" tone="primary" style={styles.mt12}>
-        Chalega Kolkata
-      </AppText>
+      <BrandLockup />
       <AppText variant="title" align="center" accessibilityRole="header" style={styles.mt4}>
         {title}
       </AppText>
