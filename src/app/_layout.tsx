@@ -265,10 +265,10 @@ export default function RootLayout() {
         headerShown: false,
 
         tabBarActiveTintColor:
-          colors.primary,
+          colors.tabActive,
 
         tabBarInactiveTintColor:
-          colors.textSubtle,
+          colors.tabInactive,
 
         tabBarStyle: isMainTab
           ? {
@@ -285,10 +285,10 @@ export default function RootLayout() {
                 ),
 
               backgroundColor:
-                colors.surface,
+                colors.tabBar,
 
               borderTopColor:
-                colors.border,
+                colors.tabBarBorder,
 
               elevation: 0,
             }
