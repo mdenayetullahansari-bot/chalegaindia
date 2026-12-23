@@ -54,6 +54,13 @@ export const palette = {
 
   onDark: '#FFFFFF',
   onDark2: '#B9C7D6',
+
+  // Matra brand colours (logo and splash).
+  terracotta: '#C2452D',
+  indigo: '#1E2A4A',
+  indigo2: '#5C6378',
+  cream: '#FFF6EA',
+  creamLine: '#EFDFC8',
 } as const;
 
 export const colors = {
@@ -92,6 +99,12 @@ export const colors = {
   dangerSoft: palette.redSoft,
   info: palette.blue,
   infoSoft: palette.blueSoft,
+
+  // Bottom tab bar, in the Matra brand colours.
+  tabBar: palette.cream,
+  tabBarBorder: palette.creamLine,
+  tabActive: palette.terracotta,
+  tabInactive: palette.indigo2,
 } as const;
 
 export type Tone =
