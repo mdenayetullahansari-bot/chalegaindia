@@ -40,7 +40,8 @@ export function choosePicks(d: MyToday, steps: number, goal: number, w: Strings[
       icon: 'walk',
       tone: 'primary',
       title: w.stepsLeft(fmt(left)),
-      body: w.stepsLeftBody(Math.max(5, Math.ceil(left / 100))),
+      // Over ~45 minutes left, suggest a first step instead of one long walk.
+      body: left > 4500 ? w.stepsLeftChunk : w.stepsLeftBody(Math.max(5, Math.ceil(left / 100))),
       href: '/walking',
     });
   } else {

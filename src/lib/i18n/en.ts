@@ -2085,6 +2085,7 @@ export const en = {
     title: 'Your 3 for today',
     stepsLeft: (n: string) => `${n} steps to your goal`,
     stepsLeftBody: (min: number) => `About a ${min}-minute walk does it.`,
+    stepsLeftChunk: 'Start small: a 30-minute walk now adds about 3,000 steps.',
     goalDone: 'Goal reached today',
     goalDoneBody: 'Send a Shabash to a friend who is still walking.',
     wardBehind: (mine: number, other: number, gap: string) => `Ward ${mine} is ${gap} steps a day behind Ward ${other}`,
