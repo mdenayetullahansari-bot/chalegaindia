@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import { BrandLockup } from '@/components/brand/BrandLockup';
 import { getStrings, useT } from '@/lib/i18n';
 import {
   AppText,
@@ -200,15 +201,7 @@ export default function ResetPasswordScreen() {
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen edges={['top', 'bottom']} contentStyle={styles.content}>
         <View style={styles.brandBlock}>
-          <Image
-            source={require('../../assets/images/logo-216.png')}
-            style={styles.logo}
-            resizeMode="contain"
-            accessibilityLabel="Chalega Kolkata"
-          />
-          <AppText variant="overline" tone="primary" style={styles.mt12}>
-            Chalega Kolkata
-          </AppText>
+          <BrandLockup />
           <AppText variant="title" align="center" accessibilityRole="header" style={styles.mt4}>
             {w.title}
           </AppText>
