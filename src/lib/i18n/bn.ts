@@ -2182,6 +2182,7 @@ export const bn: Strings = {
     title: 'আজ আপনার ৩টি কাজ',
     stepsLeft: (n: string) => `লক্ষ্যে পৌঁছতে আর ${n} পা`,
     stepsLeftBody: (min: number) => `মোটামুটি ${min} মিনিট হাঁটলেই হবে।`,
+    stepsLeftChunk: 'ছোট করে শুরু করুন: এখন ৩০ মিনিট হাঁটলে মোটামুটি ৩,০০০ পা হবে।',
     goalDone: 'আজকের লক্ষ্য পূরণ',
     goalDoneBody: 'যে বন্ধু এখনও হাঁটছেন, তাঁকে একটা শাবাশ পাঠান।',
     wardBehind: (mine: number, other: number, gap: string) => `ওয়ার্ড ${mine} দিনে ${gap} পা পিছিয়ে ওয়ার্ড ${other}-এর থেকে`,

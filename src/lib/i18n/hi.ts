@@ -2183,6 +2183,7 @@ export const hi: Strings = {
     title: 'आज के आपके 3 काम',
     stepsLeft: (n: string) => `लक्ष्य तक ${n} कदम और`,
     stepsLeftBody: (min: number) => `लगभग ${min} मिनट की सैर काफ़ी है।`,
+    stepsLeftChunk: 'छोटे से शुरू कीजिए: अभी 30 मिनट की सैर से लगभग 3,000 कदम जुड़ेंगे।',
     goalDone: 'आज का लक्ष्य पूरा',
     goalDoneBody: 'जो दोस्त अभी चल रहे हैं, उन्हें शाबाश भेजिए।',
     wardBehind: (mine: number, other: number, gap: string) => `वार्ड ${mine} रोज़ ${gap} कदम पीछे है वार्ड ${other} से`,
