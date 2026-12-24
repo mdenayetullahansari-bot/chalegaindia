@@ -1,6 +1,6 @@
 /** Local shops: approved Chalega sellers, each opening its own shop page. */
 import React, { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 
 import { useT } from '@/lib/i18n';
@@ -52,9 +52,13 @@ export default function Shops() {
           >
             <Card>
               <View style={styles.row}>
-                <View style={styles.emojiWrap}>
-                  <AppText style={styles.emoji}>{shop.emoji}</AppText>
-                </View>
+                {shop.image ? (
+                  <Image source={{ uri: shop.image }} style={styles.thumb} resizeMode="cover" accessible={false} />
+                ) : (
+                  <View style={styles.emojiWrap}>
+                    <AppText style={styles.emoji}>{shop.emoji}</AppText>
+                  </View>
+                )}
                 <View style={styles.flex}>
                   <AppText variant="bodyStrong">{shop.name}</AppText>
                   <AppText variant="caption" tone="muted">
@@ -82,6 +86,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
   emojiWrap: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   emoji: { fontSize: 26 },
+  thumb: { width: 64, height: 64, borderRadius: radius.md, backgroundColor: colors.primarySoft },
   press: { marginBottom: space.sm },
   pressed: { opacity: 0.85 },
 });

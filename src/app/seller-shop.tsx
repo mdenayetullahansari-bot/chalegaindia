@@ -4,13 +4,13 @@
  * not open yet, so "Notify me" leads to the coming-soon screen.
  */
 import React, { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { useT } from '@/lib/i18n';
 import { getShop, rupees, type ShopPage } from '@/services/marketplaceService';
 import { errorMessage } from '@/services/skillsService';
-import { AppText, Button, Card, EmptyState, ErrorState, LoadingState, Screen, ScreenHeader, StatusPill, space } from '@/ui';
+import { AppText, Button, Card, EmptyState, ErrorState, LoadingState, Screen, ScreenHeader, StatusPill, colors, radius, space } from '@/ui';
 
 export default function SellerShop() {
   const t = useT();
@@ -73,8 +73,21 @@ export default function SellerShop() {
 
           {shop.items.map((p) => (
             <Card key={p.id}>
+              {p.images.length ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photos} style={styles.photoStrip}>
+                  {p.images.map((uri, i) => (
+                    <Image
+                      key={uri}
+                      source={{ uri }}
+                      style={[styles.photo, p.images.length === 1 && styles.photoWide]}
+                      resizeMode="cover"
+                      accessibilityLabel={`${p.title} ${i + 1}`}
+                    />
+                  ))}
+                </ScrollView>
+              ) : null}
               <View style={styles.row}>
-                <AppText style={styles.itemEmoji}>{p.emoji}</AppText>
+                {p.images.length ? null : <AppText style={styles.itemEmoji}>{p.emoji}</AppText>}
                 <View style={styles.flex}>
                   <AppText variant="bodyStrong">{p.title}</AppText>
                   {p.description ? (
@@ -117,4 +130,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   emoji: { fontSize: 36, marginBottom: space.xs },
   itemEmoji: { fontSize: 30 },
+  photoStrip: { marginBottom: space.md },
+  photos: { gap: space.sm },
+  photo: { width: 220, height: 240, borderRadius: radius.md, backgroundColor: colors.surfaceMuted },
+  photoWide: { width: 300 },
 });
