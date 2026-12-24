@@ -53,7 +53,7 @@ function featureIndex(t: Strings, isAdmin: boolean): Feature[] {
     { title: m.orders, sub: m.ordersSub, icon: 'receipt', tone: 'neutral', href: '/customer-orders', show: FEATURES.shopping },
     { title: m.market, sub: m.marketSub, icon: 'basket', tone: 'primary', href: '/community-market', show: FEATURES.shopping },
     { title: m.kitchens, sub: m.kitchensSub, icon: 'restaurant', tone: 'points', href: '/home-kitchens', show: FEATURES.shopping },
-    { title: m.healthShop, sub: m.healthShopSub, icon: 'bag-handle', tone: 'primary', href: '/shop', show: FEATURES.shopping },
+    { title: m.healthShop, sub: m.healthShopSub, icon: 'bag-handle', tone: 'primary', href: '/shop', show: FEATURES.shopping || FEATURES.shoppingPreview },
     { title: m.delivery, sub: m.deliverySub, icon: 'bicycle', tone: 'success', href: '/delivery-dashboard' },
     { title: m.partnerships, sub: m.partnershipsSub, icon: 'business', tone: 'info', href: '/partner' },
     { title: m.adminDashboard, sub: m.adminDashboardSub, icon: 'grid', tone: 'neutral', href: '/admin', show: isAdmin },
