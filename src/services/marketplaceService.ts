@@ -56,12 +56,13 @@ export type Product = {
   unit: string;
   stock: number;
   emoji: string;
+  images: string[];
   status: ReviewStatus;
   adminNote: string;
   shop?: string;
 };
 
-export type ShopCard = { id: string; name: string; category: SellerCategory; area: string; ward: number | null; about: string; emoji: string; products: number };
+export type ShopCard = { id: string; name: string; category: SellerCategory; area: string; ward: number | null; about: string; emoji: string; products: number; image: string | null };
 export type ShopPage = ShopCard & { owner: string; address: string; gstin: string; fssai: string; returnPolicy: string; items: Product[] };
 
 const num = (v: unknown) => Number(v) || 0;
@@ -121,6 +122,7 @@ function productFrom(p: Record<string, unknown>): Product {
     unit: str(p.unit),
     stock: num(p.stock),
     emoji: str(p.emoji) || '📦',
+    images: Array.isArray(p.image_urls) ? (p.image_urls as unknown[]).filter((u): u is string => typeof u === 'string' && /^https:\/\//.test(u)) : [],
     status: status(p.status ?? 'approved'),
     adminNote: str(p.admin_note),
     shop: p.shop ? str(p.shop) : undefined,
@@ -192,6 +194,7 @@ export async function listShops(): Promise<ShopCard[]> {
     about: str(s.about),
     emoji: str(s.emoji) || '🛍️',
     products: num(s.products),
+    image: typeof s.image === 'string' && /^https:\/\//.test(s.image) ? s.image : null,
   }));
 }
 
@@ -210,6 +213,7 @@ export async function getShop(id: string): Promise<ShopPage | null> {
     about: str(s.about),
     emoji: str(s.emoji) || '🛍️',
     products: items.length,
+    image: items.find((i) => i.images.length)?.images[0] ?? null,
     owner: str(s.owner),
     address: str(s.address),
     gstin: str(s.gstin),
