@@ -1,5 +1,5 @@
 /**
- * More → Language: English, বাংলা or हिन्दी (launch item 2), and, in বাংলা,
+ * More → Language: English, বাংলা, हिन्दी or اردو (launch item 2), and, in বাংলা,
  * whether numbers show in Bengali digits (daily-use idea 14). Both are saved on this phone.
  */
 import React from 'react';
@@ -28,6 +28,7 @@ export default function LanguageScreen() {
         <View style={styles.options}>
           <RadioOption title={t.language.bengali} selected={language === 'bn'} onPress={() => choose('bn')} />
           <RadioOption title={t.language.hindi} selected={language === 'hi'} onPress={() => choose('hi')} />
+          <RadioOption title={t.language.urdu} selected={language === 'ur'} onPress={() => choose('ur')} />
           <RadioOption title={t.language.english} selected={language === 'en'} onPress={() => choose('en')} />
         </View>
       </Card>

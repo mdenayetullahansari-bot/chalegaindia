@@ -28,6 +28,7 @@ export const hi: Strings = {
     english: 'English (अंग्रेज़ी)',
     bengali: 'বাংলা (बांग्ला)',
     hindi: 'हिन्दी',
+    urdu: 'اردو (उर्दू)',
     numbersTitle: 'अंक',
     numbersIntro: 'अंक बांग्ला लिपि में दिखाएँ या 0–9 में। ऑर्डर नंबर और कोड 0–9 में ही रहेंगे, ताकि आप उन्हें कॉपी कर सकें।',
     numbersBengali: 'बांग्ला अंक (১২৩)',

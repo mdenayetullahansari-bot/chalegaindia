@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TextProps, TextStyle } from 'react-native';
 
+import { isRtl, useLanguage } from '@/lib/i18n';
 import { toBengaliDigits, useBengaliDigits } from '@/lib/i18n/numerals';
 
 import { withBengaliDigits } from './DigitText';
@@ -55,6 +56,8 @@ export function AppText({
   ...rest
 }: AppTextProps) {
   const bengaliDigits = useBengaliDigits() && !latinDigits && !rest.selectable;
+  // Urdu reads right to left: right-align it unless the screen asks for another alignment.
+  const rtl = isRtl(useLanguage());
   return (
     <Text
       maxFontSizeMultiplier={1.6}
@@ -65,6 +68,7 @@ export function AppText({
       style={[
         typeScale[variant] as TextStyle,
         { color: toneColor[tone] },
+        rtl ? styles.rtl : null,
         align ? { textAlign: align } : null,
         style,
       ]}
@@ -73,6 +77,10 @@ export function AppText({
     </Text>
   );
 }
+
+const styles = StyleSheet.create({
+  rtl: { writingDirection: 'rtl', textAlign: 'right' },
+});
 
 export const textStyles = StyleSheet.create({
   tabular: { fontVariant: ['tabular-nums'] },
