@@ -49,10 +49,12 @@ export const LAST_UPDATED = '11 December 2026';
  */
 export const LEGAL_TRANSLATIONS_APPROVED = false;
 
-export type LegalLanguage = 'en' | 'bn' | 'hi';
+export type LegalLanguage = 'en' | 'bn' | 'hi' | 'ur';
 
 /** Whether this language shows a translation (true) or the English text (false). */
-export const showsTranslation = (language: LegalLanguage) => language !== 'en' && LEGAL_TRANSLATIONS_APPROVED;
+/** Urdu has no checked translation yet, so it shows the English text with a note in Urdu. */
+export const showsTranslation = (language: LegalLanguage) =>
+  language !== 'en' && language !== 'ur' && LEGAL_TRANSLATIONS_APPROVED;
 
 export const PRIVACY_URL = 'https://chalegaindia.vercel.app/privacy';
 export const TERMS_URL = 'https://chalegaindia.vercel.app/terms';

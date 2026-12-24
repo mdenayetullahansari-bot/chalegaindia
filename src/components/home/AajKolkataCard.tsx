@@ -7,15 +7,15 @@ import { getKolkataWeather, KolkataWeather } from '@/lib/weather';
 import { useLanguage, useT, type Strings } from '@/lib/i18n';
 import { AppText, Card, Skeleton, StatusPill, colors, radius, space, tones } from '@/ui';
 
-/** Short, original thoughts for the day, in Bengali with an English and a Hindi line. */
-const THOUGHTS: { bn: string; en: string; hi: string }[] = [
-  { bn: 'ছোট পদক্ষেপ, বড় পরিবর্তন।', en: 'Small steps, big change.', hi: 'छोटे कदम, बड़ा बदलाव।' },
-  { bn: 'আজ পাড়াটা একটু হেঁটে দেখি।', en: 'Let’s take a walk around the para today.', hi: 'आज मोहल्ले में थोड़ा घूम आएँ।' },
-  { bn: 'জল খেতে ভুলবেন না।', en: 'Don’t forget to drink water.', hi: 'पानी पीना मत भूलिए।' },
-  { bn: 'সকালের হাওয়ায় মন ভালো থাকে।', en: 'Morning air keeps the mind happy.', hi: 'सुबह की हवा से मन खुश रहता है।' },
-  { bn: 'নিজের যত্ন নেওয়াও একটা কাজ।', en: 'Looking after yourself is work too.', hi: 'अपना ख़याल रखना भी एक काम है।' },
-  { bn: 'একসাথে হাঁটলে পথ ছোট লাগে।', en: 'The road feels shorter when we walk together.', hi: 'साथ चलें तो रास्ता छोटा लगता है।' },
-  { bn: 'আজকের দিনটা আপনার।', en: 'Today is yours.', hi: 'आज का दिन आपका है।' },
+/** Short, original thoughts for the day, in Bengali with an English, Hindi or Urdu line. */
+const THOUGHTS: { bn: string; en: string; hi: string; ur: string }[] = [
+  { bn: 'ছোট পদক্ষেপ, বড় পরিবর্তন।', en: 'Small steps, big change.', hi: 'छोटे कदम, बड़ा बदलाव।', ur: 'چھوٹے قدم، بڑی تبدیلی۔' },
+  { bn: 'আজ পাড়াটা একটু হেঁটে দেখি।', en: 'Let’s take a walk around the para today.', hi: 'आज मोहल्ले में थोड़ा घूम आएँ।', ur: 'آج محلے میں ذرا گھوم آئیں۔' },
+  { bn: 'জল খেতে ভুলবেন না।', en: 'Don’t forget to drink water.', hi: 'पानी पीना मत भूलिए।', ur: 'پانی پینا نہ بھولیں۔' },
+  { bn: 'সকালের হাওয়ায় মন ভালো থাকে।', en: 'Morning air keeps the mind happy.', hi: 'सुबह की हवा से मन खुश रहता है।', ur: 'صبح کی ہوا سے دل خوش رہتا ہے۔' },
+  { bn: 'নিজের যত্ন নেওয়াও একটা কাজ।', en: 'Looking after yourself is work too.', hi: 'अपना ख़याल रखना भी एक काम है।', ur: 'اپنا خیال رکھنا بھی ایک کام ہے۔' },
+  { bn: 'একসাথে হাঁটলে পথ ছোট লাগে।', en: 'The road feels shorter when we walk together.', hi: 'साथ चलें तो रास्ता छोटा लगता है।', ur: 'ساتھ چلیں تو راستہ چھوٹا لگتا ہے۔' },
+  { bn: 'আজকের দিনটা আপনার।', en: 'Today is yours.', hi: 'आज का दिन आपका है।', ur: 'آج کا دن آپ کا ہے۔' },
 ];
 
 const thoughtForToday = () => {
@@ -137,7 +137,7 @@ export function AajKolkataCard() {
         <AppText variant="bodyStrong">{thought.bn}</AppText>
         {language !== 'bn' ? (
           <AppText variant="caption" tone="muted">
-            {language === 'hi' ? thought.hi : thought.en}
+            {language === 'hi' ? thought.hi : language === 'ur' ? thought.ur : thought.en}
           </AppText>
         ) : null}
       </View>
