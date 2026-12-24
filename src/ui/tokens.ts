@@ -4,25 +4,28 @@
  * Single source of truth for colour, type, spacing, radii and elevation.
  * Screens should import from '@/ui' rather than hard-coding values.
  *
- * Direction: "Kolkata evening" — a deep midnight base (the existing brand
- * colour) for hero moments, a warm paper background for everyday reading,
- * and one clear accent (teal) for action. Orange is reserved for points and
- * rewards, yellow for streaks. Everything else is neutral, so colour always
- * means something.
+ * Direction: the Matra brand. Indigo (#1E2A4A) for hero moments, a warm
+ * paper background for everyday reading, and one clear accent, terracotta
+ * (#C2452D), for action, selected tabs and chips. Turmeric (#F2A93B) is the
+ * accent on dark surfaces. Orange is reserved for points and rewards, yellow
+ * for streaks. Everything else is neutral, so colour always means something.
+ *
+ * The keys `teal`, `tealSoft` and `tealBright` keep their old names so
+ * screens don't change, but now hold terracotta, its tint and turmeric.
  *
  * Contrast: every text/background pair used by the components below meets
- * WCAG AA (4.5:1) at body size. The bright brand teal (#00D1A7) is only used
- * on dark surfaces or as a fill; on light surfaces use `teal` (deep).
+ * WCAG AA (4.5:1) at body size. Terracotta on white is 5.0:1; turmeric is
+ * only used on indigo (7:1) or as a fill.
  */
 
 export const palette = {
-  midnight: '#061B2E',
-  midnight2: '#0E2A44',
-  midnight3: '#1A3B5C',
+  midnight: '#1E2A4A',
+  midnight2: '#2A3A62',
+  midnight3: '#3B4D78',
 
-  tealBright: '#00D1A7',
-  teal: '#00775F',
-  tealSoft: '#E3F6F1',
+  tealBright: '#F2A93B',
+  teal: '#C2452D',
+  tealSoft: '#FBEAE5',
 
   orangeBright: '#FF8A00',
   orange: '#A85400',

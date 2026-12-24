@@ -6,16 +6,16 @@ export const BRAND = {
   lockup: 'CHALEGA KOLKATA',
 
   // Core palette
-  midnight: '#061B2E',
-  teal: '#00D1A7',
+  midnight: '#1E2A4A',
+  teal: '#C2452D',
   lime: '#7FE26D',
   orange: '#FF8A00',
   yellow: '#FFD166',
 
   // Compatibility / supporting UI colours
-  navy: '#061B2E',
-  navy2: '#12395A',
-  blue: '#00D1A7',
+  navy: '#1E2A4A',
+  navy2: '#2A3A62',
+  blue: '#C2452D',
   orangeLight: '#FFF1E6',
   green: '#7FE26D',
   greenLight: '#EAF7EE',

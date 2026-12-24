@@ -37,8 +37,8 @@ export const STORY_CARD = { width: 360, height: 640 } as const;
 const STORY_PIXELS = { width: 1080, height: 1920 } as const;
 
 /** The card's background, also used for the area around it in Stories. */
-export const STORY_TOP_COLOR = '#061B2E';
-export const STORY_BOTTOM_COLOR = '#0E2A44';
+export const STORY_TOP_COLOR = '#1E2A4A';
+export const STORY_BOTTOM_COLOR = '#2A3A62';
 
 const PACKAGES: Record<StoryTarget, string> = {
   instagram: 'com.instagram.android',
