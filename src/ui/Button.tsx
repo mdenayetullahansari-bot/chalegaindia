@@ -47,7 +47,7 @@ const variants: Record<
   },
   ghost: { bg: 'transparent', fg: colors.primary, pressedBg: colors.primarySoft },
   danger: { bg: colors.danger, fg: palette.white, pressedBg: '#8F1C13' },
-  onDark: { bg: palette.tealBright, fg: palette.midnight, pressedBg: '#00B892' },
+  onDark: { bg: palette.tealBright, fg: palette.midnight, pressedBg: '#DB9530' },
 };
 
 export function Button({

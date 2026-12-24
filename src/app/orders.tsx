@@ -369,7 +369,7 @@ export default function OrdersScreen() {
           <View style={styles.loading}>
             <ActivityIndicator
               size="large"
-              color="#00D1A7"
+              color={BRAND.teal}
             />
 
             <Text style={styles.loadingText}>
