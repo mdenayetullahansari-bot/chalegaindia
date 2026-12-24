@@ -47,7 +47,7 @@ import { hydrateLanguage, useT } from '@/lib/i18n';
 import { SeoHead } from '@/components/SeoHead';
 import { hydrateNumerals } from '@/lib/i18n/numerals';
 import { colors } from '@/ui/tokens';
-import { FEATURES, isShoppingRoute } from '@/lib/features';
+import { canBrowseShop, isShoppingRoute } from '@/lib/features';
 
 // A screen that crashes while drawing shows this instead of a blank screen.
 export { CrashScreen as ErrorBoundary } from '@/components/CrashScreen';
@@ -316,7 +316,8 @@ function AppLayout() {
             },
 
         tabBarLabelStyle: {
-          fontSize: 12,
+          // Six tabs share the width when the Bazaar is open; keep labels on one line.
+          fontSize: canBrowseShop() ? 11 : 12,
           fontWeight: '600',
           marginTop: 2,
         },
@@ -381,11 +382,11 @@ function AppLayout() {
         name="shop"
         options={{
           title: t.tabs.shop,
-          href: FEATURES.shopping ? undefined : null,
+          href: canBrowseShop() ? undefined : null,
 
-          // Shop opens from Today and Para instead of its own tab.
+          // Its own tab whenever the Bazaar can be browsed (also in the preview).
           tabBarIcon: tabIcon('bag-handle', 'bag-handle-outline'),
-          tabBarItemStyle: { display: 'none' },
+          tabBarItemStyle: { display: canBrowseShop() ? 'flex' : 'none' },
         }}
       />
 

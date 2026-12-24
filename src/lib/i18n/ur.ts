@@ -3981,6 +3981,8 @@ export const ur: Strings = {
     openProfile: 'اپنی پروفائل کھولیں',
     yourProfile: 'آپ کی پروفائل',
     profileSubtitle: 'پیش رفت، اہداف اور وارڈ',
+    walkSection: 'چہل قدمی اور فٹنس',
+    safetySection: 'حفاظت اور دیکھ بھال',
     pointsSection: 'پوائنٹس اور پیش رفت',
     rewards: 'انعامات',
     rewardsSub: 'اپنے Chalega پوائنٹس استعمال کریں',

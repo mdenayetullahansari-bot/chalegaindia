@@ -5177,6 +5177,8 @@ export const hi: Strings = {
     openProfile: 'अपनी प्रोफ़ाइल खोलें',
     yourProfile: 'आपकी प्रोफ़ाइल',
     profileSubtitle: 'प्रगति, लक्ष्य और वार्ड',
+    walkSection: 'पैदल और फ़िटनेस',
+    safetySection: 'सुरक्षा और देखभाल',
     pointsSection: 'पॉइंट और प्रगति',
     rewards: 'इनाम',
     rewardsSub: 'अपने Chalega पॉइंट इस्तेमाल करें',

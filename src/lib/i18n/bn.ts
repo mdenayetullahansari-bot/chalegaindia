@@ -5165,6 +5165,8 @@ export const bn: Strings = {
     openProfile: 'আপনার প্রোফাইল খুলুন',
     yourProfile: 'আপনার প্রোফাইল',
     profileSubtitle: 'অগ্রগতি, লক্ষ্য আর ওয়ার্ড',
+    walkSection: 'হাঁটা ও ফিটনেস',
+    safetySection: 'সুরক্ষা ও যত্ন',
     pointsSection: 'পয়েন্ট ও অগ্রগতি',
     rewards: 'পুরস্কার',
     rewardsSub: 'আপনার Chalega পয়েন্ট খরচ করুন',

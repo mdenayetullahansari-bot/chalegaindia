@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Platform, StyleSheet, View, Switch } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
-import Ionicons from '@expo/vector-icons/Ionicons';
 
 import {
   endGuestSession,
@@ -20,6 +19,7 @@ import { useT } from '@/lib/i18n';
 import { socialLinks } from '@/lib/site';
 import { MeProgress } from '@/components/me/MeProgress';
 import { FeatureSearch } from '@/components/me/FeatureSearch';
+import { MeGrid, type MeTile } from '@/components/me/MeGrid';
 import {
   AppText,
   Button,
@@ -29,9 +29,10 @@ import {
   PageTitle,
   Screen,
   SectionHeader,
-  StatusPill,
   TextField,
   space,
+  type IconName,
+  type Tone,
 } from '@/ui';
 
 type Profile = { name: string; area: string };
@@ -104,6 +105,103 @@ export default function MoreScreen() {
 
   const elderMode = useElderMode();
   const goTo = (route: Href) => router.push(route);
+
+  // Tiles for each Me section. A feature that is switched off adds nothing.
+  const tile = (
+    key: string,
+    icon: IconName,
+    tone: Tone,
+    label: string,
+    hint: string | undefined,
+    route: Href | undefined,
+    show = true,
+    tag?: string,
+  ): MeTile[] => (show ? [{ key, icon, tone, label, hint, tag, onPress: route ? () => goTo(route) : undefined }] : []);
+  const soon = FEATURES.shopping ? undefined : t.shopSoon.pill;
+
+  const walkTiles: MeTile[] = [
+    ...tile('record', 'navigate', 'primary', t.more.recordWalk, t.more.recordWalkSub, '/record-walk'),
+    ...tile('fitness', 'pulse', 'success', t.more.fitnessCheck, t.more.fitnessCheckSub, '/fitness-check'),
+    ...tile('watch', 'watch', 'info', t.watch.title, t.watch.rowSub, '/connect-watch'),
+    ...tile('nudges', 'notifications', 'success', t.nudges.title, t.nudges.rowSub, '/walk-nudges'),
+    ...tile('maidan', 'flag', 'points', t.more.maidanChallenge, t.more.maidanChallengeSub, '/maidan-challenge'),
+    ...tile('festivalWalks', 'sparkles', 'streak', t.more.festivalWalks, t.more.festivalWalksSub, '/festival-walks'),
+    ...tile('trails', 'map', 'primary', t.trails.title, t.trails.moreSub, '/heritage-trails'),
+    ...tile('groups', 'walk', 'primary', t.more.walkGroups, t.more.walkGroupsSub, '/walk-groups', FEATURES.walkGroups),
+  ];
+
+  const pointsTiles: MeTile[] = [
+    ...tile('rewards', 'gift', 'points', t.more.rewards, t.more.rewardsSub, '/rewards'),
+    ...tile('activity', 'time', 'points', t.more.pointsActivity, t.more.pointsActivitySub, '/points-activity'),
+    ...tile('missions', 'flag', 'primary', t.more.missions, t.more.missionsSub, '/missions'),
+    ...tile('competitions', 'trophy', 'streak', t.more.competitions, t.more.competitionsSub, '/competitions?from=more'),
+    ...tile('fair', 'podium', 'success', t.more.fairScore, t.more.fairScoreSub, '/fair-score'),
+    ...tile('legends', 'trophy-outline', 'streak', t.more.maidanLegends, t.more.maidanLegendsSub, '/maidan-legends'),
+    ...tile('wardVsWard', 'map', 'primary', t.more.wardVsWard, t.more.wardVsWardSub, '/ward-vs-ward'),
+    ...tile('friends', 'people', 'primary', t.more.friends, t.more.friendsSub, '/friends'),
+  ];
+
+  const communityTiles: MeTile[] = [
+    ...tile('ward', 'location', 'info', t.more.ward, t.more.wardSub, '/kmc-ward'),
+    ...tile('refer', 'person-add', 'success', t.more.refer, t.more.referSub, '/referral'),
+    ...tile('family', 'people', 'primary', t.more.family, t.more.familySub, '/family-circle', FEATURES.familyCircle),
+    ...tile('garden', 'leaf', 'success', t.more.garden, t.more.gardenSub, '/garden'),
+    ...tile('festivals', 'sparkles', 'streak', t.festivals.title, t.festivals.moreSub, '/festivals'),
+    ...tile('events', 'calendar', 'info', t.more.events, t.more.eventsSub, '/events', FEATURES.communityEvents),
+    ...tile('challenges', 'trophy', 'warning', t.more.challenges, t.more.challengesSub, '/challenges', FEATURES.communityChallenges),
+    ...tile('communityDay', 'sunny', 'points', t.more.communityDay, t.more.communityDaySub, '/community-day'),
+    ...tile('causes', 'heart', 'success', t.more.causes, t.more.causesSub, '/causes'),
+    ...tile('bodol', 'swap-horizontal', 'points', t.more.bodol, t.more.bodolSub, '/bodol'),
+    ...tile('skills', 'construct', 'points', t.more.skills, t.more.skillsSub, '/skills', FEATURES.wardSkills),
+    ...tile('pif', 'heart-circle', 'success', t.more.pif, t.more.pifSub, '/pay-it-forward', FEATURES.payItForward && FEATURES.shopping),
+  ];
+
+  const shopOpen = FEATURES.shopping || FEATURES.shoppingPreview;
+  const shopTiles: MeTile[] = [
+    ...tile('shop', 'bag-handle', 'primary', t.more.healthShop, t.more.healthShopSub, '/shop', shopOpen),
+    ...tile('localShops', 'storefront', 'points', t.sell.shopsTitle, t.sell.shopsSub, '/shops', shopOpen),
+    ...tile('orders', 'receipt', 'neutral', t.more.orders, t.more.ordersSub, '/customer-orders', FEATURES.shopping),
+    ...tile('market', 'basket', 'primary', t.more.market, t.more.marketSub, FEATURES.shopping ? '/community-market' : '/shop-soon', shopOpen, soon),
+    ...tile('kitchens', 'restaurant', 'points', t.more.kitchens, t.more.kitchensSub, FEATURES.shopping ? '/home-kitchens' : '/shop-soon', shopOpen, soon),
+    ...tile('bazaar', 'pricetags', 'info', t.more.bazaar, t.more.bazaarSub, '/bazaar-prices', FEATURES.bazaarPrices),
+  ];
+
+  const earnTiles: MeTile[] = [
+    ...tile('sell', 'storefront', 'streak', t.sell.meRow, t.sell.meRowSub, '/sell'),
+    ...tile('ambassador', 'ribbon', 'points', t.more.ambassador, t.more.ambassadorSub, '/ambassador'),
+    ...tile('delivery', 'bicycle', 'success', t.more.delivery, t.more.deliverySub, '/delivery-dashboard', FEATURES.shopping),
+    ...tile('partner', 'business', 'info', t.more.partnerships, t.more.partnershipsSub, '/partner'),
+  ];
+
+  const safetyTiles: MeTile[] = [
+    ...tile('sos', 'alert-circle', 'danger', t.more.sos, t.more.sosSub, '/sos'),
+    ...tile('elder', 'heart-circle', 'danger', t.more.elder, t.more.elderSub, '/elder-checkin', FEATURES.elderCheckIn),
+    ...tile('circle', 'chatbubbles', 'neutral', t.more.circle, t.more.circleSub, undefined, true, t.more.comingSoon),
+  ];
+
+  const adminTiles: MeTile[] = [
+    ...tile('admin', 'grid', 'streak', t.more.adminDashboard, t.more.adminDashboardSub, '/admin'),
+    ...tile('payouts', 'cash', 'streak', t.more.adminPayouts, t.more.adminPayoutsSub, '/admin-payouts'),
+  ];
+
+  const accountTiles: MeTile[] = [
+    ...tile('settings', 'settings', 'neutral', t.more.profileSettings, t.more.profileSettingsSub, '/profile-settings', !guestMode),
+    ...tile('language', 'language', 'neutral', t.language.title, t.language.rowSubtitle, '/language'),
+    ...tile('backup', 'cloud-download', 'neutral', t.more.backup, t.more.backupSub, '/health-backup', Platform.OS !== 'web'),
+    ...tile('help', 'help-buoy', 'neutral', t.more.help, t.more.helpSub, '/help'),
+    ...tile('about', 'information-circle', 'primary', t.about.title, t.about.heroTitle, '/about'),
+    ...tile('privacy', 'shield-checkmark', 'neutral', t.more.privacy, t.more.privacySub, '/privacy'),
+    ...tile('terms', 'document-text', 'neutral', t.more.terms, undefined, '/terms'),
+    ...tile('delete', 'trash', 'neutral', t.more.deleteAccount, t.more.deleteAccountSub, '/delete-account', !guestMode && FEATURES.accountDeletion),
+    ...socialLinks().map((sl) => ({
+      key: sl.key,
+      icon: sl.icon as IconName,
+      tone: 'neutral' as Tone,
+      label: sl.label,
+      hint: t.about.followTitle,
+      onPress: () => void Linking.openURL(sl.url),
+    })),
+  ];
 
   const createAccount = async () => {
     await endGuestSession();
@@ -201,520 +299,48 @@ export default function MoreScreen() {
         <FeatureSearch query={query} isAdmin={isAdmin} />
       ) : (
       <>
-      <SectionHeader title={t.more.pointsSection} />
-      <Card padded={false}>
-        <ListRow
-          icon="gift"
-          tone="points"
-          title={t.more.rewards}
-          subtitle={t.more.rewardsSub}
-          onPress={() => goTo('/rewards')}
-        />
-        <ListRow
-          divider
-          icon="time"
-          tone="points"
-          title={t.more.pointsActivity}
-          subtitle={t.more.pointsActivitySub}
-          onPress={() => goTo('/points-activity')}
-        />
-        <ListRow
-          divider
-          icon="flag"
-          tone="primary"
-          title={t.more.missions}
-          subtitle={t.more.missionsSub}
-          onPress={() => goTo('/missions')}
-        />
-        <ListRow
-          divider
-          icon="trophy"
-          tone="streak"
-          title={t.more.competitions}
-          subtitle={t.more.competitionsSub}
-          onPress={() => goTo('/competitions?from=more')}
-        />
-        <ListRow
-          divider
-          icon="podium"
-          tone="success"
-          title={t.more.fairScore}
-          subtitle={t.more.fairScoreSub}
-          onPress={() => goTo('/fair-score')}
-        />
-        <ListRow
-          divider
-          icon="people"
-          tone="primary"
-          title={t.more.friends}
-          subtitle={t.more.friendsSub}
-          onPress={() => goTo('/friends')}
-        />
-        <ListRow
-          divider
-          icon="navigate"
-          tone="primary"
-          title={t.more.recordWalk}
-          subtitle={t.more.recordWalkSub}
-          onPress={() => goTo('/record-walk')}
-        />
-        <ListRow
-          divider
-          icon="pulse"
-          tone="success"
-          title={t.more.fitnessCheck}
-          subtitle={t.more.fitnessCheckSub}
-          onPress={() => goTo('/fitness-check')}
-        />
-        <ListRow
-          divider
-          icon="flag"
-          tone="points"
-          title={t.more.maidanChallenge}
-          subtitle={t.more.maidanChallengeSub}
-          onPress={() => goTo('/maidan-challenge')}
-        />
-        <ListRow
-          divider
-          icon="sunny"
-          tone="points"
-          title={t.more.communityDay}
-          subtitle={t.more.communityDaySub}
-          onPress={() => goTo('/community-day')}
-        />
-        <ListRow
-          divider
-          icon="ribbon"
-          tone="points"
-          title={t.more.ambassador}
-          subtitle={t.more.ambassadorSub}
-          onPress={() => goTo('/ambassador')}
-        />
-        <ListRow
-          divider
-          icon="storefront"
-          tone="streak"
-          title={t.sell.meRow}
-          subtitle={t.sell.meRowSub}
-          onPress={() => goTo('/sell')}
-        />
-        <ListRow
-          divider
-          icon="sparkles"
-          tone="streak"
-          title={t.more.festivalWalks}
-          subtitle={t.more.festivalWalksSub}
-          onPress={() => goTo('/festival-walks')}
-        />
-        <ListRow
-          divider
-          icon="heart"
-          tone="success"
-          title={t.more.causes}
-          subtitle={t.more.causesSub}
-          onPress={() => goTo('/causes')}
-        />
-        <ListRow
-          divider
-          icon="swap-horizontal"
-          tone="points"
-          title={t.more.bodol}
-          subtitle={t.more.bodolSub}
-          onPress={() => goTo('/bodol')}
-        />
-        <ListRow
-          divider
-          icon="trophy-outline"
-          tone="streak"
-          title={t.more.maidanLegends}
-          subtitle={t.more.maidanLegendsSub}
-          onPress={() => goTo('/maidan-legends')}
-        />
-        <ListRow
-          divider
-          icon="map"
-          tone="primary"
-          title={t.more.wardVsWard}
-          subtitle={t.more.wardVsWardSub}
-          onPress={() => goTo('/ward-vs-ward')}
-        />
-      </Card>
+      <SectionHeader title={t.more.walkSection} />
+      <MeGrid tiles={walkTiles} />
 
-      <SectionHeader title={t.watch.moreSection} />
-      <Card padded={false}>
-        <ListRow
-          icon="watch"
-          tone="info"
-          title={t.watch.title}
-          subtitle={t.watch.rowSub}
-          onPress={() => goTo('/connect-watch')}
-        />
-        <ListRow
-          divider
-          icon="notifications"
-          tone="success"
-          title={t.nudges.title}
-          subtitle={t.nudges.rowSub}
-          onPress={() => goTo('/walk-nudges')}
-        />
-      </Card>
+      <SectionHeader title={t.more.pointsSection} />
+      <MeGrid tiles={pointsTiles} />
 
       <SectionHeader title={t.more.communitySection} />
-      <Card padded={false}>
+      <MeGrid tiles={communityTiles} />
+
+      {shopTiles.length ? (
+        <>
+          <SectionHeader title={t.more.shoppingSection} />
+          <MeGrid tiles={shopTiles} />
+        </>
+      ) : null}
+
+      <SectionHeader title={t.more.earnSection} />
+      <MeGrid tiles={earnTiles} />
+
+      <SectionHeader title={t.more.safetySection} />
+      <MeGrid tiles={safetyTiles} />
+      <Card padded={false} style={styles.mt8}>
         <ListRow
-          icon="leaf"
-          tone="success"
-          title={t.more.garden}
-          subtitle={t.more.gardenSub}
-          onPress={() => goTo('/garden')}
-        />
-        <ListRow
-          divider
-          icon="location"
-          tone="info"
-          title={t.more.ward}
-          subtitle={t.more.wardSub}
-          onPress={() => goTo('/kmc-ward')}
-        />
-        <ListRow
-          divider
-          icon="people"
-          tone="success"
-          title={t.more.refer}
-          subtitle={t.more.referSub}
-          onPress={() => goTo('/referral')}
-        />
-        {FEATURES.payItForward && FEATURES.shopping ? (
-          <ListRow
-            divider
-            icon="heart-circle"
-            tone="success"
-            title={t.more.pif}
-            subtitle={t.more.pifSub}
-            onPress={() => goTo('/pay-it-forward')}
-          />
-        ) : null}
-        {FEATURES.wardSkills ? (
-          <ListRow
-            divider
-            icon="construct"
-            tone="points"
-            title={t.more.skills}
-            subtitle={t.more.skillsSub}
-            onPress={() => goTo('/skills')}
-          />
-        ) : null}
-        {FEATURES.bazaarPrices && !FEATURES.shopping ? (
-          <ListRow
-            divider
-            icon="pricetags"
-            tone="info"
-            title={t.more.bazaar}
-            subtitle={t.more.bazaarSub}
-            onPress={() => goTo('/bazaar-prices')}
-          />
-        ) : null}
-        <ListRow
-          divider
-          icon="map"
-          tone="primary"
-          title={t.trails.title}
-          subtitle={t.trails.moreSub}
-          onPress={() => goTo('/heritage-trails')}
-        />
-        {FEATURES.walkGroups ? (
-          <ListRow
-            divider
-            icon="walk"
-            tone="primary"
-            title={t.more.walkGroups}
-            subtitle={t.more.walkGroupsSub}
-            onPress={() => goTo('/walk-groups')}
-          />
-        ) : null}
-        {FEATURES.familyCircle ? (
-          <ListRow
-            divider
-            icon="people"
-            tone="primary"
-            title={t.more.family}
-            subtitle={t.more.familySub}
-            onPress={() => goTo('/family-circle')}
-          />
-        ) : null}
-        <ListRow
-          divider
-          icon="sparkles"
-          tone="streak"
-          title={t.festivals.title}
-          subtitle={t.festivals.moreSub}
-          onPress={() => goTo('/festivals')}
-        />
-        {FEATURES.communityEvents ? (
-          <ListRow
-            divider
-            icon="calendar"
-            tone="info"
-            title={t.more.events}
-            subtitle={t.more.eventsSub}
-            onPress={() => goTo('/events')}
-          />
-        ) : null}
-        {FEATURES.communityChallenges ? (
-          <ListRow
-            divider
-            icon="trophy"
-            tone="warning"
-            title={t.more.challenges}
-            subtitle={t.more.challengesSub}
-            onPress={() => goTo('/challenges')}
-          />
-        ) : null}
-        <ListRow
-          divider
-          icon="alert-circle"
-          tone="danger"
-          title={t.more.sos}
-          subtitle={t.more.sosSub}
-          onPress={() => goTo('/sos')}
-        />
-        <ListRow
-          divider
           icon="text"
           tone="primary"
           title={t.more.elderMode}
           subtitle={t.more.elderModeSub}
           trailing={<Switch value={!!elderMode} onValueChange={(on) => void setElderMode(on)} accessibilityLabel={t.more.elderMode} />}
         />
-        {FEATURES.elderCheckIn ? (
-          <ListRow
-            divider
-            icon="heart-circle"
-            tone="danger"
-            title={t.more.elder}
-            subtitle={t.more.elderSub}
-            onPress={() => goTo('/elder-checkin')}
-          />
-        ) : null}
-        <ListRow
-          divider
-          icon="chatbubbles"
-          tone="neutral"
-          title={t.more.circle}
-          subtitle={t.more.circleSub}
-          trailing={<StatusPill label={t.more.comingSoon} />}
-        />
-      </Card>
-
-      {FEATURES.shopping ? (
-        <>
-          <SectionHeader title={t.more.shoppingSection} />
-          <Card padded={false}>
-            <ListRow
-              icon="receipt"
-              tone="neutral"
-              title={t.more.orders}
-              subtitle={t.more.ordersSub}
-              onPress={() => goTo('/customer-orders')}
-            />
-            <ListRow
-              divider
-              icon="basket"
-              tone="primary"
-              title={t.more.market}
-              subtitle={t.more.marketSub}
-              onPress={() => goTo('/community-market')}
-            />
-            {FEATURES.bazaarPrices ? (
-              <ListRow
-                divider
-                icon="pricetags"
-                tone="info"
-                title={t.more.bazaar}
-                subtitle={t.more.bazaarSub}
-                onPress={() => goTo('/bazaar-prices')}
-              />
-            ) : null}
-            <ListRow
-              divider
-              icon="restaurant"
-              tone="points"
-              title={t.more.kitchens}
-              subtitle={t.more.kitchensSub}
-              onPress={() => goTo('/home-kitchens')}
-            />
-            <ListRow
-              divider
-              icon="bag-handle"
-              tone="primary"
-              title={t.more.healthShop}
-              subtitle={t.more.healthShopSub}
-              onPress={() => goTo('/shop')}
-            />
-          </Card>
-        </>
-      ) : null}
-
-      {!FEATURES.shopping && FEATURES.shoppingPreview ? (
-        <>
-          <SectionHeader title={t.more.shoppingSection} />
-          <Card padded={false}>
-            <ListRow
-              icon="bag-handle"
-              tone="primary"
-              title={t.more.healthShop}
-              subtitle={t.shopSoon.bannerTitle}
-              onPress={() => goTo('/shop')}
-            />
-            <ListRow
-              divider
-              icon="basket"
-              tone="primary"
-              title={t.more.market}
-              subtitle={t.shopSoon.soonBody}
-              trailing={<StatusPill label={t.shopSoon.pill} tone="streak" />}
-              onPress={() => goTo('/shop-soon')}
-            />
-            <ListRow
-              divider
-              icon="restaurant"
-              tone="points"
-              title={t.more.kitchens}
-              subtitle={t.shopSoon.soonBody}
-              trailing={<StatusPill label={t.shopSoon.pill} tone="streak" />}
-              onPress={() => goTo('/shop-soon')}
-            />
-          </Card>
-        </>
-      ) : null}
-
-      <SectionHeader title={t.more.earnSection} />
-      <Card padded={false}>
-        {FEATURES.shopping ? (
-          <ListRow
-            icon="bicycle"
-            tone="success"
-            title={t.more.delivery}
-            subtitle={t.more.deliverySub}
-            onPress={() => goTo('/delivery-dashboard')}
-          />
-        ) : null}
-        <ListRow
-          divider={FEATURES.shopping}
-          icon="business"
-          tone="info"
-          title={t.more.partnerships}
-          subtitle={t.more.partnershipsSub}
-          onPress={() => goTo('/partner')}
-        />
       </Card>
 
       {isAdmin ? (
         <>
           <SectionHeader title={t.more.adminSection} />
-          <Card padded={false}>
-            <ListRow
-              icon="grid"
-              tone="streak"
-              title={t.more.adminDashboard}
-              subtitle={t.more.adminDashboardSub}
-              onPress={() => goTo('/admin')}
-            />
-            <ListRow
-              divider
-              icon="cash"
-              tone="streak"
-              title={t.more.adminPayouts}
-              subtitle={t.more.adminPayoutsSub}
-              onPress={() => goTo('/admin-payouts')}
-            />
-          </Card>
+          <MeGrid tiles={adminTiles} />
         </>
       ) : null}
 
       <SectionHeader title={t.more.accountSection} />
-      <Card padded={false}>
-        {!guestMode ? (
-          <ListRow
-            icon="settings"
-            tone="neutral"
-            title={t.more.profileSettings}
-            subtitle={t.more.profileSettingsSub}
-            onPress={() => goTo('/profile-settings')}
-          />
-        ) : null}
+      <MeGrid tiles={accountTiles} />
+      <Card padded={false} style={styles.mt8}>
         <ListRow
-          divider={!guestMode}
-          icon="language"
-          tone="neutral"
-          title={t.language.title}
-          subtitle={t.language.rowSubtitle}
-          onPress={() => goTo('/language')}
-        />
-        {Platform.OS !== 'web' ? (
-          <ListRow
-            divider
-            icon="cloud-download"
-            tone="neutral"
-            title={t.more.backup}
-            subtitle={t.more.backupSub}
-            onPress={() => goTo('/health-backup')}
-          />
-        ) : null}
-        <ListRow
-          divider
-          icon="information-circle"
-          tone="primary"
-          title={t.about.title}
-          subtitle={t.about.heroTitle}
-          onPress={() => goTo('/about')}
-        />
-        {socialLinks().map((sl) => (
-          <ListRow
-            key={sl.key}
-            divider
-            icon={sl.icon as React.ComponentProps<typeof Ionicons>['name']}
-            tone="neutral"
-            title={sl.label}
-            subtitle={t.about.followTitle}
-            onPress={() => void Linking.openURL(sl.url)}
-          />
-        ))}
-        <ListRow
-          divider
-          icon="shield-checkmark"
-          tone="neutral"
-          title={t.more.privacy}
-          subtitle={t.more.privacySub}
-          onPress={() => goTo('/privacy')}
-        />
-        <ListRow
-          divider
-          icon="document-text"
-          tone="neutral"
-          title={t.more.terms}
-          onPress={() => goTo('/terms')}
-        />
-        <ListRow
-          divider
-          icon="help-buoy"
-          tone="neutral"
-          title={t.more.help}
-          subtitle={t.more.helpSub}
-          onPress={() => goTo('/help')}
-        />
-        {!guestMode && FEATURES.accountDeletion ? (
-          <ListRow
-            divider
-            icon="trash"
-            tone="neutral"
-            title={t.more.deleteAccount}
-            subtitle={t.more.deleteAccountSub}
-            onPress={() => goTo('/delete-account')}
-          />
-        ) : null}
-        <ListRow
-          divider
           icon="log-out"
           title={signingOut ? t.more.signingOut : t.more.signOut}
           destructive
@@ -740,4 +366,5 @@ const styles = StyleSheet.create({
   guest: {},
   profile: {},
   footer: { marginTop: space.xxxl },
+  mt8: { marginTop: space.sm },
 });
