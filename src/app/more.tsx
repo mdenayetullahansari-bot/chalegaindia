@@ -292,6 +292,14 @@ export default function MoreScreen() {
         />
         <ListRow
           divider
+          icon="storefront"
+          tone="streak"
+          title={t.sell.meRow}
+          subtitle={t.sell.meRowSub}
+          onPress={() => goTo('/sell')}
+        />
+        <ListRow
+          divider
           icon="sparkles"
           tone="streak"
           title={t.more.festivalWalks}

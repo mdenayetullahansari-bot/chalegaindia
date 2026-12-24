@@ -755,6 +755,22 @@ export default function ShopScreen() {
           <RailHeader title={t.shop.neighbourhood} caption={t.shop.neighbourhoodCaption} />
           <Card padded={false}>
             <ListRow
+              icon="storefront"
+              tone="points"
+              title={t.sell.shopsTitle}
+              subtitle={t.sell.shopsSub}
+              onPress={() => router.push('/shops')}
+            />
+            <ListRow
+              divider
+              icon="pricetag"
+              tone="streak"
+              title={t.sell.meRow}
+              subtitle={t.sell.meRowSub}
+              onPress={() => router.push('/sell')}
+            />
+            <ListRow
+              divider
               icon="basket"
               tone="success"
               title={t.shop.communityMarket}

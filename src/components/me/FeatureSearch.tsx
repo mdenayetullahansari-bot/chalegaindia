@@ -29,6 +29,8 @@ function featureIndex(t: Strings, isAdmin: boolean): Feature[] {
     { title: m.maidanChallenge, sub: m.maidanChallengeSub, icon: 'flag', tone: 'success', href: '/maidan-challenge' },
     { title: m.communityDay, sub: m.communityDaySub, icon: 'sunny', tone: 'streak', href: '/community-day' },
     { title: m.ambassador, sub: m.ambassadorSub, icon: 'ribbon', tone: 'points', href: '/ambassador' },
+    { title: t.sell.meRow, sub: t.sell.meRowSub, icon: 'storefront', tone: 'streak', href: '/sell' },
+    { title: t.sell.shopsTitle, sub: t.sell.shopsSub, icon: 'storefront', tone: 'points', href: '/shops' },
     { title: m.festivalWalks, sub: m.festivalWalksSub, icon: 'sparkles', tone: 'streak', href: '/festival-walks' },
     { title: m.causes, sub: m.causesSub, icon: 'heart', tone: 'danger', href: '/causes' },
     { title: m.bodol, sub: m.bodolSub, icon: 'swap-horizontal', tone: 'points', href: '/bodol' },
