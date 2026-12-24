@@ -4914,6 +4914,8 @@ export const en = {
     openProfile: 'Open your profile',
     yourProfile: 'Your profile',
     profileSubtitle: 'Progress, goals and ward',
+    walkSection: 'Walk & fitness',
+    safetySection: 'Safety & care',
     pointsSection: 'Points & progress',
     rewards: 'Rewards',
     rewardsSub: 'Use your Chalega Points',
