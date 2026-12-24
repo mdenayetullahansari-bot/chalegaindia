@@ -545,6 +545,39 @@ export default function MoreScreen() {
         </>
       ) : null}
 
+      {!FEATURES.shopping && FEATURES.shoppingPreview ? (
+        <>
+          <SectionHeader title={t.more.shoppingSection} />
+          <Card padded={false}>
+            <ListRow
+              icon="bag-handle"
+              tone="primary"
+              title={t.more.healthShop}
+              subtitle={t.shopSoon.bannerTitle}
+              onPress={() => goTo('/shop')}
+            />
+            <ListRow
+              divider
+              icon="basket"
+              tone="primary"
+              title={t.more.market}
+              subtitle={t.shopSoon.soonBody}
+              trailing={<StatusPill label={t.shopSoon.pill} tone="streak" />}
+              onPress={() => goTo('/shop-soon')}
+            />
+            <ListRow
+              divider
+              icon="restaurant"
+              tone="points"
+              title={t.more.kitchens}
+              subtitle={t.shopSoon.soonBody}
+              trailing={<StatusPill label={t.shopSoon.pill} tone="streak" />}
+              onPress={() => goTo('/shop-soon')}
+            />
+          </Card>
+        </>
+      ) : null}
+
       <SectionHeader title={t.more.earnSection} />
       <Card padded={false}>
         {FEATURES.shopping ? (

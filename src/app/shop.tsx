@@ -53,6 +53,7 @@ import {
   QuantityStepper,
   Screen,
   ScreenHeader,
+  StatusPill,
   TextField,
   colors,
   palette,
@@ -202,9 +203,19 @@ export default function ShopScreen() {
     }
   };
 
+  /** Shopping preview: where checkout and closed shopping screens lead instead. */
+  const openSoon = () =>
+    router.push({ pathname: '/shop-soon', params: { items: cartItemCount.toString(), total: cartTotal.toString() } });
+  const preview = !FEATURES.shopping;
+  const soonPill = preview ? <StatusPill label={t.shopSoon.pill} tone="streak" /> : undefined;
+
   const goToCheckout = () => {
     if (cartItemCount === 0) {
       Alert.alert(t.shop.emptyCartTitle, t.shop.emptyCartAlert);
+      return;
+    }
+    if (preview) {
+      openSoon();
       return;
     }
 
@@ -314,7 +325,12 @@ export default function ShopScreen() {
                     {rupees(cartTotal)}
                   </AppText>
                 </View>
-                <Button label={t.shop.checkout} icon="arrow-forward" iconPosition="right" onPress={goToCheckout} />
+                <Button
+                  label={preview ? t.shopSoon.checkout : t.shop.checkout}
+                  icon="arrow-forward"
+                  iconPosition="right"
+                  onPress={goToCheckout}
+                />
               </View>
             </View>
           ) : null
@@ -532,6 +548,20 @@ export default function ShopScreen() {
         }
       />
 
+      {preview ? (
+        <Card variant="outline">
+          <View style={styles.soonRow}>
+            <Ionicons name="time-outline" size={22} color={colors.streak} />
+            <View style={styles.flex}>
+              <AppText variant="subheading">{t.shopSoon.bannerTitle}</AppText>
+              <AppText variant="caption" tone="muted">
+                {t.shopSoon.bannerBody}
+              </AppText>
+            </View>
+          </View>
+        </Card>
+      ) : null}
+
       <TextField
         label={t.shop.search}
         icon="search"
@@ -647,7 +677,7 @@ export default function ShopScreen() {
           {/* Pay It Forward: gift essentials to neighbours in need */}
           {FEATURES.payItForward ? (
             <Card
-              onPress={() => router.push('/pay-it-forward')}
+              onPress={() => (preview ? openSoon() : router.push('/pay-it-forward'))}
               accessibilityLabel={t.shop.pifLabel}
               style={styles.pifCard}
             >
@@ -729,7 +759,8 @@ export default function ShopScreen() {
               tone="success"
               title={t.shop.communityMarket}
               subtitle={t.shop.communityMarketSub}
-              onPress={() => router.push('/community-market')}
+              trailing={soonPill}
+              onPress={() => (preview ? openSoon() : router.push('/community-market'))}
             />
             <ListRow
               divider
@@ -737,7 +768,8 @@ export default function ShopScreen() {
               tone="points"
               title={t.shop.homeKitchens}
               subtitle={t.shop.homeKitchensSub}
-              onPress={() => router.push('/home-kitchens')}
+              trailing={soonPill}
+              onPress={() => (preview ? openSoon() : router.push('/home-kitchens'))}
             />
             <ListRow
               divider
@@ -913,6 +945,7 @@ function Note({ icon, text }: { icon: React.ComponentProps<typeof Ionicons>['nam
 }
 
 const styles = StyleSheet.create({
+  soonRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   flex: { flex: 1 },
   pifCard: { marginTop: space.xxl },
   pifRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },

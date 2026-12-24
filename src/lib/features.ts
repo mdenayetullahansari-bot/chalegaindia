@@ -29,6 +29,13 @@ export const FEATURES = {
    * Razorpay keys. Admin screens stay available.
    */
   shopping: false,
+  /**
+   * While `shopping` is off: the Bazaar and product pages open so people can
+   * browse and fill a basket. Checkout, the community market, home kitchens
+   * and Pay It Forward show "coming soon" and a "tell me when it opens" list
+   * (supabase/migrations/20261223090000_shop_waitlist.sql). No orders or payments.
+   */
+  shoppingPreview: true,
   wardSkills: true,
   bazaarPrices: true,
   elderCheckIn: true,
@@ -120,5 +127,13 @@ export const SHOPPING_ROUTES: readonly string[] = [
   '/pay-it-forward',
 ];
 
+/** Screens that open in the shopping preview. */
+export const SHOPPING_PREVIEW_ROUTES: readonly string[] = ['/shop', '/product'];
+
+/** True when the Bazaar can be browsed: shopping is on, or the preview is. */
+export const canBrowseShop = (): boolean => FEATURES.shopping || FEATURES.shoppingPreview;
+
 export const isShoppingRoute = (pathname: string): boolean =>
-  !FEATURES.shopping && SHOPPING_ROUTES.includes(pathname);
+  !FEATURES.shopping &&
+  SHOPPING_ROUTES.includes(pathname) &&
+  !(FEATURES.shoppingPreview && SHOPPING_PREVIEW_ROUTES.includes(pathname));
