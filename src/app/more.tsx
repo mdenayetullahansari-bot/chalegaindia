@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Platform, StyleSheet, View, Switch } from 'react-native';
+import { Alert, Linking, Platform, StyleSheet, View, Switch } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 import {
   endGuestSession,
@@ -16,6 +17,7 @@ import { cancelAllReminders, restoreAllReminders } from '@/lib/reminders';
 import { unregisterPush } from '@/lib/pushNotifications';
 import { setElderMode, useElderMode } from '@/lib/elderMode';
 import { useT } from '@/lib/i18n';
+import { socialLinks } from '@/lib/site';
 import { MeProgress } from '@/components/me/MeProgress';
 import { FeatureSearch } from '@/components/me/FeatureSearch';
 import {
@@ -651,6 +653,25 @@ export default function MoreScreen() {
             onPress={() => goTo('/health-backup')}
           />
         ) : null}
+        <ListRow
+          divider
+          icon="information-circle"
+          tone="primary"
+          title={t.about.title}
+          subtitle={t.about.heroTitle}
+          onPress={() => goTo('/about')}
+        />
+        {socialLinks().map((sl) => (
+          <ListRow
+            key={sl.key}
+            divider
+            icon={sl.icon as React.ComponentProps<typeof Ionicons>['name']}
+            tone="neutral"
+            title={sl.label}
+            subtitle={t.about.followTitle}
+            onPress={() => void Linking.openURL(sl.url)}
+          />
+        ))}
         <ListRow
           divider
           icon="shield-checkmark"

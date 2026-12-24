@@ -1,0 +1,10 @@
+{
+  "name": "Chalega Kolkata",
+  "short_name": "Chalega",
+  "description": "The walking and community app for Kolkata families.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFF6EA",
+  "theme_color": "#C2452D",
+  "icons": [{ "src": "/logo-512.png", "sizes": "512x512", "type": "image/png" }]
+}
