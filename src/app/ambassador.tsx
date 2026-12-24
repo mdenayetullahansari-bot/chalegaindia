@@ -4,7 +4,7 @@
  * marks, top walkers by days walked) and their earnings, with TDS.
  */
 import React, { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 
 import { WardWalkEditor } from '@/components/ambassador/WardWalk';
@@ -101,6 +101,9 @@ function WalkerScreen({ v, reload }: { v: WalkerView; reload: () => void }) {
         <AppText>{w.earnOrder(r.orderPct)}</AppText>
         <AppText>{w.earnBonus(rupees(r.tier1Bonus), r.tier1Walkers, rupees(r.tier2Bonus), r.tier2Walkers, r.activeDays)}</AppText>
         <AppText variant="caption" tone="muted">
+          {w.bonusShared}
+        </AppText>
+        <AppText variant="caption" tone="muted">
           {w.earnNever}
         </AppText>
       </Card>
@@ -119,7 +122,7 @@ function WalkerScreen({ v, reload }: { v: WalkerView; reload: () => void }) {
         </Card>
       ) : v.wardTaken ? (
         <Card variant="muted" style={styles.mt}>
-          <AppText>{w.wardTaken(v.ward)}</AppText>
+          <AppText>{w.wardTaken(v.ward, r.maxPerWard)}</AppText>
         </Card>
       ) : (
         <Card style={[styles.gap, styles.mt]}>
@@ -189,6 +192,59 @@ function AmbassadorScreen({ v }: { v: AmbassadorView }) {
           </AppText>
         </Card>
       </View>
+
+      {v.coAmbassadors.length > 0 ? (
+        <AppText variant="caption" tone="muted" style={styles.mt}>
+          {w.coLine(v.coAmbassadors.join(', '))}
+        </AppText>
+      ) : null}
+
+      {v.code ? (
+        <Card style={[styles.gap, styles.mt]}>
+          <AppText variant="overline" tone="points">
+            {w.codeTitle}
+          </AppText>
+          <AppText variant="title" selectable style={styles.code}>
+            {v.code}
+          </AppText>
+          <AppText variant="caption" tone="muted">
+            {w.codeBody}
+          </AppText>
+          <Button
+            label={w.shareCode}
+            icon="share-social"
+            variant="secondary"
+            onPress={() => void Share.share({ message: w.shareMessage(v.code) }).catch(() => undefined)}
+          />
+        </Card>
+      ) : null}
+
+      <AppText variant="heading" accessibilityRole="header" style={styles.section}>
+        {w.broughtTitle}
+      </AppText>
+      <View style={styles.tiles}>
+        <Card style={styles.tile}>
+          <AppText variant="metric">{v.brought.joined}</AppText>
+          <AppText variant="caption" tone="muted" align="center">
+            {w.broughtJoined}
+          </AppText>
+        </Card>
+        <Card style={styles.tile}>
+          <AppText variant="metric">{v.brought.walkedMonth}</AppText>
+          <AppText variant="caption" tone="muted" align="center">
+            {w.broughtWalked}
+          </AppText>
+        </Card>
+        <Card style={styles.tile}>
+          <AppText variant="metric">{v.brought.active}</AppText>
+          <AppText variant="caption" tone="muted" align="center">
+            {w.broughtActive(r.activeDays)}
+          </AppText>
+        </Card>
+      </View>
+      <AppText variant="caption" tone="muted" style={styles.mtSm}>
+        {w.broughtNote}
+      </AppText>
 
       <WardWalkEditor />
       <AmbassadorBodolReview />
@@ -310,6 +366,8 @@ export default function AmbassadorPage() {
 const styles = StyleSheet.create({
   gap: { gap: space.sm },
   mt: { marginTop: space.lg },
+  mtSm: { marginTop: space.sm },
+  code: { letterSpacing: 2 },
   section: { marginTop: space.xxl, marginBottom: space.md },
   tiles: { flexDirection: 'row', gap: space.sm },
   tile: { flex: 1, alignItems: 'center', gap: 2 },

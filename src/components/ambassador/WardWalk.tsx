@@ -8,7 +8,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 
 import { notify } from '@/components/admin/adminDialogs';
 import { useT, type Strings } from '@/lib/i18n';
-import { getMyWardAmbassador, setMyAmbassadorWalk, type WardAmbassador } from '@/services/ambassadorService';
+import { getMyWardAmbassador, getWardAmbassadors, setMyAmbassadorWalk, type WardAmbassador } from '@/services/ambassadorService';
 import { errorMessage } from '@/services/skillsService';
 import { AppText, Button, Card, TextField, colors, radius, space } from '@/ui';
 
@@ -91,23 +91,23 @@ export function WardWalkEditor() {
 export function WardAmbassadorCard({ ward }: { ward: number | null }) {
   const w = useT().wardWalk;
   const router = useRouter();
-  const [amb, setAmb] = useState<WardAmbassador | null | undefined>(undefined);
+  const [list, setList] = useState<WardAmbassador[] | undefined>(undefined);
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      getMyWardAmbassador()
-        .then((a) => active && setAmb(a))
-        .catch(() => active && setAmb(undefined));
+      getWardAmbassadors()
+        .then((a) => active && setList(a))
+        .catch(() => active && setList(undefined));
       return () => {
         active = false;
       };
     }, []),
   );
 
-  if (amb === undefined || ward == null) return null;
+  if (list === undefined || ward == null) return null;
 
-  if (amb === null) {
+  if (list.length === 0) {
     return (
       <Card onPress={() => router.push('/ambassador')} accessibilityLabel={w.noneTitle(ward)} style={styles.card}>
         <AppText variant="overline" tone="points">
@@ -121,28 +121,34 @@ export function WardAmbassadorCard({ ward }: { ward: number | null }) {
     );
   }
 
-  const line = amb.days.length && amb.place ? w.leads(amb.isMe ? w.you : amb.name, dayList(amb.days, w), amb.time) : null;
+  const meFirst = list[0].isMe;
+  const overline = meFirst && list.length === 1 ? w.youAre(list[0].ward) : list.length > 1 ? w.overlineMany : w.overline;
   return (
-    <Card onPress={() => router.push('/ambassador')} accessibilityLabel={w.overline} style={styles.card}>
-      <View style={styles.row}>
-        <View style={styles.avatar}>
-          <AppText variant="heading" tone="points">
-            {(amb.name || '?').slice(0, 1).toUpperCase()}
-          </AppText>
-        </View>
-        <View style={styles.flex}>
-          <AppText variant="overline" tone="points">
-            {amb.isMe ? w.youAre(amb.ward) : w.overline}
-          </AppText>
-          <AppText variant="bodyStrong">{line ?? (amb.isMe ? w.setYours : w.name(amb.name))}</AppText>
-          {line ? (
-            <AppText variant="caption" tone="muted">
-              {amb.place}
-              {amb.note ? ` · ${amb.note}` : ''}
-            </AppText>
-          ) : null}
-        </View>
-      </View>
+    <Card onPress={() => router.push('/ambassador')} accessibilityLabel={overline} style={styles.card}>
+      <AppText variant="overline" tone="points">
+        {overline}
+      </AppText>
+      {list.map((amb, i) => {
+        const line = amb.days.length && amb.place ? w.leads(amb.isMe ? w.you : amb.name, dayList(amb.days, w), amb.time) : null;
+        return (
+          <View key={`${amb.name}-${i}`} style={[styles.row, i > 0 && styles.rowGap]}>
+            <View style={styles.avatar}>
+              <AppText variant="heading" tone="points">
+                {(amb.name || '?').slice(0, 1).toUpperCase()}
+              </AppText>
+            </View>
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong">{line ?? (amb.isMe ? w.setYours : w.name(amb.name))}</AppText>
+              {line ? (
+                <AppText variant="caption" tone="muted">
+                  {amb.place}
+                  {amb.note ? ` · ${amb.note}` : ''}
+                </AppText>
+              ) : null}
+            </View>
+          </View>
+        );
+      })}
     </Card>
   );
 }
@@ -165,6 +171,7 @@ const styles = StyleSheet.create({
   dayOnText: { color: colors.textOnDark, fontWeight: '700' },
   card: { gap: 4, marginBottom: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  rowGap: { marginTop: space.sm },
   avatar: {
     width: 48,
     height: 48,

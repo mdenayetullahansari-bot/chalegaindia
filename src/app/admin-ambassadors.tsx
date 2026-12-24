@@ -35,7 +35,7 @@ import { AppText, Button, Card, ErrorState, LoadingState, Screen, ScreenHeader, 
 type Tab = 'applications' | 'ambassadors' | 'rates';
 const aa = () => getStrings().adminAmbassadors;
 
-function AmbassadorCard({ a, onChanged }: { a: AdminAmbassador; onChanged: () => void }) {
+function AmbassadorCard({ a, onChanged, max }: { a: AdminAmbassador; onChanged: () => void; max: number }) {
   const w = useT().adminAmbassadors;
   const [kind, setKind] = useState<Exclude<EarningKind, 'bonus'>>('partner');
   const [money, setMoney] = useState('');
@@ -82,6 +82,11 @@ function AmbassadorCard({ a, onChanged }: { a: AdminAmbassador; onChanged: () =>
           <AppText variant="bodyStrong">{a.name || w.noName}</AppText>
           <AppText variant="caption" tone="muted">
             {w.cardLine(a.ward, a.activeWalkers, a.phone)}
+          </AppText>
+          <AppText variant="caption" tone="muted">
+            {[w.broughtLine(a.brought.joined, a.brought.active), a.code ? w.codeLine(a.code) : null, w.wardCount(a.wardCount, max)]
+              .filter(Boolean)
+              .join(' · ')}
           </AppText>
         </View>
         <StatusPill label={a.status === 'paused' ? w.paused : w.active} tone={a.status === 'paused' ? 'points' : 'success'} />
@@ -195,6 +200,7 @@ function RatesForm({ rates, onSaved }: { rates: Rates; onSaved: () => void }) {
       {field('tier1Bonus', w.rTier1Bonus)}
       {field('tier2Walkers', w.rTier2Walkers)}
       {field('tier2Bonus', w.rTier2Bonus)}
+      {field('maxPerWard', w.rMaxPerWard)}
       <Button label={w.saveRates} loading={saving} onPress={save} />
     </Card>
   );
@@ -297,6 +303,9 @@ export default function AdminAmbassadors() {
                 <AppText variant="caption" tone="muted">
                   {w.appLine(a.ward, a.daysWalked30, a.phone)}
                 </AppText>
+                <AppText variant="caption" tone="muted">
+                  {w.wardCount(a.wardCount, data?.rates.maxPerWard ?? 6)}
+                </AppText>
                 <AppText>{a.why}</AppText>
                 {a.community ? (
                   <AppText variant="caption" tone="muted">
@@ -317,7 +326,7 @@ export default function AdminAmbassadors() {
               {(data?.ambassadors.length ?? 0) === 0 ? (
                 <SoftEmpty text={w.noAmbassadors} />
               ) : (
-                data?.ambassadors.map((a) => <AmbassadorCard key={a.userId} a={a} onChanged={load} />)
+                data?.ambassadors.map((a) => <AmbassadorCard key={a.userId} a={a} onChanged={load} max={data.rates.maxPerWard} />)
               )}
             </View>
           </>

@@ -1,5 +1,6 @@
 /**
- * Ward Ambassadors. Walkers apply; admin approves one per ward. Ambassadors
+ * Ward Ambassadors. Walkers apply; admin approves up to `maxPerWard` per ward
+ * (6 by default). Each ambassador's sign-up code is their referral code. Ambassadors
  * see their ward's walking and their earnings: a share of money they bring in
  * plus a monthly active-ward bonus. Never anything for recruiting.
  * Needs supabase/migrations/20261222280000_ward_ambassadors.sql.
@@ -20,6 +21,7 @@ export type Rates = {
   tier1Bonus: number;
   tier2Walkers: number;
   tier2Bonus: number;
+  maxPerWard: number;
 };
 
 export type Earning = {
@@ -41,6 +43,7 @@ export type WalkerView = {
   hasName: boolean;
   daysWalked30: number;
   wardTaken: boolean;
+  wardCount: number;
   application: { status: 'pending' | 'approved' | 'rejected' | 'withdrawn'; createdAt: string } | null;
   rates: Rates;
 };
@@ -51,6 +54,11 @@ export type AmbassadorView = {
   ward: number;
   since: string;
   rates: Rates;
+  /** Sign-up code: families who join with it are credited to this ambassador. */
+  code: string;
+  brought: Brought;
+  wardCount: number;
+  coAmbassadors: string[];
   activeWalkers: number;
   walkersThisMonth: number;
   walkersToday: number;
@@ -61,6 +69,8 @@ export type AmbassadorView = {
   paidFy: number;
   earnings: Earning[];
 };
+
+export type Brought = { joined: number; joinedMonth: number; walkedMonth: number; active: number };
 
 const num = (v: unknown) => Number(v) || 0;
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -78,7 +88,13 @@ export function ratesFrom(r: unknown): Rates {
     tier1Bonus: num(o.tier1_bonus),
     tier2Walkers: num(o.tier2_walkers),
     tier2Bonus: num(o.tier2_bonus),
+    maxPerWard: num(o.max_per_ward) || 6,
   };
+}
+
+function broughtFrom(b: unknown): Brought {
+  const o = (b ?? {}) as Record<string, unknown>;
+  return { joined: num(o.joined), joinedMonth: num(o.joined_month), walkedMonth: num(o.walked_month), active: num(o.active) };
 }
 
 function earningFrom(e: Record<string, unknown>): Earning {
@@ -107,6 +123,10 @@ export async function getMyAmbassador(): Promise<WalkerView | AmbassadorView> {
       ward: num(r.ward),
       since: str(r.since),
       rates: ratesFrom(r.rates),
+      code: str(r.code),
+      brought: broughtFrom(r.brought),
+      wardCount: num(r.ward_count),
+      coAmbassadors: Array.isArray(r.co_ambassadors) ? (r.co_ambassadors as unknown[]).map(str).filter(Boolean) : [],
       activeWalkers: num(r.active_walkers),
       walkersThisMonth: num(r.walkers_this_month),
       walkersToday: num(r.walkers_today),
@@ -128,6 +148,7 @@ export async function getMyAmbassador(): Promise<WalkerView | AmbassadorView> {
     hasName: r.has_name === true,
     daysWalked30: num(r.days_walked_30),
     wardTaken: r.ward_taken === true,
+    wardCount: num(r.ward_count),
     application: app
       ? {
           status: (['pending', 'approved', 'rejected', 'withdrawn'] as const).includes(app.status as 'pending')
@@ -162,6 +183,7 @@ export type Application = {
   createdAt: string;
   daysWalked30: number;
   wardTaken: boolean;
+  wardCount: number;
 };
 
 export type AdminAmbassador = {
@@ -172,6 +194,9 @@ export type AdminAmbassador = {
   panOnFile: boolean;
   phone: string;
   since: string;
+  code: string;
+  wardCount: number;
+  brought: Brought;
   activeWalkers: number;
   pendingTotal: number;
   pending: Earning[];
@@ -190,6 +215,7 @@ export async function adminListApplications(): Promise<Application[]> {
     createdAt: str(a.created_at),
     daysWalked30: num(a.days_walked_30),
     wardTaken: a.ward_taken === true,
+    wardCount: num(a.ward_count),
   }));
 }
 
@@ -212,6 +238,9 @@ export async function adminListAmbassadors(): Promise<{ rates: Rates; ambassador
       panOnFile: a.pan_on_file === true,
       phone: str(a.phone),
       since: str(a.since),
+      code: str(a.code),
+      wardCount: num(a.ward_count),
+      brought: broughtFrom(a.brought),
       activeWalkers: num(a.active_walkers),
       pendingTotal: num(a.pending_total),
       pending: (Array.isArray(a.pending) ? (a.pending as Record<string, unknown>[]) : []).map(earningFrom),
@@ -267,6 +296,7 @@ export async function adminSaveRates(r: Rates): Promise<void> {
     p_tier1_bonus: r.tier1Bonus,
     p_tier2_walkers: r.tier2Walkers,
     p_tier2_bonus: r.tier2Bonus,
+    p_max_per_ward: r.maxPerWard,
   });
   if (error) throw error;
 }
@@ -293,11 +323,7 @@ export type WardAmbassador = {
   note: string;
 };
 
-export async function getMyWardAmbassador(): Promise<WardAmbassador | null> {
-  const { data, error } = await supabase.rpc('get_my_ward_ambassador');
-  if (error) throw error;
-  if (!data || typeof data !== 'object') return null;
-  const r = data as Record<string, unknown>;
+function wardAmbassadorFrom(r: Record<string, unknown>): WardAmbassador {
   return {
     ward: Number(r.ward) || 0,
     name: typeof r.name === 'string' ? r.name : '',
@@ -308,6 +334,21 @@ export async function getMyWardAmbassador(): Promise<WardAmbassador | null> {
     place: typeof r.place === 'string' ? r.place : '',
     note: typeof r.note === 'string' ? r.note : '',
   };
+}
+
+/** You, if you are one of your ward's ambassadors, or else its longest-serving one. */
+export async function getMyWardAmbassador(): Promise<WardAmbassador | null> {
+  return (await getWardAmbassadors())[0] ?? null;
+}
+
+/** Every active ambassador in your ward, you first. */
+export async function getWardAmbassadors(): Promise<WardAmbassador[]> {
+  const { data, error } = await supabase.rpc('get_my_ward_ambassador');
+  if (error) throw error;
+  if (!data || typeof data !== 'object') return [];
+  const r = data as Record<string, unknown>;
+  const list = Array.isArray(r.ambassadors) ? (r.ambassadors as Record<string, unknown>[]) : [r];
+  return list.map(wardAmbassadorFrom);
 }
 
 export async function setMyAmbassadorWalk(days: number[], time: string, place: string, note: string): Promise<void> {
