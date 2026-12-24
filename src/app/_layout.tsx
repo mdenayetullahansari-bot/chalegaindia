@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ActivityIndicator,
   AppState,
+  Platform,
   View,
 } from 'react-native';
 
@@ -43,6 +44,7 @@ import { touchPresence } from '@/services/presenceService';
 import { listenForNotificationTaps, registerPushIfAllowed } from '@/lib/pushNotifications';
 import { BRAND } from '@/lib/brand';
 import { hydrateLanguage, useT } from '@/lib/i18n';
+import { SeoHead } from '@/components/SeoHead';
 import { hydrateNumerals } from '@/lib/i18n/numerals';
 import { colors } from '@/ui/tokens';
 import { FEATURES, isShoppingRoute } from '@/lib/features';
@@ -64,7 +66,17 @@ function tabIcon(
   };
 }
 
+/** Search and share tags in every page's HTML, then the app. */
 export default function RootLayout() {
+  return (
+    <>
+      <SeoHead />
+      <AppLayout />
+    </>
+  );
+}
+
+function AppLayout() {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const router = useRouter();
@@ -202,6 +214,12 @@ export default function RootLayout() {
   const isLegalRoute = pathname === '/privacy' || pathname === '/terms';
   // Invite links must show who invited you and keep the code, before sign-up.
   const isInviteRoute = pathname === '/invite';
+  // The public About page is what visitors and search engines see first on the website.
+  const isAboutRoute = pathname === '/about';
+
+  if (!session && !guestMode && pathname === '/' && Platform.OS === 'web') {
+    return <Redirect href="/about" />;
+  }
 
   if (
     !session &&
@@ -209,6 +227,7 @@ export default function RootLayout() {
     !isDeliveryRoute &&
     !isLegalRoute &&
     !isInviteRoute &&
+    !isAboutRoute &&
     pathname !== '/auth' &&
     pathname !== '/reset-password'
   ) {
