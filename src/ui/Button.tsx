@@ -38,7 +38,7 @@ const variants: Record<
   ButtonVariant,
   { bg: string; fg: string; border?: string; pressedBg: string }
 > = {
-  primary: { bg: colors.primary, fg: palette.white, pressedBg: '#005E4B' },
+  primary: { bg: colors.primary, fg: palette.white, pressedBg: '#A33823' },
   secondary: {
     bg: colors.surface,
     fg: colors.text,
@@ -46,7 +46,8 @@ const variants: Record<
     pressedBg: colors.surfaceMuted,
   },
   ghost: { bg: 'transparent', fg: colors.primary, pressedBg: colors.primarySoft },
-  danger: { bg: colors.danger, fg: palette.white, pressedBg: '#8F1C13' },
+  // Outlined, so a destructive button never looks like the terracotta main button.
+  danger: { bg: colors.surface, fg: colors.danger, border: colors.danger, pressedBg: colors.dangerSoft },
   onDark: { bg: palette.tealBright, fg: palette.midnight, pressedBg: '#DB9530' },
 };
 
