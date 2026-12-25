@@ -44,3 +44,27 @@ Both store profiles use the EAS `production` environment. Before the first build
 - Delivery partner: the location explanation appears before Android's background location request.
 - Payments: one real online payment of a small amount, then refund it in the Razorpay dashboard. Confirm the Supabase secrets `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` are live keys (`rzp_live_…`), not test keys.
 - Medicine reminders arrive with the app closed.
+
+## Over-the-air updates (EAS Update)
+
+Changes to screens, text, colours and logic (JavaScript only) can reach installed apps without a new build. Each build profile listens on its own channel: `development`, `preview`, and `production` (the closed test uses `production` too).
+
+**One-time setup, before the next build** (on the Windows PC, in the project folder):
+
+```
+npx.cmd expo install expo-updates
+git add package.json package-lock.json
+git commit -m "Add expo-updates"
+git push
+eas build --profile preview --platform android
+```
+
+Only builds made after this step can receive updates. `runtimeVersion` uses the `fingerprint` policy: an update only goes to builds with the same native code, so a change that adds a native library, a permission or an app.json plugin still needs a new build.
+
+**Sending an update** (after `git pull`):
+
+```
+eas update --channel preview --message "Shop tab and Me grid"
+```
+
+Use `--channel production` for the closed test and the public app. The app checks when it opens, downloads in the background, and shows the new version the next time it is opened. Undo a bad update from expo.dev → project → Updates, or send a fixed one.
