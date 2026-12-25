@@ -119,6 +119,14 @@
         "projectId": "cbcaca54-bcb7-4918-a36d-e5bb1d86af0d"
       }
     },
-    "owner": "enayetansari"
+    "owner": "enayetansari",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/cbcaca54-bcb7-4918-a36d-e5bb1d86af0d",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }
