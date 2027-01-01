@@ -59,7 +59,7 @@ git push
 eas build --profile preview --platform android
 ```
 
-Only builds made after this step can receive updates. `runtimeVersion` uses the `fingerprint` policy: an update only goes to builds with the same native code, so a change that adds a native library, a permission or an app.json plugin still needs a new build.
+Only builds made after this step can receive updates. `runtimeVersion` uses the `appVersion` policy: an update only reaches builds with the same `version` in app.json (now 1.0.0). When a change adds a native library, a permission or an app.json plugin, raise `version` (for example to 1.0.1) and make a new build; updates then go only to builds on that version. (The `fingerprint` policy failed in the EAS "Configure expo-updates" phase because google-services.json is not uploaded for preview builds.)
 
 **Sending an update** (after `git pull`):
 
