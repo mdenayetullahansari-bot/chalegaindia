@@ -61,6 +61,8 @@ type Competition = {
   third_place_points: number;
   rules_version: string | null;
   category_id: string | null;
+  auto_enrol?: boolean | null;
+  min_total_steps?: number | null;
 };
 
 type CompetitionResult = {
@@ -263,7 +265,7 @@ export default function CompetitionsScreen() {
         let competitionQuery = supabase
           .from('competitions')
           .select(
-            'id, name, competition_type, scope, status, scoring_method, starts_at, ends_at, first_place_points, second_place_points, third_place_points, rules_version, category_id'
+            'id, name, competition_type, scope, status, scoring_method, starts_at, ends_at, first_place_points, second_place_points, third_place_points, rules_version, category_id, auto_enrol, min_total_steps'
           )
           .eq('status', 'active');
 
@@ -698,6 +700,24 @@ export default function CompetitionsScreen() {
             />
           </Card>
 
+          {competition.auto_enrol ? (
+            <Card style={styles.mt12}>
+              <View style={styles.row}>
+                <IconBadge name="checkmark-circle" tone="success" />
+                <View style={styles.flex}>
+                  <AppText variant="bodyStrong">{w.autoIn}</AppText>
+                  <AppText variant="caption" tone="muted">
+                    {w.autoInBody}
+                  </AppText>
+                  {competition.min_total_steps ? (
+                    <AppText variant="caption" style={styles.mt12}>
+                      {w.minToWin(fmt(competition.min_total_steps))}
+                    </AppText>
+                  ) : null}
+                </View>
+              </View>
+            </Card>
+          ) : (
           <Card style={styles.mt12}>
             <Button
               label={joined ? w.joined : w.join}
@@ -755,6 +775,7 @@ export default function CompetitionsScreen() {
               </AppText>
             )}
           </Card>
+          )}
         </>
       ) : profile && !category ? (
         <Card style={styles.mt12}>

@@ -3772,6 +3772,9 @@ export const en = {
     submitted: 'Result submitted',
     resultSteps: (steps: string, eligible: boolean): string =>
       `${steps} steps · ${eligible ? 'eligible for ranking' : 'awaiting verification'}`,
+    autoIn: "You're in automatically",
+    autoInBody: 'Every step your phone counts this month is added for you. No need to join or submit.',
+    minToWin: (n: string): string => `Walk at least ${n} steps in total to win a prize.`,
     joinHint: 'Join, keep walking, then submit your result before the competition ends.',
     noCategoryTitle: 'Add your age and gender',
     noCategoryBody: 'Competitions are grouped by age and gender. We couldn’t find a category for your saved details.',
