@@ -304,7 +304,7 @@ export default function AdminAmbassadors() {
                   {w.appLine(a.ward, a.daysWalked30, a.phone)}
                 </AppText>
                 <AppText variant="caption" tone="muted">
-                  {w.wardCount(a.wardCount, data?.rates.maxPerWard ?? 6)}
+                  {w.wardCount(a.wardCount, data?.rates.maxPerWard ?? 10)}
                 </AppText>
                 <AppText>{a.why}</AppText>
                 {a.community ? (
