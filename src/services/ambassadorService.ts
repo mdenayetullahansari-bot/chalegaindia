@@ -1,6 +1,6 @@
 /**
  * Ward Ambassadors. Walkers apply; admin approves up to `maxPerWard` per ward
- * (6 by default). Each ambassador's sign-up code is their referral code. Ambassadors
+ * (10 by default). Each ambassador's sign-up code is their referral code. Ambassadors
  * see their ward's walking and their earnings: a share of money they bring in
  * plus a monthly active-ward bonus. Never anything for recruiting.
  * Needs supabase/migrations/20261222280000_ward_ambassadors.sql.
@@ -88,7 +88,7 @@ export function ratesFrom(r: unknown): Rates {
     tier1Bonus: num(o.tier1_bonus),
     tier2Walkers: num(o.tier2_walkers),
     tier2Bonus: num(o.tier2_bonus),
-    maxPerWard: num(o.max_per_ward) || 6,
+    maxPerWard: num(o.max_per_ward) || 10,
   };
 }
 
